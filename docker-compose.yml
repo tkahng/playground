@@ -35,8 +35,9 @@ services:
       - dokploy-network
 
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest-dev
     container_name: minio
+    user: root
     command: server /data --console-address ":9001"
     ports:
       - "9000:9000"
@@ -55,7 +56,7 @@ services:
       - dokploy-network
 
   minio-init:
-    image: minio/mc:latest
+    image: cgr.dev/chainguard/minio-client:latest-dev
     depends_on:
       minio:
         condition: service_healthy
