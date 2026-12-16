@@ -16,13 +16,14 @@ import (
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/core"
 	database "github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/shared"
 	appOtel "github.com/tkahng/playground/internal/tools/otel"
 )
 
 var port int
 
 func NewServeCmd() *cobra.Command {
-	var serveCmd = &cobra.Command{
+	serveCmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Start the HTTP server",
 		Long:  `Starts the HTTP server on a specified port`,
@@ -69,7 +70,11 @@ func Run2() error {
 	if err := migrate(opts.Db.GetDatabaseURL()); err != nil {
 		return err
 	}
+
 	app := core.NewApp(opts)
+	if err := app.Adapter().Rbac().CreateTeamRolePermissions(firstCtx, shared.KnownTeamRolePermissionsMap); err != nil {
+		return fmt.Errorf("sync team role permissions: %w", err)
+	}
 	appApi := apis.NewAppApiWithRouter(app)
 	appApi.RegisterRoutes()
 	if port == 0 {

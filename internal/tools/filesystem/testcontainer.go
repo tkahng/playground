@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	minioImage       = "minio/minio:RELEASE.2024-01-16T16-07-38Z"
+	minioImage       = "cgr.dev/chainguard/minio:latest-dev"
 	testBucketName   = "test-bucket"
 	testBucketRegion = "us-east-1"
 )
