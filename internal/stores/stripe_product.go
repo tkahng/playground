@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/Masterminds/squirrel"
-	"github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
@@ -120,26 +119,6 @@ func (s *DbProductStore) UpsertProduct(ctx context.Context, product *models.Stri
 	return err
 }
 
-// UpsertProductFromStripe implements PaymentStore.
-func (s *DbProductStore) UpsertProductFromStripe(ctx context.Context, product *stripe.Product) error {
-	if product == nil {
-		return nil
-	}
-	var image *string
-	if len(product.Images) > 0 {
-		image = &product.Images[0]
-	}
-	param := &models.StripeProduct{
-		ID:          product.ID,
-		Active:      product.Active,
-		Name:        product.Name,
-		Description: &product.Description,
-		Image:       image,
-		Metadata:    product.Metadata,
-	}
-	return s.UpsertProduct(ctx, param)
-}
-
 func (s *DbProductStore) listProductOrderByQuery(q squirrel.SelectBuilder, input *StripeProductFilter) squirrel.SelectBuilder {
 	if input == nil {
 		return q
@@ -233,5 +212,4 @@ type DbProductStoreInterface interface {
 	FindProduct(ctx context.Context, filter *StripeProductFilter) (*models.StripeProduct, error)
 	FindProductById(ctx context.Context, productId string) (*models.StripeProduct, error)
 	UpsertProduct(ctx context.Context, product *models.StripeProduct) error
-	UpsertProductFromStripe(ctx context.Context, product *stripe.Product) error
 }

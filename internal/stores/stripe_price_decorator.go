@@ -3,7 +3,6 @@ package stores
 import (
 	"context"
 
-	stripe "github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/models"
 )
 
@@ -14,7 +13,6 @@ type StripePriceStoreDecorator struct {
 	FindPriceFunc              func(ctx context.Context, filter *StripePriceFilter) (*models.StripePrice, error)
 	ListPricesFunc             func(ctx context.Context, input *StripePriceFilter) ([]*models.StripePrice, error)
 	UpsertPriceFunc            func(ctx context.Context, price *models.StripePrice) error
-	UpsertPriceFromStripeFunc  func(ctx context.Context, price *stripe.Price) error
 	LoadPricesByProductIdsFunc func(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error)
 	LoadPricesByIdsFunc        func(ctx context.Context, priceIds ...string) ([]*models.StripePrice, error)
 
@@ -59,7 +57,6 @@ func (s *StripePriceStoreDecorator) Cleanup() {
 	s.FindPriceFunc = nil
 	s.ListPricesFunc = nil
 	s.UpsertPriceFunc = nil
-	s.UpsertPriceFromStripeFunc = nil
 	s.LoadActivePricesByProductIdsFunc = nil
 }
 
@@ -107,17 +104,6 @@ func (s *StripePriceStoreDecorator) UpsertPrice(ctx context.Context, price *mode
 		return ErrDelegateNil
 	}
 	return s.Delegate.UpsertPrice(ctx, price)
-}
-
-// UpsertPriceFromStripe implements DbPriceStoreInterface.
-func (s *StripePriceStoreDecorator) UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error {
-	if s.UpsertPriceFromStripeFunc != nil {
-		return s.UpsertPriceFromStripeFunc(ctx, price)
-	}
-	if s.Delegate == nil {
-		return ErrDelegateNil
-	}
-	return s.Delegate.UpsertPriceFromStripe(ctx, price)
 }
 
 var _ DbPriceStoreInterface = (*StripePriceStoreDecorator)(nil)

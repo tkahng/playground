@@ -107,7 +107,7 @@ func TestStripeStore_UpsertProductAndPrice(t *testing.T) {
 
 		err := adapter.Product().UpsertProduct(ctx, stripeProduct)
 		if err != nil {
-			t.Fatalf("UpsertProductFromStripe() error = %v", err)
+			t.Fatalf("UpsertProduct() error = %v", err)
 		}
 		found, err := adapter.Product().FindProductById(ctx, stripeProduct.ID)
 		if err != nil || found == nil || found.ID != stripeProduct.ID {

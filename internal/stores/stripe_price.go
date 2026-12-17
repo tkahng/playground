@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/Masterminds/squirrel"
-	"github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
@@ -268,29 +267,6 @@ func (s *DbPriceStore) LoadPricesByIds(ctx context.Context, priceIds ...string) 
 	}), nil
 }
 
-func (s *DbPriceStore) UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error {
-	if price == nil {
-		return nil
-	}
-	val := &models.StripePrice{
-		ID:         price.ID,
-		ProductID:  price.Product.ID,
-		Active:     price.Active,
-		LookupKey:  &price.LookupKey,
-		UnitAmount: &price.UnitAmount,
-		Currency:   string(price.Currency),
-		Type:       models.StripePricingType(price.Type),
-		Metadata:   price.Metadata,
-	}
-	if price.Recurring != nil {
-		recur := price.Recurring
-		val.Interval = types.Pointer(models.StripePricingPlanInterval(recur.Interval))
-		val.IntervalCount = types.Pointer(recur.IntervalCount)
-		val.TrialPeriodDays = types.Pointer(recur.TrialPeriodDays)
-	}
-	return s.UpsertPrice(ctx, val)
-}
-
 var _ DbPriceStoreInterface = (*DbPriceStore)(nil)
 
 type DbPriceStoreInterface interface {
@@ -301,5 +277,4 @@ type DbPriceStoreInterface interface {
 	ListPrices(ctx context.Context, input *StripePriceFilter) ([]*models.StripePrice, error)
 	CountPrices(ctx context.Context, filter *StripePriceFilter) (int64, error)
 	FindPrice(ctx context.Context, filter *StripePriceFilter) (*models.StripePrice, error)
-	UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error
 }

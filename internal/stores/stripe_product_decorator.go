@@ -3,19 +3,17 @@ package stores
 import (
 	"context"
 
-	stripe "github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/models"
 )
 
 type StripeProductStoreDecorator struct {
-	Delegate                    *DbProductStore
-	CountProductsFunc           func(ctx context.Context, filter *StripeProductFilter) (int64, error)
-	FindProductFunc             func(ctx context.Context, filter *StripeProductFilter) (*models.StripeProduct, error)
-	FindProductByIdFunc         func(ctx context.Context, productId string) (*models.StripeProduct, error)
-	ListProductsFunc            func(ctx context.Context, input *StripeProductFilter) ([]*models.StripeProduct, error)
-	UpsertProductFunc           func(ctx context.Context, product *models.StripeProduct) error
-	UpsertProductFromStripeFunc func(ctx context.Context, product *stripe.Product) error
-	LoadProductsByIdsFunc       func(ctx context.Context, productIds ...string) ([]*models.StripeProduct, error)
+	Delegate              *DbProductStore
+	CountProductsFunc     func(ctx context.Context, filter *StripeProductFilter) (int64, error)
+	FindProductFunc       func(ctx context.Context, filter *StripeProductFilter) (*models.StripeProduct, error)
+	FindProductByIdFunc   func(ctx context.Context, productId string) (*models.StripeProduct, error)
+	ListProductsFunc      func(ctx context.Context, input *StripeProductFilter) ([]*models.StripeProduct, error)
+	UpsertProductFunc     func(ctx context.Context, product *models.StripeProduct) error
+	LoadProductsByIdsFunc func(ctx context.Context, productIds ...string) ([]*models.StripeProduct, error)
 }
 
 func (s *StripeProductStoreDecorator) Cleanup() {
@@ -24,7 +22,6 @@ func (s *StripeProductStoreDecorator) Cleanup() {
 	s.FindProductByIdFunc = nil
 	s.ListProductsFunc = nil
 	s.UpsertProductFunc = nil
-	s.UpsertProductFromStripeFunc = nil
 }
 
 func (s *StripeProductStoreDecorator) LoadProductsByIds(ctx context.Context, productIds ...string) ([]*models.StripeProduct, error) {
@@ -90,17 +87,6 @@ func (s *StripeProductStoreDecorator) UpsertProduct(ctx context.Context, product
 		return ErrDelegateNil
 	}
 	return s.Delegate.UpsertProduct(ctx, product)
-}
-
-// UpsertProductFromStripe implements DbProductStoreInterface.
-func (s *StripeProductStoreDecorator) UpsertProductFromStripe(ctx context.Context, product *stripe.Product) error {
-	if s.UpsertProductFromStripeFunc != nil {
-		return s.UpsertProductFromStripeFunc(ctx, product)
-	}
-	if s.Delegate == nil {
-		return ErrDelegateNil
-	}
-	return s.Delegate.UpsertProductFromStripe(ctx, product)
 }
 
 var _ DbProductStoreInterface = (*StripeProductStoreDecorator)(nil)
