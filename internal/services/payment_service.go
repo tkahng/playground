@@ -30,6 +30,9 @@ type PaymentService interface {
 	UpsertPriceProductFromStripe(ctx context.Context) error
 	UpsertProductFromStripe(ctx context.Context, product *stripe.Product) error
 	UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error
+	// Deactivate* handle product.deleted / price.deleted webhooks.
+	DeactivateProductFromStripe(ctx context.Context, product *stripe.Product) error
+	DeactivatePriceFromStripe(ctx context.Context, price *stripe.Price) error
 	FindAndUpsertAllPrices(ctx context.Context) error
 	FindAndUpsertAllProducts(ctx context.Context) error
 	// customer methods
@@ -391,14 +394,69 @@ func (srv *StripeService) FindAndUpsertAllProducts(ctx context.Context) error {
 		srv.logger.Error("error finding all products", "error", err)
 		return err
 	}
+	seen := make(map[string]struct{}, len(products))
 	for _, product := range products {
+		seen[product.ID] = struct{}{}
 		err = srv.UpsertProductFromStripe(ctx, product)
 		if err != nil {
 			srv.logger.Error("error upserting product", "product", product.ID, "error", err)
 			continue
 		}
 	}
+	return srv.deactivateProductsMissingFromStripe(ctx, seen)
+}
+
+// deactivateProductsMissingFromStripe marks every locally active product that
+// Stripe no longer returns as inactive. Upserting alone never removes rows, so
+// a product deleted in the Stripe dashboard would otherwise stay "active" here
+// forever. We deactivate instead of deleting because subscriptions and
+// permissions may still reference the row.
+func (srv *StripeService) deactivateProductsMissingFromStripe(ctx context.Context, seen map[string]struct{}) error {
+	// One generous page: the catalog is small, and LimitOffset has no hard cap.
+	// (Paging here would need a stable ORDER BY, which ListProducts/ListPrices
+	// don't guarantee.)
+	filter := &stores.StripeProductFilter{
+		Active: types.OptionalParam[bool]{IsSet: true, Value: true},
+	}
+	filter.PerPage = 10000
+	local, err := srv.adapter.Product().ListProducts(ctx, filter)
+	if err != nil {
+		return err
+	}
+	var stale []*models.StripeProduct
+	for _, p := range local {
+		if _, ok := seen[p.ID]; !ok {
+			stale = append(stale, p)
+		}
+	}
+	for _, p := range stale {
+		srv.logger.Info("deactivating product missing from stripe", "product", p.ID)
+		p.Active = false
+		if err := srv.adapter.Product().UpsertProduct(ctx, p); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// DeactivateProductFromStripe handles a product.deleted event.
+func (srv *StripeService) DeactivateProductFromStripe(ctx context.Context, product *stripe.Product) error {
+	if product == nil {
+		return nil
+	}
+	cp := *product
+	cp.Active = false
+	return srv.UpsertProductFromStripe(ctx, &cp)
+}
+
+// DeactivatePriceFromStripe handles a price.deleted event.
+func (srv *StripeService) DeactivatePriceFromStripe(ctx context.Context, price *stripe.Price) error {
+	if price == nil || price.Product == nil {
+		return nil
+	}
+	cp := *price
+	cp.Active = false
+	return srv.UpsertPriceFromStripe(ctx, &cp)
 }
 
 func (s *StripeService) UpsertProductFromStripe(ctx context.Context, product *stripe.Product) error {
@@ -415,9 +473,18 @@ func (s *StripeService) UpsertProductFromStripe(ctx context.Context, product *st
 		Name:        product.Name,
 		Description: &product.Description,
 		Image:       image,
-		Metadata:    product.Metadata,
+		Metadata:    nonNilMetadata(product.Metadata),
 	}
 	return s.adapter.Product().UpsertProduct(ctx, param)
+}
+
+// nonNilMetadata avoids writing NULL into the NOT NULL metadata columns when a
+// Stripe object (or a test fixture) carries no metadata map.
+func nonNilMetadata(m map[string]string) map[string]string {
+	if m == nil {
+		return map[string]string{}
+	}
+	return m
 }
 
 func (s *StripeService) UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error {
@@ -432,7 +499,7 @@ func (s *StripeService) UpsertPriceFromStripe(ctx context.Context, price *stripe
 		UnitAmount: &price.UnitAmount,
 		Currency:   string(price.Currency),
 		Type:       models.StripePricingType(price.Type),
-		Metadata:   price.Metadata,
+		Metadata:   nonNilMetadata(price.Metadata),
 	}
 	if price.Recurring != nil {
 		recur := price.Recurring
@@ -449,11 +516,43 @@ func (srv *StripeService) FindAndUpsertAllPrices(ctx context.Context) error {
 		srv.logger.Error("error finding all prices", "error", err)
 		return err
 	}
+	seen := make(map[string]struct{}, len(prices))
 	for _, price := range prices {
+		seen[price.ID] = struct{}{}
 		err = srv.UpsertPriceFromStripe(ctx, price)
 		if err != nil {
 			srv.logger.Error("error upserting price", "price", price.ID, "error", err)
 			continue
+		}
+	}
+	return srv.deactivatePricesMissingFromStripe(ctx, seen)
+}
+
+// deactivatePricesMissingFromStripe is the price counterpart of
+// deactivateProductsMissingFromStripe.
+func (srv *StripeService) deactivatePricesMissingFromStripe(ctx context.Context, seen map[string]struct{}) error {
+	// One generous page: the catalog is small, and LimitOffset has no hard cap.
+	// (Paging here would need a stable ORDER BY, which ListProducts/ListPrices
+	// don't guarantee.)
+	filter := &stores.StripePriceFilter{
+		Active: types.OptionalParam[bool]{IsSet: true, Value: true},
+	}
+	filter.PerPage = 10000
+	local, err := srv.adapter.Price().ListPrices(ctx, filter)
+	if err != nil {
+		return err
+	}
+	var stale []*models.StripePrice
+	for _, p := range local {
+		if _, ok := seen[p.ID]; !ok {
+			stale = append(stale, p)
+		}
+	}
+	for _, p := range stale {
+		srv.logger.Info("deactivating price missing from stripe", "price", p.ID)
+		p.Active = false
+		if err := srv.adapter.Price().UpsertPrice(ctx, p); err != nil {
+			return err
 		}
 	}
 	return nil

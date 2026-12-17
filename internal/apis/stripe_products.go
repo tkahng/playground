@@ -111,8 +111,16 @@ func (api *Api) StripeProductsWithPrices(ctx context.Context, input *StripeProdu
 			return nil, err
 		}
 		for i, product := range products {
-			if price := prices[i]; len(price) > 0 {
-				product.Prices = price
+			// Storefront only: hide archived prices so customers can't pick a
+			// price that checkout would reject. Admin endpoints still see all.
+			var active []*models.StripePrice
+			for _, p := range prices[i] {
+				if p != nil && p.Active {
+					active = append(active, p)
+				}
+			}
+			if len(active) > 0 {
+				product.Prices = active
 			}
 		}
 	}

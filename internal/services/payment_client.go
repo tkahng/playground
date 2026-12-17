@@ -92,7 +92,11 @@ func (c *StripeClient) FindAllProducts() ([]*stripe.Product, error) {
 			data = append(data, prod)
 		}
 	}
-
+	// Surface paging errors: callers treat this list as the full set of
+	// products in Stripe, so a silently truncated list would be wrong.
+	if err := list.Err(); err != nil {
+		return nil, err
+	}
 	return data, nil
 }
 
@@ -106,7 +110,9 @@ func (c *StripeClient) FindAllPrices() ([]*stripe.Price, error) {
 			data = append(data, prod)
 		}
 	}
-
+	if err := list.Err(); err != nil {
+		return nil, err
+	}
 	return data, nil
 }
 
