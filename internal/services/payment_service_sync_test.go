@@ -3,12 +3,14 @@ package services_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	stripe "github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/types"
@@ -91,6 +93,50 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 			})
 			require.NoError(t, err)
 			assert.Len(t, active, len(services.Products), "products still in stripe stay active")
+		})
+	})
+
+	t.Run("deactivates stale rows across multiple pages", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			adpt := stores.NewDbAdapterDecorators(db)
+			client := services.NewMockPaymentClient()
+			svc := services.NewPaymentService(client, adpt)
+
+			// More stale rows than fit in one page (page size is 100), so a
+			// paging bug (unstable order, or updating while paging) would
+			// leave some of them active.
+			const staleProducts, stalePrices = 250, 150
+			for i := range staleProducts {
+				require.NoError(t, adpt.Product().UpsertProduct(ctx, &models.StripeProduct{
+					ID: fmt.Sprintf("prod_stale_%03d", i), Active: true, Name: "stale", Metadata: map[string]string{},
+				}))
+			}
+			for i := range stalePrices {
+				require.NoError(t, adpt.Price().UpsertPrice(ctx, &models.StripePrice{
+					ID: fmt.Sprintf("price_stale_%03d", i), ProductID: "prod_stale_000", Active: true,
+					Currency: "usd", Type: models.StripePricingTypeOneTime, Metadata: map[string]string{},
+				}))
+			}
+
+			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
+
+			activeProducts, err := adpt.Product().CountProducts(ctx, &stores.StripeProductFilter{
+				Active: types.OptionalParam[bool]{IsSet: true, Value: true},
+			})
+			require.NoError(t, err)
+			assert.Equal(t, int64(len(services.Products)), activeProducts, "only products still in stripe stay active")
+
+			activePrices, err := adpt.Price().CountPrices(ctx, &stores.StripePriceFilter{
+				Active: types.OptionalParam[bool]{IsSet: true, Value: true},
+			})
+			require.NoError(t, err)
+			var wantPrices int64
+			for _, p := range services.Prices {
+				if p.Active {
+					wantPrices++
+				}
+			}
+			assert.Equal(t, wantPrices, activePrices, "only prices still in stripe stay active")
 		})
 	})
 
