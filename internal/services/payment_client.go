@@ -197,12 +197,7 @@ func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalC
 			Headline: stripe.String("Manage your subscription"),
 		},
 		Features: &stripe.BillingPortalConfigurationFeaturesParams{
-			SubscriptionUpdate: &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams{
-				Enabled:               stripe.Bool(true),
-				ProrationBehavior:     stripe.String("create_prorations"),
-				DefaultAllowedUpdates: stripe.StringSlice([]string{"price", "promotion_code"}),
-				Products:              prods,
-			},
+			SubscriptionUpdate: portalSubscriptionUpdateParams(prods),
 			SubscriptionCancel: &stripe.BillingPortalConfigurationFeaturesSubscriptionCancelParams{
 				Enabled: stripe.Bool(true),
 				Mode:    stripe.String("at_period_end"),
@@ -231,6 +226,22 @@ func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalC
 	}
 
 	return result.ID, nil
+}
+
+// portalSubscriptionUpdateParams turns plan switching off when there are no
+// plans to offer: Stripe rejects an enabled subscription_update without products.
+func portalSubscriptionUpdateParams(prods []*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) *stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams {
+	if len(prods) == 0 {
+		return &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams{
+			Enabled: stripe.Bool(false),
+		}
+	}
+	return &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams{
+		Enabled:               stripe.Bool(true),
+		ProrationBehavior:     stripe.String("create_prorations"),
+		DefaultAllowedUpdates: stripe.StringSlice([]string{"price", "promotion_code"}),
+		Products:              prods,
+	}
 }
 
 func (c *StripeClient) CreateBillingPortalSession(customerId string, configurationId string, retunrUrl string) (*stripe.BillingPortalSession, error) {

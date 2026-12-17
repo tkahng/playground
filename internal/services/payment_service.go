@@ -617,6 +617,11 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 	configurations := make([]*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams, 0)
 	for i, id := range prods {
 		price := grouped[i]
+		// Stripe rejects a portal product with an empty price list, so a plan
+		// whose prices are all archived would break the portal for everyone.
+		if len(price) == 0 {
+			continue
+		}
 		con := &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams{
 			Product: &id.ID,
 			Prices: mapper.Map(price, func(p *models.StripePrice) *string {
