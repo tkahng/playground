@@ -97,7 +97,25 @@ func TestStripeWebhook_ProductDeleted_UnknownProduct_Returns204(t *testing.T) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 
 		product := stripe.Product{ID: "prod_never_seen", Name: "never seen", Deleted: true, Metadata: map[string]string{}}
-		sendWebhook(t, testApi, "product.deleted for an unknown product is accepted", stripe.EventTypeProductDeleted, product, nil)
+		sendWebhook(t, testApi, "product.deleted for an unknown product is accepted", stripe.EventTypeProductDeleted, product,
+			func(t testing.TB, app *core.BaseApp) {
+				got, err := app.Adapter().Product().FindProductById(context.Background(), "prod_never_seen")
+				require.NoError(t, err)
+				assert.Nil(t, got, "an unknown deleted product should not be inserted")
+			})
+	})
+}
+
+func TestStripeWebhook_PriceDeleted_UnknownPrice_Returns204(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := setupWebhookTestApi(t, ctx, db)
+
+		price := map[string]any{
+			"id": "price_never_seen", "object": "price", "deleted": true,
+			"product": "prod_never_seen", "currency": "usd", "type": "one_time",
+			"unit_amount": 499, "metadata": map[string]string{},
+		}
+		sendWebhook(t, testApi, "price.deleted for an unknown price is accepted", stripe.EventTypePriceDeleted, price, nil)
 	})
 }
 

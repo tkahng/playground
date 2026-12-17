@@ -452,24 +452,34 @@ func (srv *StripeService) deactivateProductsMissingFromStripe(ctx context.Contex
 	return nil
 }
 
-// DeactivateProductFromStripe handles a product.deleted event.
+// DeactivateProductFromStripe handles a product.deleted event. It only updates
+// a product we already have: an unknown product is ignored rather than
+// inserted.
 func (srv *StripeService) DeactivateProductFromStripe(ctx context.Context, product *stripe.Product) error {
 	if product == nil {
 		return nil
 	}
-	cp := *product
-	cp.Active = false
-	return srv.UpsertProductFromStripe(ctx, &cp)
+	existing, err := srv.adapter.Product().FindProductById(ctx, product.ID)
+	if err != nil || existing == nil {
+		return err
+	}
+	existing.Active = false
+	return srv.adapter.Product().UpsertProduct(ctx, existing)
 }
 
-// DeactivatePriceFromStripe handles a price.deleted event.
+// DeactivatePriceFromStripe handles a price.deleted event. It only updates a
+// price we already have: inserting an unknown price can fail the product
+// foreign key, and a 400 would make Stripe retry the event for days.
 func (srv *StripeService) DeactivatePriceFromStripe(ctx context.Context, price *stripe.Price) error {
-	if price == nil || price.Product == nil {
+	if price == nil {
 		return nil
 	}
-	cp := *price
-	cp.Active = false
-	return srv.UpsertPriceFromStripe(ctx, &cp)
+	existing, err := srv.adapter.Price().FindPrice(ctx, &stores.StripePriceFilter{Ids: []string{price.ID}})
+	if err != nil || existing == nil {
+		return err
+	}
+	existing.Active = false
+	return srv.adapter.Price().UpsertPrice(ctx, existing)
 }
 
 func (s *StripeService) UpsertProductFromStripe(ctx context.Context, product *stripe.Product) error {
