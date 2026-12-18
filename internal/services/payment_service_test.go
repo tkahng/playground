@@ -187,6 +187,67 @@ func TestStripeService_FindCustomerByUser(t *testing.T) {
 	})
 }
 
+func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
+	t.Run("uses the billing owner of the given team", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			adapter := stores.NewDbAdapterDecorators(db)
+			client := services.NewMockPaymentClient()
+			service := services.NewPaymentService(client, adapter)
+
+			// Both teams have an active billing owner and a customer with an old email.
+			// Refreshing both means a lookup that ignores the team is wrong for one of
+			// them, whatever order the rows come back in.
+			previousOwner := stores.CreateUser(adapter, ctx, "previous@example.com")
+			owners := []*models.User{
+				stores.CreateUser(adapter, ctx, "owner1@example.com"),
+				stores.CreateUser(adapter, ctx, "owner2@example.com"),
+			}
+			teams := make([]*models.Team, len(owners))
+			customers := make([]*models.StripeCustomer, len(owners))
+			for i, owner := range owners {
+				teams[i] = &stores.CreateTeamAndMemberWithOptions(t, adapter, owner).Team
+				customers[i] = services.TestHelperCreateTeamCustomer(t, service, teams[i], previousOwner)
+			}
+
+			sentEmails := map[string]string{}
+			client.UpdateCustomerFunc = func(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error) {
+				sentEmails[customerId] = *params.Email
+				return &stripe.Customer{ID: customerId}, nil
+			}
+
+			for i, owner := range owners {
+				err := service.RefreshCustomerBillingAccess(ctx, teams[i].ID)
+				assert.NoError(t, err)
+
+				stored, err := service.FindCustomerByTeamId(ctx, teams[i].ID)
+				assert.NoError(t, err)
+				assert.Equal(t, owner.Email, stored.Email, "stored customer email")
+				assert.Equal(t, owner.Email, sentEmails[customers[i].ID], "email sent to the client")
+			}
+		})
+	})
+
+	t.Run("returns error if the billing owner's user is not found", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			adapter := stores.NewDbAdapterDecorators(db)
+			client := services.NewMockPaymentClient()
+			service := services.NewPaymentService(client, adapter)
+
+			owner := stores.CreateUser(adapter, ctx, "owner@example.com")
+			team := &stores.CreateTeamAndMemberWithOptions(t, adapter, owner).Team
+			services.TestHelperCreateTeamCustomer(t, service, team, owner)
+			adapter.UserFunc.FindUserFunc = func(ctx context.Context, user *stores.UserFilter) (*models.User, error) {
+				return nil, nil
+			}
+
+			assert.NotPanics(t, func() {
+				err := service.RefreshCustomerBillingAccess(ctx, team.ID)
+				assert.Error(t, err)
+			})
+		})
+	})
+}
+
 func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 	ctx := context.Background()
 	teamId := uuid.New()
