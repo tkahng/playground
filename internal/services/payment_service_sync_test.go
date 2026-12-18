@@ -21,7 +21,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, adpt)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 
 			err := svc.UpsertPriceProductFromStripe(ctx)
 			require.NoError(t, err)
@@ -44,7 +44,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, adpt)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 
 			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
 			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
@@ -61,7 +61,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, adpt)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 
 			// First sync: Stripe also has the points product and price.
 			client.FindAllProductsFunc = func() ([]*stripe.Product, error) {
@@ -100,7 +100,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, adpt)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 
 			// More stale rows than fit in one page (page size is 100), so a
 			// paging bug (unstable order, or updating while paging) would
@@ -144,7 +144,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, adpt)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
 			wantProducts, wantPrices := countActive(t, ctx, adpt)
 
@@ -162,7 +162,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, adpt)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
 			_, wantPrices := countActive(t, ctx, adpt)
 
@@ -177,7 +177,8 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	t.Run("succeeds when stripe and the local catalog are both empty", func(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, stores.NewDbAdapterDecorators(db))
+			adpt := stores.NewDbAdapterDecorators(db)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 			client.FindAllProductsFunc = func() ([]*stripe.Product, error) { return nil, nil }
 			client.FindAllPricesFunc = func() ([]*stripe.Price, error) { return nil, nil }
 			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
@@ -188,7 +189,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, adpt)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 
 			// The created webhooks land after Stripe built the list, so the
 			// new rows exist locally but are missing from the response.
@@ -217,7 +218,8 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	t.Run("returns error when FindAllProducts fails", func(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, stores.NewDbAdapterDecorators(db))
+			adpt := stores.NewDbAdapterDecorators(db)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 			client.FindAllProductsFunc = func() ([]*stripe.Product, error) {
 				return nil, errors.New("stripe unavailable")
 			}
@@ -228,7 +230,8 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	t.Run("returns error when FindAllPrices fails", func(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			client := services.NewMockPaymentClient()
-			svc := services.NewPaymentService(client, stores.NewDbAdapterDecorators(db))
+			adpt := stores.NewDbAdapterDecorators(db)
+			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 			client.FindAllPricesFunc = func() ([]*stripe.Price, error) {
 				return nil, errors.New("stripe prices unavailable")
 			}

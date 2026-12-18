@@ -1,6 +1,6 @@
 -- migrate:up
 -- Enforce that a Stripe checkout session can grant points at most once.
--- FulfillPointsPurchase checks for an existing transfer before writing, but two
+-- CreditPointsPurchase checks for an existing transfer before writing, but two
 -- concurrent webhook deliveries can both pass that check. This index stops the
 -- second write.
 CREATE UNIQUE INDEX idx_ledger_transfers_one_purchase_per_stripe_checkout

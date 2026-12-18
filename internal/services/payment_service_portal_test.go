@@ -17,7 +17,7 @@ func setupPortalTest(t *testing.T, products []*models.StripeProduct, prices []*m
 	t.Helper()
 	adapter := stores.NewAdapterDecorators()
 	client := services.NewMockPaymentClient()
-	service := services.NewPaymentService(client, adapter)
+	service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 	adapter.TeamGroupFunc.FindTeamByStripeCustomerIdFunc = func(ctx context.Context, stripeCustomerId string) (*models.Team, error) {
 		return &models.Team{Slug: "team-slug"}, nil

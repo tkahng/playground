@@ -298,12 +298,12 @@ func Test_RequestGame_WithBetAmount_Success(t *testing.T) {
 			ExpectedStatus: http.StatusOK,
 			TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
-				if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+				if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 					UserID:          *host.UserID,
 					PointsAmount:    500,
 					StripeSessionID: "cs_bet_request_host",
 				}); err != nil {
-					t.Fatalf("FulfillPointsPurchase() error = %v", err)
+					t.Fatalf("CreditPointsPurchase() error = %v", err)
 				}
 				scenario.Headers = []string{core.CreateTokenHeader(t, app, host.Email)}
 				betAmount := int64(100)
@@ -409,19 +409,19 @@ func Test_SubmitMove_WithActiveBet_GuestWins(t *testing.T) {
 			ExpectedStatus: http.StatusOK,
 			TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
-				if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+				if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 					UserID:          *host.UserID,
 					PointsAmount:    500,
 					StripeSessionID: "cs_submit_host",
 				}); err != nil {
-					t.Fatalf("FulfillPointsPurchase(host) error = %v", err)
+					t.Fatalf("CreditPointsPurchase(host) error = %v", err)
 				}
-				if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+				if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 					UserID:          *guest.UserID,
 					PointsAmount:    500,
 					StripeSessionID: "cs_submit_guest",
 				}); err != nil {
-					t.Fatalf("FulfillPointsPurchase(guest) error = %v", err)
+					t.Fatalf("CreditPointsPurchase(guest) error = %v", err)
 				}
 
 				// Create game with bet via service (host plays rock).
@@ -487,12 +487,12 @@ func Test_SubmitMove_WithActiveBet_GuestInsufficientBalance(t *testing.T) {
 			ExpectedContent: []string{"insufficient balance"},
 			TestAppFactory:  func(t testing.TB) *apis.TestApi { return testApi },
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
-				if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+				if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 					UserID:          *host.UserID,
 					PointsAmount:    500,
 					StripeSessionID: "cs_nobalance_host",
 				}); err != nil {
-					t.Fatalf("FulfillPointsPurchase(host) error = %v", err)
+					t.Fatalf("CreditPointsPurchase(host) error = %v", err)
 				}
 				// Guest has no funds.
 
@@ -840,19 +840,19 @@ func Test_SubmitMove_WithActiveBet_HostWins(t *testing.T) {
 			ExpectedStatus: http.StatusOK,
 			TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
-				if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+				if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 					UserID:          *host.UserID,
 					PointsAmount:    500,
 					StripeSessionID: "cs_hostwins_host",
 				}); err != nil {
-					t.Fatalf("FulfillPointsPurchase(host): %v", err)
+					t.Fatalf("CreditPointsPurchase(host): %v", err)
 				}
-				if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+				if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 					UserID:          *guest.UserID,
 					PointsAmount:    500,
 					StripeSessionID: "cs_hostwins_guest",
 				}); err != nil {
-					t.Fatalf("FulfillPointsPurchase(guest): %v", err)
+					t.Fatalf("CreditPointsPurchase(guest): %v", err)
 				}
 
 				// Host plays paper.
@@ -918,19 +918,19 @@ func Test_SubmitMove_WithActiveBet_Tie(t *testing.T) {
 			ExpectedStatus: http.StatusOK,
 			TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
-				if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+				if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 					UserID:          *host.UserID,
 					PointsAmount:    500,
 					StripeSessionID: "cs_tie_host",
 				}); err != nil {
-					t.Fatalf("FulfillPointsPurchase(host): %v", err)
+					t.Fatalf("CreditPointsPurchase(host): %v", err)
 				}
-				if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+				if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 					UserID:          *guest.UserID,
 					PointsAmount:    500,
 					StripeSessionID: "cs_tie_guest",
 				}); err != nil {
-					t.Fatalf("FulfillPointsPurchase(guest): %v", err)
+					t.Fatalf("CreditPointsPurchase(guest): %v", err)
 				}
 
 				// Both play rock.
@@ -1122,12 +1122,12 @@ func Test_CancelGame_WithBetRefunded(t *testing.T) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := services.NewDbLedgerService(adapter)
 
-		if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+		if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 			UserID:          *host.UserID,
 			PointsAmount:    500,
 			StripeSessionID: "cs_cancel_refund",
 		}); err != nil {
-			t.Fatalf("FulfillPointsPurchase: %v", err)
+			t.Fatalf("CreditPointsPurchase: %v", err)
 		}
 
 		betAmount := int64(100)
