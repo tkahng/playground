@@ -192,7 +192,7 @@ func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 			// Both teams have an active billing owner and a customer with an old email.
 			// Refreshing both means a lookup that ignores the team is wrong for one of
@@ -231,7 +231,7 @@ func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 			owner := stores.CreateUser(adapter, ctx, "owner@example.com")
 			team := &stores.CreateTeamAndMemberWithOptions(t, adapter, owner).Team
@@ -436,7 +436,7 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 				adapter := stores.NewDbAdapterDecorators(db)
 				client := services.NewMockPaymentClient()
-				service := services.NewPaymentService(client, adapter)
+				service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 				userInfo := stores.CreateUserWithOptions(t, adapter)
 				teamInfo := stores.CreateTeamAndMemberWithOptions(t, adapter, &userInfo.User)
