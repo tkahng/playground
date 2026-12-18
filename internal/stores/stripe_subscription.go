@@ -306,6 +306,7 @@ func (s *DbSubscriptionStore) FindActiveSubscriptionByCustomerId(ctx context.Con
 }
 
 // IsFirstSubscription implements PaymentStore.
+// It reports whether the customer has no subscription yet, in any status.
 func (s *DbSubscriptionStore) IsFirstSubscription(ctx context.Context, customerID string) (bool, error) {
 	data, err := repository.StripeSubscription.Count(
 		ctx,
@@ -316,7 +317,10 @@ func (s *DbSubscriptionStore) IsFirstSubscription(ctx context.Context, customerI
 			},
 		},
 	)
-	return data > 0, err
+	if err != nil {
+		return false, err
+	}
+	return data == 0, nil
 }
 
 func (s *DbSubscriptionStore) ListSubscriptions(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error) {

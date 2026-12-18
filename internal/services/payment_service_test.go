@@ -361,6 +361,72 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 	})
 }
 
+func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
+	tests := []struct {
+		name           string
+		previousStatus models.StripeSubscriptionStatus
+		want           *int64
+	}{
+		{name: "14 days without an earlier subscription", want: types.Pointer(int64(14))},
+		{name: "none after a cancelled subscription", previousStatus: models.StripeSubscriptionStatusCanceled},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+				adapter := stores.NewDbAdapterDecorators(db)
+				client := services.NewMockPaymentClient()
+				service := services.NewPaymentService(client, adapter)
+
+				userInfo := stores.CreateUserWithOptions(t, adapter)
+				teamInfo := stores.CreateTeamAndMemberWithOptions(t, adapter, &userInfo.User)
+				customer := services.TestHelperCreateTeamCustomer(t, service, &teamInfo.Team, &userInfo.User)
+
+				err := adapter.Product().UpsertProduct(ctx, &models.StripeProduct{
+					ID:       services.ProProduct.ID,
+					Name:     services.ProProduct.Name,
+					Active:   true,
+					Metadata: map[string]string{},
+				})
+				assert.NoError(t, err)
+				err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
+					ID:        services.ProMonthlyPrice.ID,
+					ProductID: services.ProProduct.ID,
+					Active:    true,
+					Type:      models.StripePricingTypeRecurring,
+					Currency:  "usd",
+					Metadata:  map[string]string{models.StripeProductTypeMetadataKey: string(models.StripeProductTypeSubscription)},
+				})
+				assert.NoError(t, err)
+				if tt.previousStatus != "" {
+					err = adapter.Subscription().UpsertSubscription(ctx, &models.StripeSubscription{
+						ID:               "sub_previous",
+						StripeCustomerID: customer.ID,
+						Status:           tt.previousStatus,
+						Metadata:         map[string]string{},
+						ItemID:           "item_previous",
+						PriceID:          services.ProMonthlyPrice.ID,
+						Quantity:         1,
+					})
+					assert.NoError(t, err)
+				}
+
+				called := false
+				var trialDays *int64
+				client.CreateCheckoutSessionFunc = func(customerId string, priceId string, quantity int64, days *int64) (*stripe.CheckoutSession, error) {
+					called = true
+					trialDays = days
+					return &stripe.CheckoutSession{URL: "https://checkout.stripe.com/pay/cs_test"}, nil
+				}
+
+				_, err = service.CreateCheckoutSession(ctx, customer.ID, services.ProMonthlyPrice.ID)
+				assert.NoError(t, err)
+				assert.True(t, called, "checkout session should be created")
+				assert.Equal(t, tt.want, trialDays)
+			})
+		})
+	}
+}
+
 func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 	t.Run("succeeds with valid points price", func(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
