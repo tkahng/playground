@@ -193,12 +193,14 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 
 			// The created webhooks land after Stripe built the list, so the
 			// new rows exist locally but are missing from the response.
+			client.FindProductByStripeIdFunc = func(string) (*stripe.Product, error) { return services.PointsProduct, nil }
+			client.FindPriceByStripeIdFunc = func(string) (*stripe.Price, error) { return services.PointsPrice100, nil }
 			client.FindAllProductsFunc = func() ([]*stripe.Product, error) {
-				require.NoError(t, svc.UpsertProductFromStripe(ctx, services.PointsProduct))
+				require.NoError(t, svc.UpsertProductById(ctx, services.PointsProduct.ID))
 				return services.Products, nil
 			}
 			client.FindAllPricesFunc = func() ([]*stripe.Price, error) {
-				require.NoError(t, svc.UpsertPriceFromStripe(ctx, services.PointsPrice100))
+				require.NoError(t, svc.UpsertPriceById(ctx, services.PointsPrice100.ID))
 				return services.Prices, nil
 			}
 			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))

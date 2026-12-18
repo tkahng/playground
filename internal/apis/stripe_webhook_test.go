@@ -299,8 +299,14 @@ func pointsCheckoutSession(userID uuid.UUID, points int64, status stripe.Checkou
 // deliverWebhook signs and posts a payload and returns the response status code.
 func deliverWebhook(t testing.TB, testApi *apis.TestApi, payload []byte) int {
 	t.Helper()
+	return postWebhook(t, testApi, payload).Code
+}
+
+// postWebhook signs and posts a payload and returns the whole response.
+func postWebhook(t testing.TB, testApi *apis.TestApi, payload []byte) *httptest.ResponseRecorder {
+	t.Helper()
 	sig := signWebhook(t, payload, testWebhookSecret)
-	return testApi.TestApi.Do(http.MethodPost, "/stripe/webhook", "Stripe-Signature: "+sig, bytes.NewReader(payload)).Code
+	return testApi.TestApi.Do(http.MethodPost, "/stripe/webhook", "Stripe-Signature: "+sig, bytes.NewReader(payload))
 }
 
 func TestStripeWebhook_PointsPurchase_PaymentStatus(t *testing.T) {
@@ -444,7 +450,7 @@ func TestStripeWebhook_SubscriptionMode_IgnoresPaymentStatus(t *testing.T) {
 
 		// The stubbed lookup finds nothing, so the upsert is attempted and fails.
 		code := deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeCheckoutSessionCompleted, cs))
-		assert.Equal(t, http.StatusBadRequest, code)
+		assert.Equal(t, http.StatusInternalServerError, code)
 		assert.Equal(t, []string{"sub_test"}, lookups)
 
 		// Async payment events are still ignored for subscriptions.

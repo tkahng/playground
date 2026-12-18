@@ -116,6 +116,14 @@ func (c *StripeClient) FindAllPrices() ([]*stripe.Price, error) {
 	return data, nil
 }
 
+func (c *StripeClient) FindProductByStripeId(stripeId string) (*stripe.Product, error) {
+	return product.Get(stripeId, nil)
+}
+
+func (c *StripeClient) FindPriceByStripeId(stripeId string) (*stripe.Price, error) {
+	return price.Get(stripeId, nil)
+}
+
 func (c *StripeClient) FindOrCreateCustomer(email string, name *string) (*stripe.Customer, error) {
 	cs, _ := c.findCustomerByEmailAndUserId(email, name)
 	if cs == nil {
