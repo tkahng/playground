@@ -106,7 +106,9 @@ func (api *Api) StripeProductsWithPrices(ctx context.Context, input *StripeProdu
 		ids = append(ids, u.ID)
 	}
 	if len(ids) > 0 {
-		prices, err := api.App().Adapter().Price().LoadPricesByProductIds(ctx, ids...)
+		// Storefront: only active prices, so customers can't pick an archived
+		// price that checkout would reject. Admin endpoints load all prices.
+		prices, err := api.App().Adapter().Price().LoadActivePricesByProductIds(ctx, ids...)
 		if err != nil {
 			return nil, err
 		}

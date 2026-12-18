@@ -45,6 +45,16 @@ Points are stored in a double-entry ledger. Each user has a wallet account; tran
 
 Points are sold as one-time Stripe products. Each Stripe price must have a `points_amount` metadata key containing the integer number of points granted. The server derives the grant from this metadata — the client only supplies a `price_id`. After Stripe confirms payment via webhook, the points are credited to the user's wallet automatically.
 
+Points products are created by hand in the Stripe dashboard (seeds don't create them), so the metadata must be set there:
+
+| Where | Metadata | Why |
+| --- | --- | --- |
+| Product | `type` = `points` | `GET /api/stripe/products?metadata_type=points` filters on it; without it the Buy Points page shows "No points packages available" |
+| Each one-time price | `type` = `points` | checkout rejects prices that aren't points prices |
+| Each one-time price | `points_amount` = integer | number of points granted |
+
+Changes reach the app through the `product.*` / `price.*` webhooks, or via **Sync Stripe Data** in admin. Products and prices deleted in Stripe are marked inactive on sync (and on `product.deleted` / `price.deleted`).
+
 **Wagering on RPS games**
 
 When requesting a game, the host may set a `bet_amount`. The host's points are held in escrow immediately. When the guest responds, the guest's points are also debited and the pot is awarded to the winner (or returned to both on a tie). If the guest declines, the host's escrow is refunded in full.

@@ -30,6 +30,9 @@ type PaymentService interface {
 	UpsertPriceProductFromStripe(ctx context.Context) error
 	UpsertProductFromStripe(ctx context.Context, product *stripe.Product) error
 	UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error
+	// Deactivate* handle product.deleted / price.deleted webhooks.
+	DeactivateProductFromStripe(ctx context.Context, product *stripe.Product) error
+	DeactivatePriceFromStripe(ctx context.Context, price *stripe.Price) error
 	FindAndUpsertAllPrices(ctx context.Context) error
 	FindAndUpsertAllProducts(ctx context.Context) error
 	// customer methods
@@ -385,20 +388,103 @@ func (srv *StripeService) UpsertPriceProductFromStripe(ctx context.Context) erro
 	return nil
 }
 
+// FindAndUpsertAllProducts syncs products from Stripe and deactivates local
+// ones that Stripe no longer returns. Rows are deactivated, not deleted,
+// because subscriptions and permissions may still reference them.
 func (srv *StripeService) FindAndUpsertAllProducts(ctx context.Context) error {
+	// Read the active rows before calling Stripe: a product inserted by a
+	// webhook after Stripe built its list is missing from the list but not
+	// deleted, so it must not be a deactivation candidate.
+	active, err := srv.listActiveProducts(ctx)
+	if err != nil {
+		return err
+	}
 	products, err := srv.client.FindAllProducts()
 	if err != nil {
 		srv.logger.Error("error finding all products", "error", err)
 		return err
 	}
+	// An empty list more likely means a wrong API key than a deleted catalog.
+	if len(products) == 0 && len(active) > 0 {
+		return fmt.Errorf("stripe returned no products but %d are active locally: check the Stripe API key", len(active))
+	}
+	seen := make(map[string]struct{}, len(products))
 	for _, product := range products {
+		seen[product.ID] = struct{}{}
 		err = srv.UpsertProductFromStripe(ctx, product)
 		if err != nil {
 			srv.logger.Error("error upserting product", "product", product.ID, "error", err)
 			continue
 		}
 	}
+	for _, p := range active {
+		if _, ok := seen[p.ID]; ok {
+			continue
+		}
+		srv.logger.Info("deactivating product missing from stripe", "product", p.ID)
+		p.Active = false
+		if err := srv.adapter.Product().UpsertProduct(ctx, p); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// syncPageSize is the page size used when scanning local products/prices
+// during a Stripe sync.
+const syncPageSize = 100
+
+// listActiveProducts returns every locally active product. Offset paging needs
+// a stable order, so it sorts on the primary key (the default product order
+// ties on metadata->'index').
+func (srv *StripeService) listActiveProducts(ctx context.Context) ([]*models.StripeProduct, error) {
+	filter := &stores.StripeProductFilter{
+		PaginatedInput: stores.PaginatedInput{PerPage: syncPageSize},
+		SortParams:     stores.SortParams{SortBy: "id", SortOrder: "asc"},
+		Active:         types.OptionalParam[bool]{IsSet: true, Value: true},
+	}
+	var active []*models.StripeProduct
+	for {
+		page, err := srv.adapter.Product().ListProducts(ctx, filter)
+		if err != nil {
+			return nil, err
+		}
+		active = append(active, page...)
+		if len(page) < syncPageSize {
+			return active, nil
+		}
+		filter.Page++
+	}
+}
+
+// DeactivateProductFromStripe handles a product.deleted event. It only updates
+// a product we already have: an unknown product is ignored rather than
+// inserted.
+func (srv *StripeService) DeactivateProductFromStripe(ctx context.Context, product *stripe.Product) error {
+	if product == nil {
+		return nil
+	}
+	existing, err := srv.adapter.Product().FindProductById(ctx, product.ID)
+	if err != nil || existing == nil {
+		return err
+	}
+	existing.Active = false
+	return srv.adapter.Product().UpsertProduct(ctx, existing)
+}
+
+// DeactivatePriceFromStripe handles a price.deleted event. It only updates a
+// price we already have: inserting an unknown price can fail the product
+// foreign key, and a 400 would make Stripe retry the event for days.
+func (srv *StripeService) DeactivatePriceFromStripe(ctx context.Context, price *stripe.Price) error {
+	if price == nil {
+		return nil
+	}
+	existing, err := srv.adapter.Price().FindPrice(ctx, &stores.StripePriceFilter{Ids: []string{price.ID}})
+	if err != nil || existing == nil {
+		return err
+	}
+	existing.Active = false
+	return srv.adapter.Price().UpsertPrice(ctx, existing)
 }
 
 func (s *StripeService) UpsertProductFromStripe(ctx context.Context, product *stripe.Product) error {
@@ -415,9 +501,18 @@ func (s *StripeService) UpsertProductFromStripe(ctx context.Context, product *st
 		Name:        product.Name,
 		Description: &product.Description,
 		Image:       image,
-		Metadata:    product.Metadata,
+		Metadata:    nonNilMetadata(product.Metadata),
 	}
 	return s.adapter.Product().UpsertProduct(ctx, param)
+}
+
+// nonNilMetadata avoids writing NULL into the NOT NULL metadata columns when a
+// Stripe object (or a test fixture) carries no metadata map.
+func nonNilMetadata(m map[string]string) map[string]string {
+	if m == nil {
+		return map[string]string{}
+	}
+	return m
 }
 
 func (s *StripeService) UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error {
@@ -432,7 +527,7 @@ func (s *StripeService) UpsertPriceFromStripe(ctx context.Context, price *stripe
 		UnitAmount: &price.UnitAmount,
 		Currency:   string(price.Currency),
 		Type:       models.StripePricingType(price.Type),
-		Metadata:   price.Metadata,
+		Metadata:   nonNilMetadata(price.Metadata),
 	}
 	if price.Recurring != nil {
 		recur := price.Recurring
@@ -443,20 +538,62 @@ func (s *StripeService) UpsertPriceFromStripe(ctx context.Context, price *stripe
 	return s.adapter.Price().UpsertPrice(ctx, val)
 }
 
+// FindAndUpsertAllPrices is the price counterpart of FindAndUpsertAllProducts,
+// with the same snapshot and empty-list rules.
 func (srv *StripeService) FindAndUpsertAllPrices(ctx context.Context) error {
+	active, err := srv.listActivePrices(ctx)
+	if err != nil {
+		return err
+	}
 	prices, err := srv.client.FindAllPrices()
 	if err != nil {
 		srv.logger.Error("error finding all prices", "error", err)
 		return err
 	}
+	if len(prices) == 0 && len(active) > 0 {
+		return fmt.Errorf("stripe returned no prices but %d are active locally: check the Stripe API key", len(active))
+	}
+	seen := make(map[string]struct{}, len(prices))
 	for _, price := range prices {
+		seen[price.ID] = struct{}{}
 		err = srv.UpsertPriceFromStripe(ctx, price)
 		if err != nil {
 			srv.logger.Error("error upserting price", "price", price.ID, "error", err)
 			continue
 		}
 	}
+	for _, p := range active {
+		if _, ok := seen[p.ID]; ok {
+			continue
+		}
+		srv.logger.Info("deactivating price missing from stripe", "price", p.ID)
+		p.Active = false
+		if err := srv.adapter.Price().UpsertPrice(ctx, p); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// listActivePrices returns every locally active price, paged by primary key.
+func (srv *StripeService) listActivePrices(ctx context.Context) ([]*models.StripePrice, error) {
+	filter := &stores.StripePriceFilter{
+		PaginatedInput: stores.PaginatedInput{PerPage: syncPageSize},
+		SortParams:     stores.SortParams{SortBy: "id", SortOrder: "asc"},
+		Active:         types.OptionalParam[bool]{IsSet: true, Value: true},
+	}
+	var active []*models.StripePrice
+	for {
+		page, err := srv.adapter.Price().ListPrices(ctx, filter)
+		if err != nil {
+			return nil, err
+		}
+		active = append(active, page...)
+		if len(page) < syncPageSize {
+			return active, nil
+		}
+		filter.Page++
+	}
 }
 
 func (srv *StripeService) FindSubscriptionWithPriceProductBySessionId(ctx context.Context, sessionId string) (*models.StripeSubscription, error) {
