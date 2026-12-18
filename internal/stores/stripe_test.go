@@ -583,6 +583,37 @@ func TestStripeStore_UpsertSubscriptionFromStripe(t *testing.T) {
 		if err != nil {
 			t.Fatalf("UpsertSubscriptionFromStripe() error = %v", err)
 		}
+
+		// Set every optional date, then unset them again.
+		date := time.Now().Truncate(time.Second)
+		for _, unix := range []int64{0, date.Unix(), 0} {
+			stripeSub.EndedAt = unix
+			stripeSub.CancelAt = unix
+			stripeSub.CanceledAt = unix
+			stripeSub.TrialStart = unix
+			stripeSub.TrialEnd = unix
+			if err := adapter.Subscription().UpsertSubscriptionFromStripe(ctx, stripeSub); err != nil {
+				t.Fatalf("UpsertSubscriptionFromStripe() error = %v", err)
+			}
+			subs, err := adapter.Subscription().FindSubscriptionsWithPriceProductByIds(ctx, stripeSub.ID)
+			if err != nil || len(subs) != 1 || subs[0] == nil {
+				t.Fatalf("FindSubscriptionsWithPriceProductByIds() = %v, error = %v", subs, err)
+			}
+			for name, got := range map[string]*time.Time{
+				"EndedAt":    subs[0].EndedAt,
+				"CancelAt":   subs[0].CancelAt,
+				"CanceledAt": subs[0].CanceledAt,
+				"TrialStart": subs[0].TrialStart,
+				"TrialEnd":   subs[0].TrialEnd,
+			} {
+				if unix == 0 && got != nil {
+					t.Errorf("%s = %v, want nil", name, got)
+				}
+				if unix != 0 && (got == nil || !got.Equal(date)) {
+					t.Errorf("%s = %v, want %v", name, got, date)
+				}
+			}
+		}
 	})
 }
 func TestSelectStripePriceColumns(t *testing.T) {

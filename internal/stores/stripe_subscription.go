@@ -15,7 +15,6 @@ import (
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/tools/mapper"
-	"github.com/tkahng/playground/internal/tools/types"
 	"github.com/tkahng/playground/internal/tools/utils"
 )
 
@@ -218,11 +217,11 @@ func (s *DbSubscriptionStore) UpsertSubscriptionFromStripe(ctx context.Context, 
 			Created:            utils.Int64ToISODate(sub.Created),
 			CurrentPeriodStart: utils.Int64ToISODate(item.CurrentPeriodStart),
 			CurrentPeriodEnd:   utils.Int64ToISODate(item.CurrentPeriodEnd),
-			EndedAt:            types.Pointer(utils.Int64ToISODate(sub.EndedAt)),
-			CancelAt:           types.Pointer(utils.Int64ToISODate(sub.CancelAt)),
-			CanceledAt:         types.Pointer(utils.Int64ToISODate(sub.CanceledAt)),
-			TrialStart:         types.Pointer(utils.Int64ToISODate(sub.TrialStart)),
-			TrialEnd:           types.Pointer(utils.Int64ToISODate(sub.TrialEnd)),
+			EndedAt:            utils.Int64ToOptionalISODate(sub.EndedAt),
+			CancelAt:           utils.Int64ToOptionalISODate(sub.CancelAt),
+			CanceledAt:         utils.Int64ToOptionalISODate(sub.CanceledAt),
+			TrialStart:         utils.Int64ToOptionalISODate(sub.TrialStart),
+			TrialEnd:           utils.Int64ToOptionalISODate(sub.TrialEnd),
 		},
 	)
 	return err
