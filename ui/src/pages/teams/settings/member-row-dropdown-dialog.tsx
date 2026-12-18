@@ -93,8 +93,9 @@ export function MemberRowDropdownMenuDialog({
       toast.success("Member updated successfully");
     },
     onError: (error) => {
-      console.error(error);
-      toast.error("Failed to update member");
+      toast.error("Failed to update member", {
+        description: GetError(error).detail,
+      });
     },
   });
   const reassignBillingMutation = useMutation({

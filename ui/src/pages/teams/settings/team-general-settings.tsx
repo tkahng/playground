@@ -2,6 +2,13 @@ import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { teamSettingLinks } from "@/components/links";
 import { Button } from "@/components/ui/button";
 import {
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Form,
   FormControl,
   FormField,
@@ -12,12 +19,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
+import { ConfirmDialog, useDialog } from "@/hooks/use-dialog";
 import { useTeam } from "@/hooks/use-team";
-import { deleteUser } from "@/lib/api";
 import { GetError } from "@/lib/error";
-import { updateTeam } from "@/lib/team-queries";
+import { deleteTeam, updateTeam } from "@/lib/team-queries";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -29,7 +37,9 @@ const formSchema = z.object({
 
 export default function TeamSettingsPage() {
   const { user } = useAuthProvider();
-  const { team: data, teamMember } = useTeam();
+  const { team: data, teamMember, setTeam } = useTeam();
+  const navigate = useNavigate();
+  const deleteDialog = useDialog();
   const disabled = !user?.tokens.access_token || teamMember?.role !== "owner";
 
   const queryClient = useQueryClient();
@@ -59,26 +69,27 @@ export default function TeamSettingsPage() {
       toast.error(`Failed to update Profile: ${error.message}`);
     },
   });
-  const deleteUserMutation = useMutation({
+  const deleteTeamMutation = useMutation({
     mutationFn: async () => {
       if (!user) {
         throw new Error("User not found");
       }
-      await deleteUser(user.tokens.access_token);
+      if (!data) {
+        throw new Error("Team not found");
+      }
+      await deleteTeam(user.tokens.access_token, data.id);
     },
     onError: (error) => {
       const err = GetError(error);
-      if (err) {
-        toast.error(`${err.detail || err.title}`);
-      } else {
-        toast.error(`Failed to reset password: ${error.message}`);
-      }
+      toast.error(err.detail || err.title || "Failed to delete team");
     },
     onSuccess: async () => {
+      toast.success("Team deleted successfully");
+      await navigate({ to: "/teams" });
+      setTeam(null);
       await queryClient.invalidateQueries({
-        queryKey: [{ key: "team-by-slug-layout" }],
+        queryKey: [{ key: "get-user-team-members" }],
       });
-      toast.success("Account deleted successfully");
     },
   });
 
@@ -142,13 +153,33 @@ export default function TeamSettingsPage() {
           </p>
           <Button
             variant="destructive"
-            onClick={() => {
-              deleteUserMutation.mutate();
-            }}
-            disabled={disabled}
+            onClick={deleteDialog.trigger}
+            disabled={disabled || deleteTeamMutation.isPending}
           >
             Delete Team
           </Button>
+          <ConfirmDialog dialogProps={deleteDialog.props}>
+            <DialogHeader>
+              <DialogTitle>Delete {data.name}?</DialogTitle>
+            </DialogHeader>
+            <DialogDescription>
+              This deletes the team and everything in it for all members. It
+              cannot be undone.
+            </DialogDescription>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Cancel</Button>
+              </DialogClose>
+              <DialogClose asChild>
+                <Button
+                  variant="destructive"
+                  onClick={() => deleteTeamMutation.mutate()}
+                >
+                  Delete
+                </Button>
+              </DialogClose>
+            </DialogFooter>
+          </ConfirmDialog>
         </div>
       </div>
     </div>
