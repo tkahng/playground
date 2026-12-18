@@ -6,6 +6,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/tkahng/playground/internal/contextstore"
+	"github.com/tkahng/playground/internal/middleware"
+	"github.com/tkahng/playground/internal/middleware/humamiddleware"
 	"github.com/tkahng/playground/internal/shared"
 )
 
@@ -42,6 +44,8 @@ func (a *Api) bindCreateTeamCheckoutSession(stripeGroup huma.API) {
 			Security:    []map[string][]string{{shared.BearerAuthSecurityKey: {}}},
 			Middlewares: huma.Middlewares{
 				a.Middlewares().GetTeamInfoFromTeamIDParam(),
+				humamiddleware.HumaChiMiddleware(middleware.RequireTeamPermission(a.App(), shared.TeamPermissionBillingManage)),
+				humamiddleware.HumaChiMiddleware(middleware.RequireTeamMemberBillingAccessMiddleware()),
 				a.Middlewares().GetSelectCustomerFromTeam(),
 			},
 		},
@@ -159,6 +163,8 @@ func (a *Api) bindStripeTeamBillingPortal(stripeGroup huma.API) {
 			Security:    []map[string][]string{{shared.BearerAuthSecurityKey: {}}},
 			Middlewares: huma.Middlewares{
 				a.Middlewares().GetTeamInfoFromTeamIDParam(),
+				humamiddleware.HumaChiMiddleware(middleware.RequireTeamPermission(a.App(), shared.TeamPermissionBillingManage)),
+				humamiddleware.HumaChiMiddleware(middleware.RequireTeamMemberBillingAccessMiddleware()),
 				a.Middlewares().GetSelectCustomerFromTeam(),
 			},
 		},

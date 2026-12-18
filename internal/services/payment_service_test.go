@@ -187,6 +187,67 @@ func TestStripeService_FindCustomerByUser(t *testing.T) {
 	})
 }
 
+func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
+	t.Run("uses the billing owner of the given team", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			adapter := stores.NewDbAdapterDecorators(db)
+			client := services.NewMockPaymentClient()
+			service := services.NewPaymentService(client, adapter)
+
+			// Both teams have an active billing owner and a customer with an old email.
+			// Refreshing both means a lookup that ignores the team is wrong for one of
+			// them, whatever order the rows come back in.
+			previousOwner := stores.CreateUser(adapter, ctx, "previous@example.com")
+			owners := []*models.User{
+				stores.CreateUser(adapter, ctx, "owner1@example.com"),
+				stores.CreateUser(adapter, ctx, "owner2@example.com"),
+			}
+			teams := make([]*models.Team, len(owners))
+			customers := make([]*models.StripeCustomer, len(owners))
+			for i, owner := range owners {
+				teams[i] = &stores.CreateTeamAndMemberWithOptions(t, adapter, owner).Team
+				customers[i] = services.TestHelperCreateTeamCustomer(t, service, teams[i], previousOwner)
+			}
+
+			sentEmails := map[string]string{}
+			client.UpdateCustomerFunc = func(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error) {
+				sentEmails[customerId] = *params.Email
+				return &stripe.Customer{ID: customerId}, nil
+			}
+
+			for i, owner := range owners {
+				err := service.RefreshCustomerBillingAccess(ctx, teams[i].ID)
+				assert.NoError(t, err)
+
+				stored, err := service.FindCustomerByTeamId(ctx, teams[i].ID)
+				assert.NoError(t, err)
+				assert.Equal(t, owner.Email, stored.Email, "stored customer email")
+				assert.Equal(t, owner.Email, sentEmails[customers[i].ID], "email sent to the client")
+			}
+		})
+	})
+
+	t.Run("returns error if the billing owner's user is not found", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			adapter := stores.NewDbAdapterDecorators(db)
+			client := services.NewMockPaymentClient()
+			service := services.NewPaymentService(client, adapter)
+
+			owner := stores.CreateUser(adapter, ctx, "owner@example.com")
+			team := &stores.CreateTeamAndMemberWithOptions(t, adapter, owner).Team
+			services.TestHelperCreateTeamCustomer(t, service, team, owner)
+			adapter.UserFunc.FindUserFunc = func(ctx context.Context, user *stores.UserFilter) (*models.User, error) {
+				return nil, nil
+			}
+
+			assert.NotPanics(t, func() {
+				err := service.RefreshCustomerBillingAccess(ctx, team.ID)
+				assert.Error(t, err)
+			})
+		})
+	})
+}
+
 func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 	ctx := context.Background()
 	teamId := uuid.New()
@@ -359,6 +420,72 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		err := service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, teamId)
 		assert.Error(t, err)
 	})
+}
+
+func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
+	tests := []struct {
+		name           string
+		previousStatus models.StripeSubscriptionStatus
+		want           *int64
+	}{
+		{name: "14 days without an earlier subscription", want: types.Pointer(int64(14))},
+		{name: "none after a cancelled subscription", previousStatus: models.StripeSubscriptionStatusCanceled},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+				adapter := stores.NewDbAdapterDecorators(db)
+				client := services.NewMockPaymentClient()
+				service := services.NewPaymentService(client, adapter)
+
+				userInfo := stores.CreateUserWithOptions(t, adapter)
+				teamInfo := stores.CreateTeamAndMemberWithOptions(t, adapter, &userInfo.User)
+				customer := services.TestHelperCreateTeamCustomer(t, service, &teamInfo.Team, &userInfo.User)
+
+				err := adapter.Product().UpsertProduct(ctx, &models.StripeProduct{
+					ID:       services.ProProduct.ID,
+					Name:     services.ProProduct.Name,
+					Active:   true,
+					Metadata: map[string]string{},
+				})
+				assert.NoError(t, err)
+				err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
+					ID:        services.ProMonthlyPrice.ID,
+					ProductID: services.ProProduct.ID,
+					Active:    true,
+					Type:      models.StripePricingTypeRecurring,
+					Currency:  "usd",
+					Metadata:  map[string]string{models.StripeProductTypeMetadataKey: string(models.StripeProductTypeSubscription)},
+				})
+				assert.NoError(t, err)
+				if tt.previousStatus != "" {
+					err = adapter.Subscription().UpsertSubscription(ctx, &models.StripeSubscription{
+						ID:               "sub_previous",
+						StripeCustomerID: customer.ID,
+						Status:           tt.previousStatus,
+						Metadata:         map[string]string{},
+						ItemID:           "item_previous",
+						PriceID:          services.ProMonthlyPrice.ID,
+						Quantity:         1,
+					})
+					assert.NoError(t, err)
+				}
+
+				called := false
+				var trialDays *int64
+				client.CreateCheckoutSessionFunc = func(customerId string, priceId string, quantity int64, days *int64) (*stripe.CheckoutSession, error) {
+					called = true
+					trialDays = days
+					return &stripe.CheckoutSession{URL: "https://checkout.stripe.com/pay/cs_test"}, nil
+				}
+
+				_, err = service.CreateCheckoutSession(ctx, customer.ID, services.ProMonthlyPrice.ID)
+				assert.NoError(t, err)
+				assert.True(t, called, "checkout session should be created")
+				assert.Equal(t, tt.want, trialDays)
+			})
+		})
+	}
 }
 
 func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
