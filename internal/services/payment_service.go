@@ -681,6 +681,7 @@ func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCusto
 		}
 		count, err = srv.adapter.TeamMember().CountTeamMembers(ctx, &stores.TeamMemberFilter{
 			TeamIds: []uuid.UUID{team.ID},
+			Active:  types.OptionalParam[bool]{IsSet: true, Value: true},
 		})
 		if err != nil {
 			return "", err

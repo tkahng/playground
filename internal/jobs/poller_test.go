@@ -53,6 +53,45 @@ func TestPoller_Run(t *testing.T) {
 	})
 }
 
+type removedJobArgs struct{}
+
+func (removedJobArgs) Kind() string { return "removed_job" }
+
+// A job kind can be removed while jobs of that kind are still queued.
+func TestPoller_JobWithoutWorkerDoesNotStopOthers(t *testing.T) {
+	database.WithNewDatabase(t, func(ctx context.Context, dbx database.Dbx) {
+		testJobs := setupJobs(dbx)
+		worked := false
+		testJobs.Worker.WorkFunc = func(ctx context.Context, job *Job[EmailJobArgs]) error {
+			worked = true
+			return nil
+		}
+		start := time.Now()
+		for i, args := range []JobArgs{removedJobArgs{}, EmailJobArgs{}} {
+			if err := testJobs.Manager.Enqueue(ctx, &EnqueueParams{
+				Args: args, RunAfter: start.Add(time.Duration(i-10) * time.Second), MaxAttempts: 1,
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for range 2 {
+			if err := testJobs.Poller.PollOnce(ctx); err != nil {
+				t.Fatalf("PollOnce() error = %v", err)
+			}
+		}
+		if !worked {
+			t.Error("the job after the removed one did not run")
+		}
+		var status string
+		if err := dbx.QueryRow(ctx, `SELECT status FROM app.jobs WHERE kind = 'removed_job'`).Scan(&status); err != nil {
+			t.Fatal(err)
+		}
+		if status != "failed" {
+			t.Errorf("removed job status = %q, want failed", status)
+		}
+	})
+}
+
 type TestJobService struct {
 	Manager    JobManager
 	Adapter    stores.StorageAdapterInterface
