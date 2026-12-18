@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/mapper"
@@ -23,6 +24,12 @@ type TeamService interface {
 	UpdateTeam(ctx context.Context, teamId uuid.UUID, name string) (*models.Team, error)
 	DeleteTeam(ctx context.Context, teamId uuid.UUID, userId uuid.UUID) error
 	FindTeamMembersByUserID(ctx context.Context, userId uuid.UUID, paginate *stores.TeamMemberListInput) ([]*models.TeamMember, error)
+	// EnsureMemberIsNotBillingOwner returns an error if the member is the team's billing
+	// owner. Call it before anything that takes the member away from that role, or the
+	// team is left with nobody who can manage billing.
+	EnsureMemberIsNotBillingOwner(ctx context.Context, teamMemberID uuid.UUID) error
+	// EnsureUserIsNotBillingOwner is EnsureMemberIsNotBillingOwner for all of a user's teams.
+	EnsureUserIsNotBillingOwner(ctx context.Context, userID uuid.UUID) error
 }
 
 type TeamServiceImpl struct {
@@ -123,6 +130,40 @@ func NewTeamService(adapter stores.StorageAdapterInterface) TeamService {
 	return &TeamServiceImpl{
 		adapter: adapter,
 	}
+}
+
+// EnsureMemberIsNotBillingOwner implements TeamService.
+func (t *TeamServiceImpl) EnsureMemberIsNotBillingOwner(ctx context.Context, teamMemberID uuid.UUID) error {
+	return t.ensureNotBillingOwner(ctx, &stores.TeamMemberFilter{Ids: []uuid.UUID{teamMemberID}})
+}
+
+// EnsureUserIsNotBillingOwner implements TeamService.
+func (t *TeamServiceImpl) EnsureUserIsNotBillingOwner(ctx context.Context, userID uuid.UUID) error {
+	return t.ensureNotBillingOwner(ctx, &stores.TeamMemberFilter{UserIds: []uuid.UUID{userID}})
+}
+
+// ensureNotBillingOwner returns an error if any member matching the filter is a billing
+// owner. The role matters too: a non-owner with the billing flag can't reassign it, so
+// blocking them would trap them in the team.
+func (t *TeamServiceImpl) ensureNotBillingOwner(ctx context.Context, filter *stores.TeamMemberFilter) error {
+	filter.Active = types.OptionalParam[bool]{IsSet: true, Value: true}
+	filter.HasBillingAccess = types.OptionalParam[bool]{IsSet: true, Value: true}
+	filter.Roles = []models.TeamMemberRole{models.TeamMemberRoleOwner}
+	member, err := t.adapter.TeamMember().FindTeamMember(ctx, filter)
+	if err != nil {
+		return err
+	}
+	if member == nil {
+		return nil
+	}
+	team, err := t.adapter.TeamGroup().FindTeamByID(ctx, member.TeamID)
+	if err != nil {
+		return err
+	}
+	if team == nil {
+		return nil
+	}
+	return apierrors.BadRequest(fmt.Sprintf("This person manages billing for %q. First reassign billing access to another owner, or delete the team.", team.Name))
 }
 
 // DeleteTeam implements TeamService.

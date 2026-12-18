@@ -70,7 +70,7 @@ export function MemberRowDropdownMenuDialog({
   const [showReassignBillingAccessDialog, setshowReassignBillingAccessDialog] =
     useState(false);
   const { user } = useAuthProvider();
-  const { team } = useTeam();
+  const { team, setTeam } = useTeam();
   const enableReassign =
     member.role === "owner" && team?.member?.has_billing_access;
   const queryClient = useQueryClient();
@@ -93,8 +93,9 @@ export function MemberRowDropdownMenuDialog({
       toast.success("Member updated successfully");
     },
     onError: (error) => {
-      console.error(error);
-      toast.error("Failed to update member");
+      toast.error("Failed to update member", {
+        description: GetError(error).detail,
+      });
     },
   });
   const reassignBillingMutation = useMutation({
@@ -111,6 +112,12 @@ export function MemberRowDropdownMenuDialog({
       queryClient.invalidateQueries({
         queryKey: [{ key: "team-team-members" }],
       });
+      if (team?.member) {
+        setTeam({
+          ...team,
+          member: { ...team.member, has_billing_access: false },
+        });
+      }
       toast.success("Billing access reassigned successfully");
     },
     onError: (error) => {

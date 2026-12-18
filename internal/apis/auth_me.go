@@ -177,6 +177,9 @@ func (api *Api) MeDelete(ctx context.Context, input *struct{}) (*struct{}, error
 	if !ok {
 		return nil, huma.Error403Forbidden("You cannot delete a user with active subscriptions")
 	}
+	if err := api.App().Team().EnsureUserIsNotBillingOwner(ctx, claims.User.ID); err != nil {
+		return nil, err
+	}
 	err = api.App().Adapter().User().DeleteUser(ctx, claims.User.ID)
 	if err != nil {
 		return nil, err

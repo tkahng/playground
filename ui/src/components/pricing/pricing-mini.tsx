@@ -4,6 +4,7 @@ import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTabs } from "@/hooks/use-tabs";
 import { useTeam } from "@/hooks/use-team";
 import { createTeamCheckoutSession } from "@/lib/api";
+import { canManageBilling } from "@/lib/billing";
 import { cn } from "@/lib/utils";
 
 import { ProductWithPrices, SubscriptionWithPrice, User } from "@/schema.types";
@@ -59,8 +60,8 @@ export default function PricingMini({ products, subscription }: Props) {
           search: { redirect_to: encodeURIComponent(window.location.pathname + window.location.search) },
         });
       }
-      if (!team || teamMember?.role !== "owner") {
-        toast.error("You must be an owner to checkout.");
+      if (!team || !canManageBilling(teamMember)) {
+        toast.error("You must have billing access to checkout.");
         return navigate({
           to: "/teams/$teamSlug/settings/billing",
           params: { teamSlug: team?.slug ?? "" },
@@ -178,16 +179,18 @@ export default function PricingMini({ products, subscription }: Props) {
                         /{billingInterval}
                       </span>
                     </p>
-                    <Button
-                      //   variant="slim"
-                      type="submit"
-                      disabled={priceIdLoading === price.id}
-                      // loading={priceIdLoading === price.id}
-                      onClick={() => onSubmit({ price_id: price.id })}
-                      className="block w-full py-2 mt-8 text-sm font-semibold text-center rounded-md"
-                    >
-                      {subscription ? "Manage" : "Subscribe"}
-                    </Button>
+                    {canManageBilling(teamMember) && (
+                      <Button
+                        //   variant="slim"
+                        type="submit"
+                        disabled={priceIdLoading === price.id}
+                        // loading={priceIdLoading === price.id}
+                        onClick={() => onSubmit({ price_id: price.id })}
+                        className="block w-full py-2 mt-8 text-sm font-semibold text-center rounded-md"
+                      >
+                        {subscription ? "Manage" : "Subscribe"}
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
