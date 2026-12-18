@@ -12,9 +12,21 @@ permissions:
   contents: read
   packages: write
 
+# One release at a time, so an older run can't deploy over a newer one.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
 jobs:
+  test:
+    name: Tests
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+
   build:
     runs-on: ubuntu-latest
+    needs: test
     permissions:
       contents: read
       packages: write
