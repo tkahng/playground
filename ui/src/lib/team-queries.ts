@@ -126,6 +126,19 @@ export const updateTeam = async (
   return data;
 };
 
+export const deleteTeam = async (token: string, teamId: string) => {
+  const { error } = await client.DELETE("/api/teams/{team-id}", {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    params: {
+      path: { "team-id": teamId },
+    },
+  });
+  if (error) {
+    throw ApiError.fromErrorModel(error);
+  }
+};
 export const updateTeamMember = async ({
   memberId,
   token,
