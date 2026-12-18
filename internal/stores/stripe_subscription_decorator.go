@@ -16,6 +16,7 @@ type StripeSubscriptionStoreDecorator struct {
 	FindActiveSubscriptionsByTeamIdsFunc       func(ctx context.Context, teamIds ...uuid.UUID) ([]*models.StripeSubscription, error)
 	FindActiveSubscriptionsByUserIdsFunc       func(ctx context.Context, userIds ...uuid.UUID) ([]*models.StripeSubscription, error)
 	FindSubscriptionsWithPriceProductByIdsFunc func(ctx context.Context, subscriptionIds ...string) ([]*models.StripeSubscription, error)
+	FindUnendedSubscriptionByCustomerIdFunc    func(ctx context.Context, customerId string) (*models.StripeSubscription, error)
 	IsFirstSubscriptionFunc                    func(ctx context.Context, customerID string) (bool, error)
 	ListSubscriptionsFunc                      func(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error)
 	UpsertSubscriptionFunc                     func(ctx context.Context, sub *models.StripeSubscription) error
@@ -29,6 +30,7 @@ func (s *StripeSubscriptionStoreDecorator) Cleanup() {
 	s.FindActiveSubscriptionsByTeamIdsFunc = nil
 	s.FindActiveSubscriptionsByUserIdsFunc = nil
 	s.FindSubscriptionsWithPriceProductByIdsFunc = nil
+	s.FindUnendedSubscriptionByCustomerIdFunc = nil
 	s.IsFirstSubscriptionFunc = nil
 	s.ListSubscriptionsFunc = nil
 	s.UpsertSubscriptionFunc = nil
@@ -55,6 +57,17 @@ func (s *StripeSubscriptionStoreDecorator) FindActiveSubscriptionByCustomerId(ct
 		return nil, ErrDelegateNil
 	}
 	return s.Delegate.FindActiveSubscriptionByCustomerId(ctx, customerId)
+}
+
+// FindUnendedSubscriptionByCustomerId implements DbSubscriptionStoreInterface.
+func (s *StripeSubscriptionStoreDecorator) FindUnendedSubscriptionByCustomerId(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
+	if s.FindUnendedSubscriptionByCustomerIdFunc != nil {
+		return s.FindUnendedSubscriptionByCustomerIdFunc(ctx, customerId)
+	}
+	if s.Delegate == nil {
+		return nil, ErrDelegateNil
+	}
+	return s.Delegate.FindUnendedSubscriptionByCustomerId(ctx, customerId)
 }
 
 // FindActiveSubscriptionsByCustomerIds implements DbSubscriptionStoreInterface.

@@ -1703,7 +1703,7 @@ export interface paths {
         };
         /**
          * subscriptions-active
-         * @description get active user subscriptions
+         * @description get the current user subscription, also when a failed payment ended access. check its status
          */
         get: operations["subscriptions-active"];
         put?: never;
@@ -2399,7 +2399,7 @@ export interface paths {
         };
         /**
          * team-subscriptions-active
-         * @description get active team subscriptions
+         * @description get the current team subscription, also when a failed payment ended access. check its status
          */
         get: operations["team-subscriptions-active"];
         put?: never;

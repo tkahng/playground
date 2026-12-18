@@ -147,7 +147,7 @@ func (a *Api) bindGetStripeSubscriptions(api huma.API) {
 			Method:      http.MethodGet,
 			Path:        "/subscriptions/active",
 			Summary:     "subscriptions-active",
-			Description: "get active user subscriptions",
+			Description: "get the current user subscription, also when a failed payment ended access. check its status",
 			Tags:        []string{"Stripe", "Subscriptions"},
 			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest},
 			Security: []map[string][]string{{
@@ -169,7 +169,7 @@ func (api *Api) GetStripeSubscriptions(ctx context.Context, input *struct{}) (*s
 		return nil, huma.Error403Forbidden("no customer found")
 	}
 
-	subWithPriceProduct, err := api.App().Adapter().Subscription().FindActiveSubscriptionByCustomerId(ctx, customer.ID)
+	subWithPriceProduct, err := api.App().Adapter().Subscription().FindUnendedSubscriptionByCustomerId(ctx, customer.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func (a *Api) bindGetTeamStripeSubscriptions(stripeGroup huma.API) {
 			Method:      http.MethodGet,
 			Path:        "/teams/{team-id}/subscriptions/active",
 			Summary:     "team-subscriptions-active",
-			Description: "get active team subscriptions",
+			Description: "get the current team subscription, also when a failed payment ended access. check its status",
 			Tags:        []string{"Stripe", "Subscriptions", "Team"},
 			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest},
 			Security: []map[string][]string{{
@@ -214,7 +214,7 @@ func (api *Api) GetTeamStripeSubscriptions(ctx context.Context, input *struct {
 		return nil, huma.Error403Forbidden("no customer found")
 	}
 
-	subWithPriceProduct, err := api.App().Adapter().Subscription().FindActiveSubscriptionByCustomerId(ctx, customer.ID)
+	subWithPriceProduct, err := api.App().Adapter().Subscription().FindUnendedSubscriptionByCustomerId(ctx, customer.ID)
 	if err != nil {
 		return nil, err
 	}

@@ -294,6 +294,24 @@ const (
 	StripeSubscriptionStatusPaused            StripeSubscriptionStatus = "paused"
 )
 
+// StripeSubscriptionAccessStatuses give the customer the plan. past_due is included
+// because Stripe is still retrying the payment.
+var StripeSubscriptionAccessStatuses = []StripeSubscriptionStatus{
+	StripeSubscriptionStatusTrialing,
+	StripeSubscriptionStatusActive,
+	StripeSubscriptionStatusPastDue,
+}
+
+// StripeSubscriptionUnendedStatuses could still be billed or recovered. They block a
+// second checkout and deleting the customer's team or user.
+var StripeSubscriptionUnendedStatuses = []StripeSubscriptionStatus{
+	StripeSubscriptionStatusTrialing,
+	StripeSubscriptionStatusActive,
+	StripeSubscriptionStatusPastDue,
+	StripeSubscriptionStatusUnpaid,
+	StripeSubscriptionStatusPaused,
+}
+
 func (s StripeSubscriptionStatus) String() string {
 	return string(s)
 }

@@ -224,6 +224,11 @@ func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalC
 					}),
 				},
 			},
+			// Lets customers pay an open invoice. A new card alone doesn't pay the
+			// invoice of an unpaid subscription.
+			InvoiceHistory: &stripe.BillingPortalConfigurationFeaturesInvoiceHistoryParams{
+				Enabled: stripe.Bool(true),
+			},
 			PaymentMethodUpdate: &stripe.BillingPortalConfigurationFeaturesPaymentMethodUpdateParams{
 				Enabled: stripe.Bool(true),
 			},
