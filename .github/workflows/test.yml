@@ -4,8 +4,6 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-  # Called by production.yml before it builds and deploys.
-  workflow_call:
 
 permissions:
   contents: read
