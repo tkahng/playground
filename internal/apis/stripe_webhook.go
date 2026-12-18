@@ -76,6 +76,26 @@ func (api *Api) StripeWebhook(ctx context.Context, input *StripeWebhookInput) (*
 			return nil, huma.Error400BadRequest("failed to upsert price", err)
 		}
 		return nil, nil
+	// Deleted products/prices: keep the row (subscriptions may reference it)
+	// but mark it inactive so it disappears from storefront queries.
+	case stripe.EventTypeProductDeleted:
+		product, err := utils.UnmarshalJSON[stripe.Product](event.Data.Raw)
+		if err != nil {
+			return nil, huma.Error400BadRequest("failed to unmarshal product", err)
+		}
+		if err := payment.DeactivateProductFromStripe(ctx, &product); err != nil {
+			return nil, huma.Error400BadRequest("failed to deactivate product", err)
+		}
+		return nil, nil
+	case stripe.EventTypePriceDeleted:
+		price, err := utils.UnmarshalJSON[stripe.Price](event.Data.Raw)
+		if err != nil {
+			return nil, huma.Error400BadRequest("failed to unmarshal price", err)
+		}
+		if err := payment.DeactivatePriceFromStripe(ctx, &price); err != nil {
+			return nil, huma.Error400BadRequest("failed to deactivate price", err)
+		}
+		return nil, nil
 	case stripe.EventTypeCheckoutSessionCompleted:
 		cs, err := utils.UnmarshalJSON[stripe.CheckoutSession](event.Data.Raw)
 		if err != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/Masterminds/squirrel"
-	"github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
@@ -206,21 +205,33 @@ func (s *DbPriceStore) FindPrice(ctx context.Context, filter *StripePriceFilter)
 }
 
 func (s *DbPriceStore) LoadPricesByProductIds(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error) {
+	return s.loadPricesByProductIds(ctx, false, productIds...)
+}
+
+// LoadActivePricesByProductIds is LoadPricesByProductIds restricted to active
+// prices, for customer-facing listings. Admin views use LoadPricesByProductIds
+// so archived prices stay visible there.
+func (s *DbPriceStore) LoadActivePricesByProductIds(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error) {
+	return s.loadPricesByProductIds(ctx, true, productIds...)
+}
+
+// loadPricesByProductIds returns prices grouped per product, in the order of
+// productIds. activeOnly adds an active = true condition.
+func (s *DbPriceStore) loadPricesByProductIds(ctx context.Context, activeOnly bool, productIds ...string) ([][]*models.StripePrice, error) {
 	if len(productIds) == 0 {
 		return nil, nil
 	}
-	prices, err := repository.StripePrice.Get(
-		ctx,
-		s.db,
-		&map[string]any{
-			models.StripePriceTable.ProductID: map[string]any{
-				"_in": productIds,
-			},
+	where := map[string]any{
+		models.StripePriceTable.ProductID: map[string]any{
+			"_in": productIds,
 		},
-		nil,
-		nil,
-		nil,
-	)
+	}
+	if activeOnly {
+		where[models.StripePriceTable.Active] = map[string]any{
+			"_eq": true,
+		}
+	}
+	prices, err := repository.StripePrice.Get(ctx, s.db, &where, nil, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -256,37 +267,14 @@ func (s *DbPriceStore) LoadPricesByIds(ctx context.Context, priceIds ...string) 
 	}), nil
 }
 
-func (s *DbPriceStore) UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error {
-	if price == nil {
-		return nil
-	}
-	val := &models.StripePrice{
-		ID:         price.ID,
-		ProductID:  price.Product.ID,
-		Active:     price.Active,
-		LookupKey:  &price.LookupKey,
-		UnitAmount: &price.UnitAmount,
-		Currency:   string(price.Currency),
-		Type:       models.StripePricingType(price.Type),
-		Metadata:   price.Metadata,
-	}
-	if price.Recurring != nil {
-		recur := price.Recurring
-		val.Interval = types.Pointer(models.StripePricingPlanInterval(recur.Interval))
-		val.IntervalCount = types.Pointer(recur.IntervalCount)
-		val.TrialPeriodDays = types.Pointer(recur.TrialPeriodDays)
-	}
-	return s.UpsertPrice(ctx, val)
-}
-
 var _ DbPriceStoreInterface = (*DbPriceStore)(nil)
 
 type DbPriceStoreInterface interface {
 	LoadPricesByIds(ctx context.Context, priceIds ...string) ([]*models.StripePrice, error)
 	LoadPricesByProductIds(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error)
+	LoadActivePricesByProductIds(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error)
 	UpsertPrice(ctx context.Context, price *models.StripePrice) error
 	ListPrices(ctx context.Context, input *StripePriceFilter) ([]*models.StripePrice, error)
 	CountPrices(ctx context.Context, filter *StripePriceFilter) (int64, error)
 	FindPrice(ctx context.Context, filter *StripePriceFilter) (*models.StripePrice, error)
-	UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error
 }

@@ -107,7 +107,7 @@ func TestStripeStore_UpsertProductAndPrice(t *testing.T) {
 
 		err := adapter.Product().UpsertProduct(ctx, stripeProduct)
 		if err != nil {
-			t.Fatalf("UpsertProductFromStripe() error = %v", err)
+			t.Fatalf("UpsertProduct() error = %v", err)
 		}
 		found, err := adapter.Product().FindProductById(ctx, stripeProduct.ID)
 		if err != nil || found == nil || found.ID != stripeProduct.ID {
@@ -130,6 +130,47 @@ func TestStripeStore_UpsertProductAndPrice(t *testing.T) {
 		err = adapter.Price().UpsertPrice(ctx, stripePrice)
 		if err != nil {
 			t.Fatalf("UpsertPrice() error = %v", err)
+		}
+	})
+}
+
+func TestDbPriceStore_LoadActivePricesByProductIds(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+		adapter := stores.NewStorageAdapter(dbxx)
+		product := &models.StripeProduct{
+			ID:       "prod_load_active",
+			Active:   true,
+			Name:     "Load Active",
+			Metadata: map[string]string{},
+		}
+		if err := adapter.Product().UpsertProduct(ctx, product); err != nil {
+			t.Fatalf("UpsertProduct() error = %v", err)
+		}
+		for _, p := range []*models.StripePrice{
+			{ID: "price_load_active", ProductID: product.ID, Active: true, UnitAmount: types.Pointer(int64(499)), Currency: "usd", Type: models.StripePricingTypeOneTime, Metadata: map[string]string{}},
+			{ID: "price_load_archived", ProductID: product.ID, Active: false, UnitAmount: types.Pointer(int64(999)), Currency: "usd", Type: models.StripePricingTypeOneTime, Metadata: map[string]string{}},
+		} {
+			if err := adapter.Price().UpsertPrice(ctx, p); err != nil {
+				t.Fatalf("UpsertPrice(%s) error = %v", p.ID, err)
+			}
+		}
+
+		active, err := adapter.Price().LoadActivePricesByProductIds(ctx, product.ID)
+		if err != nil {
+			t.Fatalf("LoadActivePricesByProductIds() error = %v", err)
+		}
+		if len(active) != 1 || len(active[0]) != 1 || active[0][0].ID != "price_load_active" {
+			t.Errorf("LoadActivePricesByProductIds() = %v, want only price_load_active", active)
+		}
+
+		all, err := adapter.Price().LoadPricesByProductIds(ctx, product.ID)
+		if err != nil {
+			t.Fatalf("LoadPricesByProductIds() error = %v", err)
+		}
+		if len(all) != 1 || len(all[0]) != 2 {
+			t.Errorf("LoadPricesByProductIds() = %v, want both prices", all)
 		}
 	})
 }
