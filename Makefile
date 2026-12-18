@@ -28,11 +28,11 @@ gotest-all:
 
 .PHONY: gotestsum
 gotestsum:
-	gotestsum -- -v ./... -race
+	gotestsum -- ./... -race
 
 .PHONY: gotest
 gotest:
-	go test -v ./... -race
+	go test ./... -race
 
 .PHONY: gotest-race-concurrent
 gotest-race-concurrent:
