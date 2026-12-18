@@ -763,12 +763,12 @@ func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCusto
 	} else {
 		count = 1
 	}
-	val, err := srv.adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, stripeCustomerId)
+	unended, err := srv.adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, stripeCustomerId)
 	if err != nil {
 		return "", err
 	}
-	if val != nil {
-		return "", errors.New("user already has a valid subscription")
+	if unended != nil {
+		return "", apierrors.Conflict("There is already a subscription. Use the billing portal to change it or to fix a failed payment.")
 	}
 	firstSub, err := srv.adapter.Subscription().IsFirstSubscription(ctx, stripeCustomerId)
 	if err != nil {
@@ -798,7 +798,7 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 		return "", errors.New("team not found")
 	}
 	returnUrl := srv.client.Config().StripeAppUrl + `/teams/` + team.Slug + `/settings/billing`
-	sub, err := srv.adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, stripeCustomerId)
+	sub, err := srv.adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, stripeCustomerId)
 	if err != nil {
 		return "", err
 	}

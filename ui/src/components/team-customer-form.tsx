@@ -1,3 +1,4 @@
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeam } from "@/hooks/use-team";
@@ -47,6 +48,17 @@ export default function TeamCustomerForm({ subscription }: Props) {
       minimumFractionDigits: 0,
     }).format((subscription?.price?.unit_amount || 0) / 100);
 
+  const planName = subscription?.price?.product?.name;
+  const paymentProblem =
+    subscription?.status === "past_due"
+      ? `You keep the ${planName} plan for now, but you lose it if the payment keeps failing.`
+      : subscription?.status === "unpaid"
+        ? `The ${planName} plan is off until the open invoice is paid.`
+        : null;
+  // An unpaid or paused subscription still exists, but doesn't give the plan.
+  const hasPlan =
+    subscription?.status !== "unpaid" && subscription?.status !== "paused";
+
   const handleStripePortalRequest = async () => {
     setIsSubmitting(true);
     if (!user) {
@@ -85,9 +97,9 @@ export default function TeamCustomerForm({ subscription }: Props) {
         <Card
           title="Your Plan"
           description={
-            subscription
-              ? `You are currently on the ${subscription?.price?.product?.name} plan.`
-              : "You are not currently subscribed to any plan."
+            hasPlan
+              ? `You are currently on the ${planName} plan.`
+              : `Your ${planName} subscription is ${subscription.status}.`
           }
           footer={
             subscription &&
@@ -108,6 +120,19 @@ export default function TeamCustomerForm({ subscription }: Props) {
             )
           }
         >
+          {paymentProblem && (
+            <Alert variant="destructive" className="mt-4">
+              <AlertTitle>The last payment failed</AlertTitle>
+              <AlertDescription>
+                <p>
+                  {paymentProblem}{" "}
+                  {canManageBilling(teamMember)
+                    ? "Open the customer portal to pay or to change the card."
+                    : "Ask the billing owner to fix the payment."}
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
           <div className="mt-8 mb-4 text-xl font-semibold">
             {subscription ? (
               `$${

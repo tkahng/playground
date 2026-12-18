@@ -22,7 +22,7 @@ func setupPortalTest(t *testing.T, products []*models.StripeProduct, prices []*m
 	adapter.TeamGroupFunc.FindTeamByStripeCustomerIdFunc = func(ctx context.Context, stripeCustomerId string) (*models.Team, error) {
 		return &models.Team{Slug: "team-slug"}, nil
 	}
-	adapter.SubscriptionFunc.FindActiveSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
+	adapter.SubscriptionFunc.FindUnendedSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
 		return &models.StripeSubscription{ID: "sub_123"}, nil
 	}
 	adapter.ProductFunc.ListProductsFunc = func(ctx context.Context, input *stores.StripeProductFilter) ([]*models.StripeProduct, error) {
