@@ -327,8 +327,14 @@ func (api *Api) UpdateTeamMemberBind(humaApi huma.API) {
 			if !member.Active { // already deleted
 				return nil, huma.Error400BadRequest("cannot update inactive user.")
 			}
+			role := models.TeamMemberRole(input.Body.Role)
+			if role != models.TeamMemberRoleOwner {
+				if err := api.App().Team().EnsureMemberIsNotBillingOwner(ctx, member.ID); err != nil {
+					return nil, err
+				}
+			}
 			// update member
-			member.Role = models.TeamMemberRole(input.Body.Role)
+			member.Role = role
 			_, err = api.App().Adapter().TeamMember().UpdateTeamMember(ctx, member)
 			if err != nil {
 				return nil, err
@@ -386,6 +392,9 @@ func (api *Api) DeactivateTeamMemberBind(humaApi huma.API) {
 			}
 			// update member
 			txErr := api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+				if err := api.App().Team().EnsureMemberIsNotBillingOwner(txCtx, member.ID); err != nil {
+					return err
+				}
 				member.Active = false
 				member.UserID = nil
 				_, err = api.App().Adapter().TeamMember().UpdateTeamMember(txCtx, member)
@@ -435,6 +444,9 @@ func (api *Api) LeaveTeam(humaApi huma.API) {
 			}
 			// update member
 			txErr := api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+				if err := api.App().Team().EnsureMemberIsNotBillingOwner(txCtx, teamInfo.Member.ID); err != nil {
+					return err
+				}
 				teamInfo.Member.Active = false
 				teamInfo.Member.UserID = nil
 				_, err := api.App().Adapter().TeamMember().UpdateTeamMember(txCtx, &teamInfo.Member)
