@@ -154,6 +154,42 @@ func TestDBLedgerStore_AtomicUpdateAccountBalances(t *testing.T) {
 
 // --- Transfer tests ---
 
+func TestDBLedgerStore_CreateTransfer_OnePurchasePerStripeCheckout(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		s := NewDBLedgerStore(db)
+		src := makeIssuanceAccount(t, ctx, s)
+		dst := makeWalletAccount(t, ctx, s)
+		ref := uuid.New()
+		create := func(refType, code string) error {
+			_, err := s.CreateTransfer(ctx, &models.LedgerTransfer{
+				LedgerCode:      "POINTS",
+				DebitAccountID:  src.ID,
+				CreditAccountID: dst.ID,
+				Amount:          100,
+				Status:          models.LedgerTransferStatusPosted,
+				TransferCode:    code,
+				ReferenceType:   &refType,
+				ReferenceID:     &ref,
+			})
+			return err
+		}
+
+		// Other transfers may share a reference.
+		for range 2 {
+			if err := create(models.ReferenceTypeRpsGame, models.TransferCodeBetWin); err != nil {
+				t.Fatalf("CreateTransfer(game) error = %v", err)
+			}
+		}
+		if err := create(models.ReferenceTypeStripeCheckout, models.TransferCodePurchase); err != nil {
+			t.Fatalf("first CreateTransfer(purchase) error = %v", err)
+		}
+		err := create(models.ReferenceTypeStripeCheckout, models.TransferCodePurchase)
+		if !database.IsUniqConstraintErr(err) {
+			t.Fatalf("second CreateTransfer(purchase) error = %v, want unique violation", err)
+		}
+	})
+}
+
 func TestDBLedgerStore_CreateTransfer_Posted(t *testing.T) {
 	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)

@@ -332,7 +332,8 @@ type PointsPurchaseFulfillInput struct {
 
 // FulfillPointsPurchase credits a user's wallet after a successful Stripe checkout.
 // Idempotent: skips if a transfer with the same reference already exists.
-// Must be called inside a transaction.
+// Must be called inside a transaction. If a concurrent delivery wins the race, it returns
+// a unique violation; the caller must roll back and may retry in a new transaction.
 func FulfillPointsPurchase(ctx context.Context, adapter stores.StorageAdapterInterface, ledger LedgerService, input PointsPurchaseFulfillInput) error {
 	refType := models.ReferenceTypeStripeCheckout
 	sessionID, err := uuid.Parse(input.StripeSessionID)

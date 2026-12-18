@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +22,8 @@ import (
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/stores"
 )
 
 const testWebhookSecret = "whsec_test_secret_for_unit_tests"
@@ -200,8 +203,9 @@ func TestStripeWebhook_PointsPurchase_FulfillsWallet(t *testing.T) {
 
 		pointsAmount := int64(500)
 		cs := stripe.CheckoutSession{
-			ID:   "cs_test_points_" + uuid.New().String(),
-			Mode: stripe.CheckoutSessionModePayment,
+			ID:            "cs_test_points_" + uuid.New().String(),
+			Mode:          stripe.CheckoutSessionModePayment,
+			PaymentStatus: stripe.CheckoutSessionPaymentStatusPaid,
 			Metadata: map[string]string{
 				"purchase_type": "points",
 				"user_id":       owner.User.ID.String(),
@@ -241,8 +245,9 @@ func TestStripeWebhook_PointsPurchase_Idempotent(t *testing.T) {
 
 		pointsAmount := int64(100)
 		cs := stripe.CheckoutSession{
-			ID:   "cs_test_idempotent_" + uuid.New().String(),
-			Mode: stripe.CheckoutSessionModePayment,
+			ID:            "cs_test_idempotent_" + uuid.New().String(),
+			Mode:          stripe.CheckoutSessionModePayment,
+			PaymentStatus: stripe.CheckoutSessionPaymentStatusPaid,
 			Metadata: map[string]string{
 				"purchase_type": "points",
 				"user_id":       owner.User.ID.String(),
@@ -274,5 +279,181 @@ func TestStripeWebhook_PointsPurchase_Idempotent(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, pointsAmount, balance,
 			"replaying the same session must not double-credit the wallet")
+	})
+}
+
+// pointsCheckoutSession builds a payment-mode points session for a user.
+func pointsCheckoutSession(userID uuid.UUID, points int64, status stripe.CheckoutSessionPaymentStatus) stripe.CheckoutSession {
+	return stripe.CheckoutSession{
+		ID:            "cs_test_points_" + uuid.New().String(),
+		Mode:          stripe.CheckoutSessionModePayment,
+		PaymentStatus: status,
+		Metadata: map[string]string{
+			"purchase_type": "points",
+			"user_id":       userID.String(),
+			"points_amount": strconv.FormatInt(points, 10),
+		},
+	}
+}
+
+// deliverWebhook signs and posts a payload and returns the response status code.
+func deliverWebhook(t testing.TB, testApi *apis.TestApi, payload []byte) int {
+	t.Helper()
+	sig := signWebhook(t, payload, testWebhookSecret)
+	return testApi.TestApi.Do(http.MethodPost, "/stripe/webhook", "Stripe-Signature: "+sig, bytes.NewReader(payload)).Code
+}
+
+func TestStripeWebhook_PointsPurchase_PaymentStatus(t *testing.T) {
+	const (
+		completed = stripe.EventTypeCheckoutSessionCompleted
+		succeeded = stripe.EventTypeCheckoutSessionAsyncPaymentSucceeded
+		failed    = stripe.EventTypeCheckoutSessionAsyncPaymentFailed
+
+		paid   = stripe.CheckoutSessionPaymentStatusPaid
+		unpaid = stripe.CheckoutSessionPaymentStatusUnpaid
+		free   = stripe.CheckoutSessionPaymentStatusNoPaymentRequired
+	)
+	type delivery struct {
+		event  stripe.EventType
+		status stripe.CheckoutSessionPaymentStatus
+	}
+	tests := []struct {
+		name       string
+		deliveries []delivery
+		want       int64
+	}{
+		{"completed and paid grants", []delivery{{completed, paid}}, 500},
+		{"completed with no payment required grants", []delivery{{completed, free}}, 500},
+		{"completed but unpaid grants nothing", []delivery{{completed, unpaid}}, 0},
+		{"completed without a payment status grants nothing", []delivery{{completed, ""}}, 0},
+		{"async payment succeeded grants", []delivery{{completed, unpaid}, {succeeded, paid}}, 500},
+		{"async payment succeeded twice grants once", []delivery{{completed, unpaid}, {succeeded, paid}, {succeeded, paid}}, 500},
+		{"async payment failed grants nothing", []delivery{{completed, unpaid}, {failed, unpaid}}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+				testApi := setupWebhookTestApi(t, ctx, db)
+				userID := uuid.New()
+				cs := pointsCheckoutSession(userID, 500, "")
+				for _, d := range tt.deliveries {
+					cs.PaymentStatus = d.status
+					code := deliverWebhook(t, testApi, stripeEvent(t, d.event, cs))
+					require.Equal(t, http.StatusNoContent, code, "%s should return success", d.event)
+				}
+				balance, err := testApi.App.Ledger().GetUserBalance(ctx, userID)
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, balance)
+			})
+		})
+	}
+}
+
+// deliverConcurrently posts both payloads at once. It holds the issuance account
+// lock until both deliveries are blocked in the database, so each has passed its
+// duplicate check before either can commit.
+func deliverConcurrently(t *testing.T, ctx context.Context, db database.Dbx, testApi *apis.TestApi, payloads [2][]byte) [2]int {
+	t.Helper()
+	gate, err := db.BeginTx(ctx)
+	require.NoError(t, err)
+	//nolint:errcheck
+	defer gate.Rollback(ctx)
+	_, err = gate.Exec(ctx, "SELECT id FROM ledger.accounts WHERE code = $1 FOR UPDATE", models.SystemAccountPointsIssuance)
+	require.NoError(t, err)
+
+	var codes [2]int
+	var wg sync.WaitGroup
+	for i, payload := range payloads {
+		wg.Go(func() {
+			codes[i] = deliverWebhook(t, testApi, payload)
+		})
+	}
+	bothBlocked := assert.Eventually(t, func() bool {
+		var waiting int
+		err := db.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").Scan(&waiting)
+		return err == nil && waiting == 2
+	}, 10*time.Second, 10*time.Millisecond, "both deliveries should be blocked")
+	require.NoError(t, gate.Rollback(ctx))
+	wg.Wait()
+	require.True(t, bothBlocked)
+	return codes
+}
+
+func TestStripeWebhook_PointsPurchase_ConcurrentDeliveries(t *testing.T) {
+	const paid = stripe.CheckoutSessionPaymentStatusPaid
+	completed := stripe.EventTypeCheckoutSessionCompleted
+
+	tests := []struct {
+		name         string
+		walletExists bool
+		sameSession  bool
+		want         int64
+	}{
+		{"same event, existing wallet", true, true, 100},
+		{"same event, new wallet", false, true, 100},
+		{"different sessions, new wallet", false, false, 200},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+				testApi := setupWebhookTestApi(t, ctx, db)
+				userID := uuid.New()
+				if tt.walletExists {
+					_, err := testApi.App.Ledger().GetOrCreateUserWallet(ctx, userID)
+					require.NoError(t, err)
+				}
+				first := stripeEvent(t, completed, pointsCheckoutSession(userID, 100, paid))
+				second := first
+				if !tt.sameSession {
+					second = stripeEvent(t, completed, pointsCheckoutSession(userID, 100, paid))
+				}
+
+				codes := deliverConcurrently(t, ctx, db, testApi, [2][]byte{first, second})
+
+				assert.Equal(t, [2]int{http.StatusNoContent, http.StatusNoContent}, codes)
+				balance, err := testApi.App.Ledger().GetUserBalance(ctx, userID)
+				require.NoError(t, err)
+				assert.Equal(t, tt.want, balance)
+			})
+		})
+	}
+}
+
+// TestStripeWebhook_SubscriptionMode_IgnoresPaymentStatus verifies that the points
+// payment check does not apply to subscription sessions.
+func TestStripeWebhook_SubscriptionMode_IgnoresPaymentStatus(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := setupWebhookTestApi(t, ctx, db)
+		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
+		customer, err := testApi.App.Adapter().Customer().FindCustomer(ctx, &stores.StripeCustomerFilter{UserIds: []uuid.UUID{owner.User.ID}})
+		require.NoError(t, err)
+		require.NotNil(t, customer)
+
+		var lookups []string
+		core.ExtractTestPaymentClient(t, testApi.App).FindSubscriptionByStripeIdFunc = func(id string) (*stripe.Subscription, error) {
+			lookups = append(lookups, id)
+			return nil, nil
+		}
+		cs := stripe.CheckoutSession{
+			ID:            "cs_test_subscription",
+			Mode:          stripe.CheckoutSessionModeSubscription,
+			PaymentStatus: stripe.CheckoutSessionPaymentStatusUnpaid,
+			Customer:      &stripe.Customer{ID: customer.ID},
+			Subscription:  &stripe.Subscription{ID: "sub_test"},
+		}
+
+		// The stubbed lookup finds nothing, so the upsert is attempted and fails.
+		code := deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeCheckoutSessionCompleted, cs))
+		assert.Equal(t, http.StatusBadRequest, code)
+		assert.Equal(t, []string{"sub_test"}, lookups)
+
+		// Async payment events are still ignored for subscriptions.
+		for _, event := range []stripe.EventType{
+			stripe.EventTypeCheckoutSessionAsyncPaymentSucceeded,
+			stripe.EventTypeCheckoutSessionAsyncPaymentFailed,
+		} {
+			assert.Equal(t, http.StatusNoContent, deliverWebhook(t, testApi, stripeEvent(t, event, cs)))
+		}
+		assert.Len(t, lookups, 1)
 	})
 }
