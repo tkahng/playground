@@ -140,32 +140,109 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 		})
 	})
 
+	t.Run("keeps catalog active when stripe returns no products", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			adpt := stores.NewDbAdapterDecorators(db)
+			client := services.NewMockPaymentClient()
+			svc := services.NewPaymentService(client, adpt)
+			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
+			wantProducts, wantPrices := countActive(t, ctx, adpt)
+
+			client.FindAllProductsFunc = func() ([]*stripe.Product, error) { return nil, nil }
+			client.FindAllPricesFunc = func() ([]*stripe.Price, error) { return nil, nil }
+			require.ErrorContains(t, svc.UpsertPriceProductFromStripe(ctx), "stripe returned no products")
+
+			gotProducts, gotPrices := countActive(t, ctx, adpt)
+			assert.Equal(t, wantProducts, gotProducts)
+			assert.Equal(t, wantPrices, gotPrices)
+		})
+	})
+
+	t.Run("keeps prices active when stripe returns no prices", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			adpt := stores.NewDbAdapterDecorators(db)
+			client := services.NewMockPaymentClient()
+			svc := services.NewPaymentService(client, adpt)
+			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
+			_, wantPrices := countActive(t, ctx, adpt)
+
+			client.FindAllPricesFunc = func() ([]*stripe.Price, error) { return nil, nil }
+			require.ErrorContains(t, svc.UpsertPriceProductFromStripe(ctx), "stripe returned no prices")
+
+			_, gotPrices := countActive(t, ctx, adpt)
+			assert.Equal(t, wantPrices, gotPrices)
+		})
+	})
+
+	t.Run("succeeds when stripe and the local catalog are both empty", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			client := services.NewMockPaymentClient()
+			svc := services.NewPaymentService(client, stores.NewDbAdapterDecorators(db))
+			client.FindAllProductsFunc = func() ([]*stripe.Product, error) { return nil, nil }
+			client.FindAllPricesFunc = func() ([]*stripe.Price, error) { return nil, nil }
+			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
+		})
+	})
+
+	t.Run("keeps products and prices created during the sync active", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			adpt := stores.NewDbAdapterDecorators(db)
+			client := services.NewMockPaymentClient()
+			svc := services.NewPaymentService(client, adpt)
+
+			// The created webhooks land after Stripe built the list, so the
+			// new rows exist locally but are missing from the response.
+			client.FindAllProductsFunc = func() ([]*stripe.Product, error) {
+				require.NoError(t, svc.UpsertProductFromStripe(ctx, services.PointsProduct))
+				return services.Products, nil
+			}
+			client.FindAllPricesFunc = func() ([]*stripe.Price, error) {
+				require.NoError(t, svc.UpsertPriceFromStripe(ctx, services.PointsPrice100))
+				return services.Prices, nil
+			}
+			require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
+
+			product, err := adpt.Product().FindProductById(ctx, services.PointsProduct.ID)
+			require.NoError(t, err)
+			require.NotNil(t, product)
+			assert.True(t, product.Active, "product created mid-sync should stay active")
+
+			price, err := adpt.Price().FindPrice(ctx, &stores.StripePriceFilter{Ids: []string{services.PointsPrice100.ID}})
+			require.NoError(t, err)
+			require.NotNil(t, price)
+			assert.True(t, price.Active, "price created mid-sync should stay active")
+		})
+	})
+
 	t.Run("returns error when FindAllProducts fails", func(t *testing.T) {
-		adpt := stores.NewAdapterDecorators()
-		client := services.NewMockPaymentClient()
-		svc := services.NewPaymentService(client, adpt)
-
-		client.FindAllProductsFunc = func() ([]*stripe.Product, error) {
-			return nil, errors.New("stripe unavailable")
-		}
-
-		err := svc.UpsertPriceProductFromStripe(context.Background())
-		assert.Error(t, err)
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			client := services.NewMockPaymentClient()
+			svc := services.NewPaymentService(client, stores.NewDbAdapterDecorators(db))
+			client.FindAllProductsFunc = func() ([]*stripe.Product, error) {
+				return nil, errors.New("stripe unavailable")
+			}
+			assert.ErrorContains(t, svc.UpsertPriceProductFromStripe(ctx), "stripe unavailable")
+		})
 	})
 
 	t.Run("returns error when FindAllPrices fails", func(t *testing.T) {
-		adpt := stores.NewAdapterDecorators()
-		client := services.NewMockPaymentClient()
-		svc := services.NewPaymentService(client, adpt)
-
-		client.FindAllProductsFunc = func() ([]*stripe.Product, error) {
-			return []*stripe.Product{}, nil
-		}
-		client.FindAllPricesFunc = func() ([]*stripe.Price, error) {
-			return nil, errors.New("stripe prices unavailable")
-		}
-
-		err := svc.UpsertPriceProductFromStripe(context.Background())
-		assert.Error(t, err)
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			client := services.NewMockPaymentClient()
+			svc := services.NewPaymentService(client, stores.NewDbAdapterDecorators(db))
+			client.FindAllPricesFunc = func() ([]*stripe.Price, error) {
+				return nil, errors.New("stripe prices unavailable")
+			}
+			assert.ErrorContains(t, svc.UpsertPriceProductFromStripe(ctx), "stripe prices unavailable")
+		})
 	})
+}
+
+func countActive(t *testing.T, ctx context.Context, adpt stores.StorageAdapterInterface) (products, prices int64) {
+	t.Helper()
+	active := types.OptionalParam[bool]{IsSet: true, Value: true}
+	products, err := adpt.Product().CountProducts(ctx, &stores.StripeProductFilter{Active: active})
+	require.NoError(t, err)
+	prices, err = adpt.Price().CountPrices(ctx, &stores.StripePriceFilter{Active: active})
+	require.NoError(t, err)
+	return products, prices
 }

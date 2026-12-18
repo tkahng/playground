@@ -388,11 +388,25 @@ func (srv *StripeService) UpsertPriceProductFromStripe(ctx context.Context) erro
 	return nil
 }
 
+// FindAndUpsertAllProducts syncs products from Stripe and deactivates local
+// ones that Stripe no longer returns. Rows are deactivated, not deleted,
+// because subscriptions and permissions may still reference them.
 func (srv *StripeService) FindAndUpsertAllProducts(ctx context.Context) error {
+	// Read the active rows before calling Stripe: a product inserted by a
+	// webhook after Stripe built its list is missing from the list but not
+	// deleted, so it must not be a deactivation candidate.
+	active, err := srv.listActiveProducts(ctx)
+	if err != nil {
+		return err
+	}
 	products, err := srv.client.FindAllProducts()
 	if err != nil {
 		srv.logger.Error("error finding all products", "error", err)
 		return err
+	}
+	// An empty list more likely means a wrong API key than a deleted catalog.
+	if len(products) == 0 && len(active) > 0 {
+		return fmt.Errorf("stripe returned no products but %d are active locally: check the Stripe API key", len(active))
 	}
 	seen := make(map[string]struct{}, len(products))
 	for _, product := range products {
@@ -403,46 +417,10 @@ func (srv *StripeService) FindAndUpsertAllProducts(ctx context.Context) error {
 			continue
 		}
 	}
-	return srv.deactivateProductsMissingFromStripe(ctx, seen)
-}
-
-// syncPageSize is the page size used when scanning local products/prices
-// during a Stripe sync.
-const syncPageSize = 100
-
-// deactivateProductsMissingFromStripe marks every locally active product that
-// Stripe no longer returns as inactive. Upserting alone never removes rows, so
-// a product deleted in the Stripe dashboard would otherwise stay "active" here
-// forever. We deactivate instead of deleting because subscriptions and
-// permissions may still reference the row.
-func (srv *StripeService) deactivateProductsMissingFromStripe(ctx context.Context, seen map[string]struct{}) error {
-	// Offset paging needs a stable order, so sort on the primary key (the
-	// default product order ties on metadata->'index'). Stale rows are only
-	// collected here and updated after paging finishes: deactivating them
-	// mid-loop would drop them out of the active=true filter and shift the
-	// remaining rows under the offsets, skipping some.
-	filter := &stores.StripeProductFilter{
-		PaginatedInput: stores.PaginatedInput{PerPage: syncPageSize},
-		SortParams:     stores.SortParams{SortBy: "id", SortOrder: "asc"},
-		Active:         types.OptionalParam[bool]{IsSet: true, Value: true},
-	}
-	var stale []*models.StripeProduct
-	for {
-		page, err := srv.adapter.Product().ListProducts(ctx, filter)
-		if err != nil {
-			return err
+	for _, p := range active {
+		if _, ok := seen[p.ID]; ok {
+			continue
 		}
-		for _, p := range page {
-			if _, ok := seen[p.ID]; !ok {
-				stale = append(stale, p)
-			}
-		}
-		if len(page) < syncPageSize {
-			break
-		}
-		filter.Page++
-	}
-	for _, p := range stale {
 		srv.logger.Info("deactivating product missing from stripe", "product", p.ID)
 		p.Active = false
 		if err := srv.adapter.Product().UpsertProduct(ctx, p); err != nil {
@@ -450,6 +428,33 @@ func (srv *StripeService) deactivateProductsMissingFromStripe(ctx context.Contex
 		}
 	}
 	return nil
+}
+
+// syncPageSize is the page size used when scanning local products/prices
+// during a Stripe sync.
+const syncPageSize = 100
+
+// listActiveProducts returns every locally active product. Offset paging needs
+// a stable order, so it sorts on the primary key (the default product order
+// ties on metadata->'index').
+func (srv *StripeService) listActiveProducts(ctx context.Context) ([]*models.StripeProduct, error) {
+	filter := &stores.StripeProductFilter{
+		PaginatedInput: stores.PaginatedInput{PerPage: syncPageSize},
+		SortParams:     stores.SortParams{SortBy: "id", SortOrder: "asc"},
+		Active:         types.OptionalParam[bool]{IsSet: true, Value: true},
+	}
+	var active []*models.StripeProduct
+	for {
+		page, err := srv.adapter.Product().ListProducts(ctx, filter)
+		if err != nil {
+			return nil, err
+		}
+		active = append(active, page...)
+		if len(page) < syncPageSize {
+			return active, nil
+		}
+		filter.Page++
+	}
 }
 
 // DeactivateProductFromStripe handles a product.deleted event. It only updates
@@ -533,11 +538,20 @@ func (s *StripeService) UpsertPriceFromStripe(ctx context.Context, price *stripe
 	return s.adapter.Price().UpsertPrice(ctx, val)
 }
 
+// FindAndUpsertAllPrices is the price counterpart of FindAndUpsertAllProducts,
+// with the same snapshot and empty-list rules.
 func (srv *StripeService) FindAndUpsertAllPrices(ctx context.Context) error {
+	active, err := srv.listActivePrices(ctx)
+	if err != nil {
+		return err
+	}
 	prices, err := srv.client.FindAllPrices()
 	if err != nil {
 		srv.logger.Error("error finding all prices", "error", err)
 		return err
+	}
+	if len(prices) == 0 && len(active) > 0 {
+		return fmt.Errorf("stripe returned no prices but %d are active locally: check the Stripe API key", len(active))
 	}
 	seen := make(map[string]struct{}, len(prices))
 	for _, price := range prices {
@@ -548,35 +562,10 @@ func (srv *StripeService) FindAndUpsertAllPrices(ctx context.Context) error {
 			continue
 		}
 	}
-	return srv.deactivatePricesMissingFromStripe(ctx, seen)
-}
-
-// deactivatePricesMissingFromStripe is the price counterpart of
-// deactivateProductsMissingFromStripe. Same paging rules: sort on the primary
-// key, collect first, update after.
-func (srv *StripeService) deactivatePricesMissingFromStripe(ctx context.Context, seen map[string]struct{}) error {
-	filter := &stores.StripePriceFilter{
-		PaginatedInput: stores.PaginatedInput{PerPage: syncPageSize},
-		SortParams:     stores.SortParams{SortBy: "id", SortOrder: "asc"},
-		Active:         types.OptionalParam[bool]{IsSet: true, Value: true},
-	}
-	var stale []*models.StripePrice
-	for {
-		page, err := srv.adapter.Price().ListPrices(ctx, filter)
-		if err != nil {
-			return err
+	for _, p := range active {
+		if _, ok := seen[p.ID]; ok {
+			continue
 		}
-		for _, p := range page {
-			if _, ok := seen[p.ID]; !ok {
-				stale = append(stale, p)
-			}
-		}
-		if len(page) < syncPageSize {
-			break
-		}
-		filter.Page++
-	}
-	for _, p := range stale {
 		srv.logger.Info("deactivating price missing from stripe", "price", p.ID)
 		p.Active = false
 		if err := srv.adapter.Price().UpsertPrice(ctx, p); err != nil {
@@ -584,6 +573,27 @@ func (srv *StripeService) deactivatePricesMissingFromStripe(ctx context.Context,
 		}
 	}
 	return nil
+}
+
+// listActivePrices returns every locally active price, paged by primary key.
+func (srv *StripeService) listActivePrices(ctx context.Context) ([]*models.StripePrice, error) {
+	filter := &stores.StripePriceFilter{
+		PaginatedInput: stores.PaginatedInput{PerPage: syncPageSize},
+		SortParams:     stores.SortParams{SortBy: "id", SortOrder: "asc"},
+		Active:         types.OptionalParam[bool]{IsSet: true, Value: true},
+	}
+	var active []*models.StripePrice
+	for {
+		page, err := srv.adapter.Price().ListPrices(ctx, filter)
+		if err != nil {
+			return nil, err
+		}
+		active = append(active, page...)
+		if len(page) < syncPageSize {
+			return active, nil
+		}
+		filter.Page++
+	}
 }
 
 func (srv *StripeService) FindSubscriptionWithPriceProductBySessionId(ctx context.Context, sessionId string) (*models.StripeSubscription, error) {
