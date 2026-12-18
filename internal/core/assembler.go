@@ -104,7 +104,6 @@ func (a *Assembler) configure(app *BaseApp) {
 func (a *Assembler) registerWorkers(app *BaseApp) {
 	app.JobService().RegisterWorkers(
 		app.mailService,
-		app.Payment(),
 		app.NotificationPublisher(),
 		app.RpsGame(),
 		app.Adapter(),

@@ -599,3 +599,31 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 		})
 	})
 }
+
+func TestStripeService_CreateCheckoutSession_CountsActiveMembersOnly(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter := stores.NewDbAdapterDecorators(db)
+		client := services.NewMockPaymentClient()
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
+		assert.NoError(t, service.UpsertPriceProductFromStripe(ctx))
+
+		userInfo := stores.CreateUserWithOptions(t, adapter)
+		teamInfo := stores.CreateTeamAndMemberWithOptions(t, adapter, &userInfo.User)
+		customer := services.TestHelperCreateTeamCustomer(t, service, &teamInfo.Team, &userInfo.User)
+		stores.CreateTeamMember(adapter, ctx, &teamInfo.Team, stores.CreateUser(adapter, ctx, "active@example.com"), models.TeamMemberRoleMember, false)
+		removed := stores.CreateTeamMember(adapter, ctx, &teamInfo.Team, stores.CreateUser(adapter, ctx, "removed@example.com"), models.TeamMemberRoleMember, false)
+		removed.Active = false
+		removed.UserID = nil
+		_, err := adapter.TeamMember().UpdateTeamMember(ctx, removed)
+		assert.NoError(t, err)
+
+		var got int64
+		client.CreateCheckoutSessionFunc = func(_ string, _ string, quantity int64, _ *int64) (*stripe.CheckoutSession, error) {
+			got = quantity
+			return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
+		}
+		_, err = service.CreateCheckoutSession(ctx, customer.ID, services.ProMonthlyPrice.ID)
+		assert.NoError(t, err)
+		assert.Equal(t, int64(2), got)
+	})
+}
