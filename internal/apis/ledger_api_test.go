@@ -75,12 +75,12 @@ func TestLedgerApi_GetBalance_Authorized_WithFunds(t *testing.T) {
 
 				adapter := stores.NewDbAdapterDecorators(db)
 				ledger := services.NewDbLedgerService(adapter)
-				if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+				if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 					UserID:          user.User.ID,
 					PointsAmount:    250,
 					StripeSessionID: "cs_balance_funded",
 				}); err != nil {
-					t.Fatalf("FulfillPointsPurchase() error = %v", err)
+					t.Fatalf("CreditPointsPurchase() error = %v", err)
 				}
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
@@ -150,12 +150,12 @@ func TestLedgerApi_GetTransactions_WithTransfers(t *testing.T) {
 				adapter := stores.NewDbAdapterDecorators(db)
 				ledger := services.NewDbLedgerService(adapter)
 				for _, sessionID := range []string{"cs_txns_1", "cs_txns_2"} {
-					if err := services.FulfillPointsPurchase(ctx, adapter, ledger, services.PointsPurchaseFulfillInput{
+					if err := ledger.CreditPointsPurchase(ctx, services.PointsPurchaseInput{
 						UserID:          user.User.ID,
 						PointsAmount:    100,
 						StripeSessionID: sessionID,
 					}); err != nil {
-						t.Fatalf("FulfillPointsPurchase() error = %v", err)
+						t.Fatalf("CreditPointsPurchase() error = %v", err)
 					}
 				}
 			},

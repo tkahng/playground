@@ -169,7 +169,7 @@ func (a *Assembler) setIntegrationServices(app *BaseApp) {
 	)
 
 	client := app.paymentClient
-	app.payment = services.NewPaymentService(client, adapter)
+	app.payment = services.NewPaymentService(client, adapter, app.ledger)
 	app.teamInvitation = services.NewInvitationService(adapter, *cfg, jobService, app.payment)
 
 	app.auth = auth.NewAuthService(cfg, logger, adapter, hashService, jwtService, tokenService, jobService, enc)

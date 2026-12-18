@@ -8,7 +8,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
-	"github.com/tkahng/playground/internal/tools/types"
 )
 
 // BettingService orchestrates the wagering workflow for RPS games.
@@ -320,59 +319,5 @@ func (s *DbBettingService) SettleHouseGame(ctx context.Context, input SettleHous
 		}
 		return nil
 	}
-	return err
-}
-
-// PointsPurchaseFulfillInput holds the data needed to credit a user after a Stripe purchase.
-type PointsPurchaseFulfillInput struct {
-	UserID          uuid.UUID
-	PointsAmount    int64
-	StripeSessionID string
-}
-
-// FulfillPointsPurchase credits a user's wallet after a successful Stripe checkout.
-// Idempotent: skips if a transfer with the same reference already exists.
-// Must be called inside a transaction.
-func FulfillPointsPurchase(ctx context.Context, adapter stores.StorageAdapterInterface, ledger LedgerService, input PointsPurchaseFulfillInput) error {
-	refType := models.ReferenceTypeStripeCheckout
-	sessionID, err := uuid.Parse(input.StripeSessionID)
-	if err != nil {
-		// Stripe session IDs are not UUIDs; store as opaque metadata instead.
-		// Use a deterministic UUID derived from the session ID for idempotency.
-		sessionID = uuid.NewSHA1(uuid.NameSpaceURL, []byte(input.StripeSessionID))
-	}
-
-	// Idempotency: check if this session has already been fulfilled.
-	existing, err := adapter.Ledger().FindTransfer(ctx, &stores.LedgerTransferFilter{
-		ReferenceTypes: []string{refType},
-		ReferenceIds:   []uuid.UUID{sessionID},
-		TransferCodes:  []string{models.TransferCodePurchase},
-	})
-	if err != nil {
-		return fmt.Errorf("idempotency check: %w", err)
-	}
-	if existing != nil {
-		// Already fulfilled; this is a duplicate webhook delivery.
-		return nil
-	}
-
-	issuance, err := ledger.GetSystemAccount(ctx, models.SystemAccountPointsIssuance)
-	if err != nil {
-		return fmt.Errorf("issuance account: %w", err)
-	}
-	wallet, err := ledger.GetOrCreateUserWallet(ctx, input.UserID)
-	if err != nil {
-		return fmt.Errorf("user wallet: %w", err)
-	}
-
-	_, err = ledger.PostTransfer(ctx, PostTransferInput{
-		LedgerCode:      "POINTS",
-		DebitAccountID:  issuance.ID,
-		CreditAccountID: wallet.ID,
-		Amount:          input.PointsAmount,
-		TransferCode:    models.TransferCodePurchase,
-		ReferenceType:   &refType,
-		ReferenceID:     types.Pointer(sessionID),
-	})
 	return err
 }

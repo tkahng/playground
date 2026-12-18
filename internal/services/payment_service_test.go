@@ -21,7 +21,7 @@ func TestStripeService_CreateTeamCustomer(t *testing.T) {
 			// init
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adpt)
+			service := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 			// setup
 			userInfo1 := stores.CreateUserWithOptions(t, adpt)
 			teamInfo1 := stores.CreateTeamAndMemberWithOptions(t, adpt, &userInfo1.User)
@@ -52,7 +52,7 @@ func TestStripeService_CreateTeamCustomer(t *testing.T) {
 			// init
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adpt)
+			service := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
 			// setup
 			userInfo1 := stores.CreateUserWithOptions(t, adpt)
 			teamInfo1 := stores.CreateTeamAndMemberWithOptions(t, adpt, &userInfo1.User)
@@ -82,7 +82,7 @@ func TestStripeService_CreateUserCustomer(t *testing.T) {
 			// init
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 			// setup
 			userInfo1 := stores.CreateUserWithOptions(t, adapter)
 			user1 := &userInfo1.User
@@ -107,7 +107,7 @@ func TestStripeService_CreateUserCustomer(t *testing.T) {
 			// init
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 			// setup
 			userInfo1 := stores.CreateUserWithOptions(t, adapter)
 			user1 := &userInfo1.User
@@ -128,7 +128,7 @@ func TestStripeService_FindCustomerByTeam(t *testing.T) {
 	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 		userInfo := stores.CreateUserWithOptions(t, adapter)
 		teamInfo := stores.CreateTeamAndMemberWithOptions(t, adapter, &userInfo.User)
@@ -161,7 +161,7 @@ func TestStripeService_FindCustomerByUser(t *testing.T) {
 	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 		userInfo := stores.CreateUserWithOptions(t, adapter)
 
@@ -192,7 +192,7 @@ func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 			// Both teams have an active billing owner and a customer with an old email.
 			// Refreshing both means a lookup that ignores the team is wrong for one of
@@ -231,7 +231,7 @@ func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 			owner := stores.CreateUser(adapter, ctx, "owner@example.com")
 			team := &stores.CreateTeamAndMemberWithOptions(t, adapter, owner).Team
@@ -271,7 +271,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter := stores.NewAdapterDecorators()
 
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
@@ -296,7 +296,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter := stores.NewAdapterDecorators()
 
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
@@ -317,7 +317,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter := stores.NewAdapterDecorators()
 
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
@@ -332,7 +332,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter := stores.NewAdapterDecorators()
 
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return nil, errors.New("db error")
 		}
@@ -345,7 +345,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter := stores.NewAdapterDecorators()
 
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return nil, nil
 		}
@@ -358,7 +358,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter := stores.NewAdapterDecorators()
 
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
@@ -379,7 +379,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter := stores.NewAdapterDecorators()
 
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
@@ -403,7 +403,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter := stores.NewAdapterDecorators()
 
 		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
@@ -436,7 +436,7 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 				adapter := stores.NewDbAdapterDecorators(db)
 				client := services.NewMockPaymentClient()
-				service := services.NewPaymentService(client, adapter)
+				service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 				userInfo := stores.CreateUserWithOptions(t, adapter)
 				teamInfo := stores.CreateTeamAndMemberWithOptions(t, adapter, &userInfo.User)
@@ -493,7 +493,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 			userInfo := stores.CreateUserWithOptions(t, adapter)
 			user := &userInfo.User
@@ -531,7 +531,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 			userInfo := stores.CreateUserWithOptions(t, adapter)
 			_, err := service.CreatePointsCheckoutSession(ctx, userInfo.User.ID, "cus_test", "price_does_not_exist")
@@ -543,7 +543,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 			userInfo := stores.CreateUserWithOptions(t, adapter)
 
@@ -573,7 +573,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter)
+			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 			userInfo := stores.CreateUserWithOptions(t, adapter)
 

@@ -25,6 +25,13 @@ type PostTransferInput struct {
 	Metadata        []byte
 }
 
+// PointsPurchaseInput holds the data needed to credit a user after a Stripe purchase.
+type PointsPurchaseInput struct {
+	UserID          uuid.UUID
+	PointsAmount    int64
+	StripeSessionID string
+}
+
 // LedgerService manages double-entry ledger operations.
 // All balance-mutating methods must be called inside a database transaction
 // (via adapter.RunInTx or adapter.RunInTxCtx) to maintain atomicity.
@@ -48,6 +55,12 @@ type LedgerService interface {
 	// Enforces account flag constraints (e.g., no overdraft).
 	// Must be called within a transaction.
 	PostTransfer(ctx context.Context, input PostTransferInput) (*models.LedgerTransfer, error)
+
+	// CreditPointsPurchase credits a user's wallet for a paid Stripe checkout session.
+	// Does nothing if the session was already credited. If a concurrent call wins the
+	// race it returns a unique violation: roll back and retry in a new transaction.
+	// Must be called within a transaction.
+	CreditPointsPurchase(ctx context.Context, input PointsPurchaseInput) error
 
 	// CreatePendingTransfer creates a pending hold on the debit account.
 	// Reduces AvailableBalance without affecting settled Balance.
@@ -361,4 +374,46 @@ func (s *DbLedgerService) FindTransfers(ctx context.Context, filter *stores.Ledg
 
 func (s *DbLedgerService) CountTransfers(ctx context.Context, filter *stores.LedgerTransferFilter) (int64, error) {
 	return s.ledger().CountTransfers(ctx, filter)
+}
+
+// CreditPointsPurchase credits a user's wallet for a paid Stripe checkout session.
+func (s *DbLedgerService) CreditPointsPurchase(ctx context.Context, input PointsPurchaseInput) error {
+	refType := models.ReferenceTypeStripeCheckout
+	sessionID, err := uuid.Parse(input.StripeSessionID)
+	if err != nil {
+		// Stripe session IDs are not UUIDs, so derive a stable one for idempotency.
+		sessionID = uuid.NewSHA1(uuid.NameSpaceURL, []byte(input.StripeSessionID))
+	}
+
+	existing, err := s.ledger().FindTransfer(ctx, &stores.LedgerTransferFilter{
+		ReferenceTypes: []string{refType},
+		ReferenceIds:   []uuid.UUID{sessionID},
+		TransferCodes:  []string{models.TransferCodePurchase},
+	})
+	if err != nil {
+		return fmt.Errorf("idempotency check: %w", err)
+	}
+	if existing != nil {
+		return nil
+	}
+
+	issuance, err := s.GetSystemAccount(ctx, models.SystemAccountPointsIssuance)
+	if err != nil {
+		return fmt.Errorf("issuance account: %w", err)
+	}
+	wallet, err := s.GetOrCreateUserWallet(ctx, input.UserID)
+	if err != nil {
+		return fmt.Errorf("user wallet: %w", err)
+	}
+
+	_, err = s.PostTransfer(ctx, PostTransferInput{
+		LedgerCode:      "POINTS",
+		DebitAccountID:  issuance.ID,
+		CreditAccountID: wallet.ID,
+		Amount:          input.PointsAmount,
+		TransferCode:    models.TransferCodePurchase,
+		ReferenceType:   &refType,
+		ReferenceID:     &sessionID,
+	})
+	return err
 }

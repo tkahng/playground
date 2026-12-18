@@ -33,7 +33,7 @@ var stripeSyncCmd = &cobra.Command{
 		defer dbx.Close()
 		adapter := stores.NewStorageAdapter(dbx)
 		client := services.NewPaymentClient(stripeconfig)
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
 		if err := service.UpsertPriceProductFromStripe(ctx); err != nil {
 				return err
@@ -57,7 +57,7 @@ var stripeRolesCmd = &cobra.Command{
 		defer dbx.Close()
 		adapter := stores.NewStorageAdapter(dbx)
 		client := services.NewPaymentClient(stripeconfig)
-		service := services.NewPaymentService(client, adapter)
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 		// Create the payment service
 		return service.SyncPerms(ctx)
 	},

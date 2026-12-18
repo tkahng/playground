@@ -11,6 +11,7 @@ import (
 	"github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/conf"
+	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 
@@ -47,6 +48,9 @@ type PaymentService interface {
 	// CreatePointsCheckoutSession creates a Stripe checkout URL for a one-time points purchase.
 	// The points amount is derived from the price's metadata key "points_amount".
 	CreatePointsCheckoutSession(ctx context.Context, userID uuid.UUID, stripeCustomerID string, priceID string) (string, error)
+	// FulfillPointsCheckout grants the points bought in a payment-mode checkout session.
+	// Sessions that are not points purchases, or not paid yet, are accepted without granting.
+	FulfillPointsCheckout(ctx context.Context, session *stripe.CheckoutSession) error
 
 	// FindSubscriptionWithPriceBySessionId(ctx context.Context, sessionId string) (*models.StripeSubscription, error)
 
@@ -83,6 +87,7 @@ type StripeService struct {
 	logger  *slog.Logger
 	client  PaymentClient
 	adapter stores.StorageAdapterInterface
+	ledger  LedgerService
 }
 
 // RefreshCustomerBillingAccess implements [PaymentService].
@@ -150,11 +155,13 @@ var _ PaymentService = (*StripeService)(nil)
 func NewPaymentService(
 	client PaymentClient,
 	adapter stores.StorageAdapterInterface,
+	ledger LedgerService,
 ) PaymentService {
 	return &StripeService{
 		client:  client,
 		logger:  slog.Default(),
 		adapter: adapter,
+		ledger:  ledger,
 	}
 }
 
@@ -819,4 +826,53 @@ func (srv *StripeService) CreatePointsCheckoutSession(ctx context.Context, userI
 		return "", err
 	}
 	return sesh.URL, nil
+}
+
+// maxFulfillAttempts limits how often points fulfillment is retried after losing a
+// race with a concurrent webhook delivery.
+const maxFulfillAttempts = 3
+
+// FulfillPointsCheckout implements PaymentService.
+func (srv *StripeService) FulfillPointsCheckout(ctx context.Context, session *stripe.CheckoutSession) error {
+	if session == nil {
+		return nil
+	}
+	purchaseType := session.Metadata["purchase_type"]
+	if purchaseType != "points" {
+		srv.logger.WarnContext(ctx, "unhandled payment-mode checkout session", slog.String("session_id", session.ID), slog.String("purchase_type", purchaseType))
+		return nil
+	}
+	switch session.PaymentStatus {
+	// No payment is required when the total is zero, e.g. a 100% discount. No later
+	// event follows, so the points must be granted now.
+	case stripe.CheckoutSessionPaymentStatusPaid, stripe.CheckoutSessionPaymentStatusNoPaymentRequired:
+	default:
+		srv.logger.InfoContext(ctx, "points checkout session not paid, skipping", slog.String("session_id", session.ID), slog.String("payment_status", string(session.PaymentStatus)))
+		return nil
+	}
+	userID, err := uuid.Parse(session.Metadata["user_id"])
+	if err != nil {
+		return apierrors.BadRequest(fmt.Sprintf("invalid user_id in session metadata: %q", session.Metadata["user_id"]))
+	}
+	pointsAmount, err := strconv.ParseInt(session.Metadata["points_amount"], 10, 64)
+	if err != nil || pointsAmount <= 0 {
+		return apierrors.BadRequest(fmt.Sprintf("invalid points_amount in session metadata: %q", session.Metadata["points_amount"]))
+	}
+
+	// A concurrent delivery can win the race to create the transfer or the user's
+	// wallet. The unique violation rolls this transaction back, so run it again: the
+	// ledger then sees whether the session was already credited.
+	for range maxFulfillAttempts {
+		err = srv.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+			return srv.ledger.CreditPointsPurchase(txCtx, PointsPurchaseInput{
+				UserID:          userID,
+				PointsAmount:    pointsAmount,
+				StripeSessionID: session.ID,
+			})
+		})
+		if !database.IsUniqConstraintErr(err) {
+			return err
+		}
+	}
+	return err
 }
