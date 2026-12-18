@@ -5,6 +5,7 @@ import {
   createTeamBillingPortalSession,
   getProductsWithPrices,
 } from "@/lib/api";
+import { canManageBilling } from "@/lib/billing";
 import { SubscriptionWithPrice } from "@/schema.types";
 import { useQuery } from "@tanstack/react-query";
 import { ReactNode, useState } from "react";
@@ -89,7 +90,8 @@ export default function TeamCustomerForm({ subscription }: Props) {
               : "You are not currently subscribed to any plan."
           }
           footer={
-            subscription && (
+            subscription &&
+            canManageBilling(teamMember) && (
               <div className="flex flex-col items-start justify-between sm:flex-row sm:items-center">
                 <p className="pb-4 sm:pb-0">
                   Manage your subscription on Stripe.
@@ -98,7 +100,7 @@ export default function TeamCustomerForm({ subscription }: Props) {
                   // variant="slim"
                   onClick={handleStripePortalRequest}
                   // loading={isSubmitting}
-                  disabled={isSubmitting || teamMember?.role !== "owner"}
+                  disabled={isSubmitting}
                 >
                   Open customer portal
                 </Button>

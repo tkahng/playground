@@ -1,0 +1,48 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { render } from "@/test/test-utils";
+import { TeamMember } from "@/schema.types";
+
+vi.mock("@/hooks/use-team", () => ({ useTeam: vi.fn() }));
+
+vi.mock("@/lib/team-queries", () => ({
+  deleteMember: vi.fn(),
+  reassignBillingAccess: vi.fn(),
+  updateTeamMember: vi.fn(),
+}));
+
+import { useTeam } from "@/hooks/use-team";
+import { MemberRowDropdownMenuDialog } from "../settings/member-row-dropdown-dialog";
+
+it("drops the current member's billing access after reassigning it", async () => {
+  const setTeam = vi.fn();
+  const team = {
+    id: "team-1",
+    member: { id: "member-1", role: "owner", has_billing_access: true },
+  };
+  vi.mocked(useTeam).mockReturnValue({
+    team,
+    teamMember: team.member,
+    setTeam,
+  } as unknown as ReturnType<typeof useTeam>);
+  const user = userEvent.setup();
+  render(
+    <MemberRowDropdownMenuDialog
+      member={{ id: "member-2", role: "owner" } as TeamMember}
+    />,
+  );
+
+  await user.click(screen.getByRole("button", { name: "Open menu" }));
+  await user.click(
+    await screen.findByRole("menuitem", { name: "Reassign Billing Access" }),
+  );
+  await user.click(await screen.findByRole("button", { name: "Reassign" }));
+
+  await waitFor(() =>
+    expect(setTeam).toHaveBeenCalledWith({
+      ...team,
+      member: { ...team.member, has_billing_access: false },
+    }),
+  );
+});
