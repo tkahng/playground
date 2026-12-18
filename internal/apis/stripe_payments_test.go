@@ -50,11 +50,6 @@ func TestApi_TeamCheckoutSession_RequiresBillingAccess(t *testing.T) {
 			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 				testApi := apis.SetupApi(t, ctx, db)
 				client := core.ExtractTestPaymentClient(t, testApi.App)
-				price := *services.ProMonthlyPrice
-				price.Metadata = map[string]string{models.StripeProductTypeMetadataKey: string(models.StripeProductTypeSubscription)}
-				client.FindAllPricesFunc = func() ([]*stripe.Price, error) {
-					return []*stripe.Price{&price}, nil
-				}
 				core.CreateProductsAndPrices(t, testApi.App)
 				calls := 0
 				client.CreateCheckoutSessionFunc = func(customerId string, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
@@ -67,7 +62,7 @@ func TestApi_TeamCheckoutSession_RequiresBillingAccess(t *testing.T) {
 				resp := testApi.TestApi.Post(
 					fmt.Sprintf("/teams/%s/subscriptions/checkout-session", owner.Team.ID),
 					core.CreateTokenHeader(t, testApi.App, member.User.Email),
-					apis.StripePaymentPayload{PriceID: price.ID},
+					apis.StripePaymentPayload{PriceID: services.ProMonthlyPrice.ID},
 				)
 
 				if tt.canBilling {

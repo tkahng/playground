@@ -36,6 +36,9 @@ type PaymentService interface {
 	UpsertPriceById(ctx context.Context, priceId string) error
 	FindAndUpsertAllPrices(ctx context.Context) error
 	FindAndUpsertAllProducts(ctx context.Context) error
+	// ProductWarnings says why an active product, or any of its loaded active
+	// prices, can't be sold. It is empty when everything is labelled correctly.
+	ProductWarnings(product *models.StripeProduct) []string
 	// customer methods
 	CreateUserCustomer(ctx context.Context, user *models.User) (*models.StripeCustomer, error)
 	CreateTeamCustomer(ctx context.Context, team *models.Team, user *models.User) (*models.StripeCustomer, error)
@@ -774,20 +777,11 @@ func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCusto
 	if firstSub {
 		trialDays = types.Pointer(int64(14))
 	}
-	valPrice, err := srv.adapter.Price().FindPrice(ctx, &stores.StripePriceFilter{
-		Ids:    []string{priceId},
-		Active: types.OptionalParam[bool]{IsSet: true, Value: true},
-	})
+	price, err := srv.findSellablePrice(ctx, priceId, models.StripeProductTypeSubscription)
 	if err != nil {
 		return "", err
 	}
-	if valPrice == nil {
-		return "", errors.New("price is not valid")
-	}
-	if valPrice.Metadata[models.StripeProductTypeMetadataKey] != string(models.StripeProductTypeSubscription) {
-		return "", errors.New("price is not a subscription price")
-	}
-	sesh, err := srv.client.CreateCheckoutSession(stripeCustomerId, priceId, count, trialDays)
+	sesh, err := srv.client.CreateCheckoutSession(stripeCustomerId, price.ID, count, trialDays)
 	if err != nil {
 		return "", err
 	}
@@ -871,29 +865,13 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 // CreatePointsCheckoutSession creates a one-time payment Stripe Checkout URL for purchasing points.
 // The points amount is read from the price's metadata key "points_amount" so the client cannot manipulate it.
 func (srv *StripeService) CreatePointsCheckoutSession(ctx context.Context, userID uuid.UUID, stripeCustomerID string, priceID string) (string, error) {
-	price, err := srv.adapter.Price().FindPrice(ctx, &stores.StripePriceFilter{
-		Ids:    []string{priceID},
-		Active: types.OptionalParam[bool]{IsSet: true, Value: true},
-	})
+	price, err := srv.findSellablePrice(ctx, priceID, models.StripeProductTypePoints)
 	if err != nil {
 		return "", err
 	}
-	if price == nil {
-		return "", errors.New("price not found or inactive")
-	}
-	if price.Type != models.StripePricingTypeOneTime {
-		return "", errors.New("price must be a one-time payment price")
-	}
-	if price.Metadata[models.StripeProductTypeMetadataKey] != string(models.StripeProductTypePoints) {
-		return "", errors.New("price is not a points price")
-	}
-	pointsStr, ok := price.Metadata["points_amount"]
-	if !ok || pointsStr == "" {
-		return "", errors.New("price is missing required metadata key: points_amount")
-	}
-	pointsAmount, err := strconv.ParseInt(pointsStr, 10, 64)
-	if err != nil || pointsAmount <= 0 {
-		return "", fmt.Errorf("invalid points_amount in price metadata: %s", pointsStr)
+	pointsAmount, err := pricePointsAmount(price)
+	if err != nil {
+		return "", err
 	}
 	sesh, err := srv.client.CreatePointsCheckoutSession(stripeCustomerID, userID.String(), pointsAmount, priceID)
 	if err != nil {

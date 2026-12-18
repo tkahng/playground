@@ -115,8 +115,9 @@ export default function ProductsListPage() {
               <DialogDescription>
                 This will pull all products and prices from Stripe and upsert
                 them into the local database. Existing records will be
-                overwritten with the latest Stripe data. This action cannot be
-                undone.
+                overwritten with the latest Stripe data. Products and prices
+                that no longer exist in Stripe are deactivated. This action
+                cannot be undone.
               </DialogDescription>
             </DialogHeader>
             <div className="rounded-md bg-yellow-50 border border-yellow-200 p-3 text-sm text-yellow-800 dark:bg-yellow-900/20 dark:border-yellow-800 dark:text-yellow-200">
@@ -200,6 +201,21 @@ export default function ProductsListPage() {
           {
             accessorKey: "active",
             header: "Active",
+          },
+          {
+            id: "warnings",
+            header: "Warnings",
+            cell: ({ row }) => {
+              const warnings = row.original.warnings ?? [];
+              if (!warnings.length) return null;
+              return (
+                <ul className="max-w-md whitespace-normal text-destructive">
+                  {warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              );
+            },
           },
           {
             id: "permissions",

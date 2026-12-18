@@ -4100,6 +4100,8 @@ export interface components {
             roles?: components["schemas"]["Role"][] | null;
             /** Format: date-time */
             updated_at: string;
+            /** @description Why the product or one of its active prices can't be sold */
+            warnings?: string[] | null;
         };
         StripeSubscription: {
             /**

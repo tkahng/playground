@@ -57,6 +57,16 @@ describe("TeamCustomerForm", () => {
     ).toBeEnabled();
   });
 
+  it("requests only subscription products", async () => {
+    mockMember("owner", true);
+    render(<TeamCustomerForm subscription={null} />);
+    expect(await screen.findByText("Pro")).toBeInTheDocument();
+    expect(getProductsWithPrices).toHaveBeenCalledWith(
+      undefined,
+      "subscription",
+    );
+  });
+
   it.each([
     ["plain member", "member", false],
     ["member with billing access", "member", true],

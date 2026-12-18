@@ -25,6 +25,8 @@ type StripeProduct struct {
 	Prices      []*StripePrice    `db:"prices" src:"id" dest:"product_id" table:"stripe_prices" json:"prices,omitempty"`
 	Roles       []*Role           `db:"roles" src:"id" dest:"product_id" table:"roles" through:"product_roles,role_id,id" json:"roles,omitempty"`
 	Permissions []*Permission     `db:"permissions" src:"id" dest:"product_id" table:"permissions" through:"product_permissions,permission_id,id" json:"permissions,omitempty"`
+	// Warnings is only set by the admin product list.
+	Warnings []string `db:"-" json:"warnings,omitempty" doc:"Why the product or one of its active prices can't be sold"`
 }
 
 func fromModelProduct(product *models.StripeProduct) *StripeProduct {

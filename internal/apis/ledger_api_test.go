@@ -253,7 +253,7 @@ func TestLedgerApi_CreatePointsCheckout_Authorized_ReturnsURL(t *testing.T) {
 					ID:       services.PointsProduct.ID,
 					Name:     services.PointsProduct.Name,
 					Active:   services.PointsProduct.Active,
-					Metadata: map[string]string{},
+					Metadata: services.PointsProduct.Metadata,
 				}); err != nil {
 					t.Fatalf("UpsertProduct: %v", err)
 				}
@@ -263,7 +263,7 @@ func TestLedgerApi_CreatePointsCheckout_Authorized_ReturnsURL(t *testing.T) {
 					Active:    true,
 					Type:      models.StripePricingTypeOneTime,
 					Currency:  "usd",
-					Metadata:  map[string]string{"points_amount": "100", models.StripeProductTypeMetadataKey: string(models.StripeProductTypePoints)},
+					Metadata:  map[string]string{"points_amount": "100"},
 				}); err != nil {
 					t.Fatalf("UpsertPrice: %v", err)
 				}

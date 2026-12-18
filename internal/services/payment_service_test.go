@@ -446,7 +446,7 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 					ID:       services.ProProduct.ID,
 					Name:     services.ProProduct.Name,
 					Active:   true,
-					Metadata: map[string]string{},
+					Metadata: services.ProProduct.Metadata,
 				})
 				assert.NoError(t, err)
 				err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
@@ -455,7 +455,7 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 					Active:    true,
 					Type:      models.StripePricingTypeRecurring,
 					Currency:  "usd",
-					Metadata:  map[string]string{models.StripeProductTypeMetadataKey: string(models.StripeProductTypeSubscription)},
+					Metadata:  map[string]string{},
 				})
 				assert.NoError(t, err)
 				if tt.previousStatus != "" {
@@ -503,7 +503,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 				ID:       services.PointsProduct.ID,
 				Name:     services.PointsProduct.Name,
 				Active:   services.PointsProduct.Active,
-				Metadata: map[string]string{},
+				Metadata: services.PointsProduct.Metadata,
 			})
 			assert.NoError(t, err)
 			err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
@@ -512,7 +512,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 				Active:    true,
 				Type:      models.StripePricingTypeOneTime,
 				Currency:  "usd",
-				Metadata:  map[string]string{"points_amount": "100", models.StripeProductTypeMetadataKey: string(models.StripeProductTypePoints)},
+				Metadata:  map[string]string{"points_amount": "100"},
 			})
 			assert.NoError(t, err)
 
@@ -548,15 +548,15 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 			userInfo := stores.CreateUserWithOptions(t, adapter)
 
 			err := adapter.Product().UpsertProduct(ctx, &models.StripeProduct{
-				ID:       services.ProProduct.ID,
-				Name:     services.ProProduct.Name,
-				Active:   services.ProProduct.Active,
-				Metadata: map[string]string{},
+				ID:       services.PointsProduct.ID,
+				Name:     services.PointsProduct.Name,
+				Active:   services.PointsProduct.Active,
+				Metadata: services.PointsProduct.Metadata,
 			})
 			assert.NoError(t, err)
 			err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
 				ID:        "price_recurring_test",
-				ProductID: services.ProProduct.ID,
+				ProductID: services.PointsProduct.ID,
 				Active:    true,
 				Type:      models.StripePricingTypeRecurring,
 				Currency:  "usd",
@@ -578,15 +578,15 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 			userInfo := stores.CreateUserWithOptions(t, adapter)
 
 			err := adapter.Product().UpsertProduct(ctx, &models.StripeProduct{
-				ID:       services.ProProduct.ID,
-				Name:     services.ProProduct.Name,
-				Active:   services.ProProduct.Active,
-				Metadata: map[string]string{},
+				ID:       services.PointsProduct.ID,
+				Name:     services.PointsProduct.Name,
+				Active:   services.PointsProduct.Active,
+				Metadata: services.PointsProduct.Metadata,
 			})
 			assert.NoError(t, err)
 			err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
 				ID:        "price_no_points_meta",
-				ProductID: services.ProProduct.ID,
+				ProductID: services.PointsProduct.ID,
 				Active:    true,
 				Type:      models.StripePricingTypeOneTime,
 				Currency:  "usd",
