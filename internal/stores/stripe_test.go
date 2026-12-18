@@ -428,6 +428,97 @@ func TestStripeStore_FindActiveSubscriptionsByUserIds(t *testing.T) {
 	})
 }
 
+func TestStripeStore_IsFirstSubscription(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+		adapter := stores.NewStorageAdapter(dbxx)
+		product := &models.StripeProduct{ID: "prod_first", Active: true, Name: "First Product", Metadata: map[string]string{}}
+		if err := adapter.Product().UpsertProduct(ctx, product); err != nil {
+			t.Fatalf("UpsertProduct() error = %v", err)
+		}
+		price := &models.StripePrice{
+			ID:         "price_first",
+			ProductID:  product.ID,
+			Active:     true,
+			UnitAmount: types.Pointer(int64(2000)),
+			Currency:   "usd",
+			Type:       models.StripePricingTypeRecurring,
+			Metadata:   map[string]string{},
+		}
+		if err := adapter.Price().UpsertPrice(ctx, price); err != nil {
+			t.Fatalf("UpsertPrice() error = %v", err)
+		}
+
+		// The customers share one database, so the customer without a subscription
+		// also checks that other customers' subscriptions are not counted.
+		tests := []struct {
+			name       string
+			customerID string
+			status     models.StripeSubscriptionStatus
+			want       bool
+		}{
+			{name: "active subscription", customerID: "cus_active", status: models.StripeSubscriptionStatusActive, want: false},
+			{name: "cancelled subscription", customerID: "cus_cancelled", status: models.StripeSubscriptionStatusCanceled, want: false},
+			{name: "no subscription", customerID: "cus_none", want: true},
+		}
+		for _, tt := range tests {
+			user := stores.CreateUser(adapter, ctx, tt.customerID+"@example.com")
+			_, err := adapter.Customer().CreateCustomer(ctx, &models.StripeCustomer{
+				ID:           tt.customerID,
+				Email:        user.Email,
+				CustomerType: models.StripeCustomerTypeUser,
+				UserID:       &user.ID,
+			})
+			if err != nil {
+				t.Fatalf("CreateCustomer() error = %v", err)
+			}
+			if tt.status == "" {
+				continue
+			}
+			err = adapter.Subscription().UpsertSubscription(ctx, &models.StripeSubscription{
+				ID:                 "sub_" + tt.customerID,
+				StripeCustomerID:   tt.customerID,
+				Status:             tt.status,
+				Metadata:           map[string]string{},
+				ItemID:             "item_" + tt.customerID,
+				PriceID:            price.ID,
+				Quantity:           1,
+				Created:            time.Now(),
+				CurrentPeriodStart: time.Now(),
+				CurrentPeriodEnd:   time.Now().Add(30 * 24 * time.Hour),
+			})
+			if err != nil {
+				t.Fatalf("UpsertSubscription() error = %v", err)
+			}
+		}
+
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				got, err := adapter.Subscription().IsFirstSubscription(ctx, tt.customerID)
+				if err != nil {
+					t.Fatalf("IsFirstSubscription() error = %v", err)
+				}
+				if got != tt.want {
+					t.Errorf("IsFirstSubscription() = %v, want %v", got, tt.want)
+				}
+			})
+		}
+
+		t.Run("returns false with an error", func(t *testing.T) {
+			cancelledCtx, cancel := context.WithCancel(ctx)
+			cancel()
+			got, err := adapter.Subscription().IsFirstSubscription(cancelledCtx, "cus_none")
+			if err == nil {
+				t.Fatal("IsFirstSubscription() error = nil, want an error")
+			}
+			if got {
+				t.Error("IsFirstSubscription() = true, want false")
+			}
+		})
+	})
+}
+
 func TestStripeStore_UpsertSubscriptionFromStripe(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
