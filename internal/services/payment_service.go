@@ -97,6 +97,7 @@ func (s *StripeService) RefreshCustomerBillingAccess(ctx context.Context, teamId
 		return apierrors.NotFound("customer not found")
 	}
 	billingTeamOwner, err := s.adapter.TeamMember().FindTeamMember(ctx, &stores.TeamMemberFilter{
+		TeamIds: []uuid.UUID{teamId},
 		Active: types.OptionalParam[bool]{
 			Value: true,
 			IsSet: true,
@@ -121,6 +122,9 @@ func (s *StripeService) RefreshCustomerBillingAccess(ctx context.Context, teamId
 	})
 	if err != nil {
 		return err
+	}
+	if user == nil {
+		return apierrors.NotFound("user not found for billing team owner")
 	}
 	customer.Email = user.Email
 	_, err = s.adapter.Customer().UpdateCustomer(ctx, customer)
