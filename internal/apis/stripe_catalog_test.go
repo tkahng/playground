@@ -15,6 +15,8 @@ import (
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/services"
+	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
@@ -153,5 +155,30 @@ func TestStripeProductsWithPrices_HidesArchivedPrices(t *testing.T) {
 		}
 		require.True(t, found, "product should be listed: %s", resp.Body.String())
 		assert.Equal(t, []string{"price_storefront_active"}, priceIDs)
+	})
+}
+
+func TestAdminStripeProducts_WarnsAboutMislabelledProducts(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		core.CreateProductsAndPrices(t, testApi.App)
+		seedCatalog(t, testApi.App, "prod_no_type", map[string]bool{"price_no_type": true})
+		admin := core.CreateUserWithOptions(t, testApi.App, core.UserWithPermission(shared.PermissionNameAdmin))
+
+		resp := testApi.TestApi.Get(
+			"/admin/products?per_page=100&expand=prices",
+			core.CreateTokenHeader(t, testApi.App, admin.User.Email),
+		)
+		require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+
+		var body apis.ApiPaginatedResponse[*apis.StripeProduct]
+		require.NoError(t, json.Unmarshal(resp.Body.Bytes(), &body))
+		warnings := map[string][]string{}
+		for _, p := range body.Data {
+			warnings[p.ID] = p.Warnings
+		}
+		assert.Empty(t, warnings[services.ProProduct.ID])
+		require.Len(t, warnings["prod_no_type"], 1)
+		assert.Contains(t, warnings["prod_no_type"][0], "no type")
 	})
 }

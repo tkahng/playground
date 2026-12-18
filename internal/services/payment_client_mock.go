@@ -16,6 +16,7 @@ var (
 		Active:      true,
 		Metadata: map[string]string{
 			"index": "1",
+			"type":  "subscription",
 		},
 	}
 	AdvancedProduct = &stripe.Product{
@@ -25,6 +26,7 @@ var (
 		Active:      true,
 		Metadata: map[string]string{
 			"index": "2",
+			"type":  "subscription",
 		},
 	}
 )
@@ -100,6 +102,9 @@ var (
 		ID:     "prod_points_100",
 		Name:   "100 Points",
 		Active: true,
+		Metadata: map[string]string{
+			"type": "points",
+		},
 	}
 	PointsPrice100 = &stripe.Price{
 		ID:         "price_points_100",

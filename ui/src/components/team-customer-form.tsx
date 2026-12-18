@@ -32,7 +32,7 @@ export default function TeamCustomerForm({ subscription }: Props) {
   } = useQuery({
     queryKey: ["team-stripe-products-with-prices"],
     queryFn: async () => {
-      const products = await getProductsWithPrices();
+      const products = await getProductsWithPrices(undefined, "subscription");
       return { products };
     },
   });

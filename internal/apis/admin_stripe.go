@@ -145,7 +145,11 @@ func (api *Api) AdminStripeProducts(ctx context.Context,
 	}
 	return &ApiPaginatedOutput[*StripeProduct]{
 		Body: ApiPaginatedResponse[*StripeProduct]{
-			Data: mapper.Map(products, fromModelProduct),
+			Data: mapper.Map(products, func(p *models.StripeProduct) *StripeProduct {
+				product := fromModelProduct(p)
+				product.Warnings = api.App().Payment().ProductWarnings(p)
+				return product
+			}),
 			Meta: ApiGenerateMeta(&input.PaginatedInput, count),
 		},
 	}, nil

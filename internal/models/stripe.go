@@ -117,15 +117,15 @@ var StripeProductTablePrefix = stripeProductTable{
 	Permissions: StripeProductTableName + "." + "permissions",
 }
 
-// StripeProductType represents the functional type of a Stripe product or price,
-// stored as metadata["type"]. Used to distinguish between subscription products
-// and points/wallet products.
+// StripeProductType represents the functional type of a Stripe product, stored as
+// metadata["type"] on the product only. Used to distinguish between subscription
+// products and points/wallet products.
 type StripeProductType string
 
 const (
-	// StripeProductTypeSubscription is for team/user subscription products and their prices.
+	// StripeProductTypeSubscription is for team/user subscription products. Their prices are recurring.
 	StripeProductTypeSubscription StripeProductType = "subscription"
-	// StripeProductTypePoints is for one-time points/wallet purchase products and their prices.
+	// StripeProductTypePoints is for one-time points/wallet purchase products. Their prices are one-time.
 	StripeProductTypePoints StripeProductType = "points"
 )
 
@@ -182,6 +182,8 @@ type StripePrice struct {
 	// - index: int. The index of the product in the list of products.
 	//
 	// - customer_type: user|team. The type of the customer.
+	//
+	// - points_amount: int. The number of points granted, for prices of points products.
 	Metadata map[string]string `db:"metadata" json:"metadata"`
 	// CreatedAt
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
