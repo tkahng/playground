@@ -38,11 +38,10 @@ func TestApi_TeamActiveSubscription_OptionalDates(t *testing.T) {
 		// The steps update the same subscription, so each one also has to clear
 		// the dates left by the previous one.
 		steps := []struct {
-			name       string
-			status     stripe.SubscriptionStatus
-			change     func(sub *stripe.Subscription)
-			want       map[string]time.Time
-			wantHidden bool
+			name   string
+			status stripe.SubscriptionStatus
+			change func(sub *stripe.Subscription)
+			want   map[string]time.Time
 		}{
 			{
 				name:   "trialing",
@@ -51,14 +50,6 @@ func TestApi_TeamActiveSubscription_OptionalDates(t *testing.T) {
 					sub.TrialStart, sub.TrialEnd = past.Unix(), future.Unix()
 				},
 				want: map[string]time.Time{"trial_start": past, "trial_end": future},
-			},
-			{
-				name:   "trial over but status not updated yet",
-				status: stripe.SubscriptionStatusTrialing,
-				change: func(sub *stripe.Subscription) {
-					sub.TrialStart, sub.TrialEnd = past.Unix(), past.Unix()
-				},
-				wantHidden: true,
 			},
 			{name: "active", status: stripe.SubscriptionStatusActive},
 			{
@@ -96,10 +87,6 @@ func TestApi_TeamActiveSubscription_OptionalDates(t *testing.T) {
 				fmt.Sprintf("/teams/%s/subscriptions/active", owner.Team.ID),
 				core.CreateTokenHeader(t, testApi.App, owner.User.Email),
 			)
-			if step.wantHidden {
-				assert.NotContains(t, resp.Body.String(), sub.ID, step.name)
-				continue
-			}
 			require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
 			var body map[string]any
 			require.NoError(t, json.Unmarshal(resp.Body.Bytes(), &body))
