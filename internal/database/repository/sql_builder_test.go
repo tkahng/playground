@@ -1,8 +1,11 @@
 package repository
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -419,4 +422,36 @@ func testWhere[A any](t *testing.T, tt builderWhereTest[A]) {
 	if query != tt.want {
 		t.Errorf("WhereError() = %v, want %v", query, tt.want)
 	}
+}
+
+// A broken filter is only visible after a deploy if it is logged.
+func TestWhereError_LogsBrokenFilters(t *testing.T) {
+	logs := captureLogs(t)
+	if _, err := ABuilder.WhereError(t.Context(), &map[string]any{"id": map[string]any{"eq": "secret value"}}, &[]any{}); err == nil {
+		t.Fatal("WhereError() succeeded, want an error")
+	}
+	if got := logs.String(); !strings.Contains(got, "unknown operator eq on id") {
+		t.Errorf("log = %q, want it to name the operator and field", got)
+	} else if strings.Contains(got, "secret value") {
+		t.Errorf("log = %q, want no filter values", got)
+	}
+}
+
+func TestDelete_LogsMissingFilter(t *testing.T) {
+	logs := captureLogs(t)
+	if _, err := User.Delete(t.Context(), nil, nil); err == nil {
+		t.Fatal("Delete() succeeded, want an error")
+	}
+	if got := logs.String(); !strings.Contains(got, "a filter is required") {
+		t.Errorf("log = %q, want the refusal", got)
+	}
+}
+
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return &logs
 }

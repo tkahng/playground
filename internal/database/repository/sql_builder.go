@@ -480,7 +480,11 @@ func (b *SQLBuilder[Model]) WhereError(ctx context.Context, where *map[string]an
 			err = fmt.Errorf("error generating where for table %s. check your filters", b.tableName)
 		}
 	}()
-	return b.Where(where, args)
+	ret, err = b.Where(where, args)
+	if err != nil {
+		slog.ErrorContext(ctx, "invalid filter", slog.String("table", b.tableName), slog.Any("error", err))
+	}
+	return ret, err
 }
 
 // GenerateParameterPlaceholder returns the numbered parameter placeholder,

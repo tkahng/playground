@@ -234,7 +234,9 @@ func (r *PostgresRepository[Model]) Delete(ctx context.Context, dbx database.Dbx
 		return 0, err
 	}
 	if expr == "" {
-		return 0, fmt.Errorf("delete from %s: a filter is required", r.builder.TableName())
+		err := fmt.Errorf("delete from %s: a filter is required", r.builder.TableName())
+		slog.ErrorContext(ctx, "refused to delete", slog.Any("error", err))
+		return 0, err
 	}
 	query := fmt.Sprintf("DELETE FROM %s WHERE %s", r.builder.TableName(), expr)
 
