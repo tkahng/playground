@@ -181,6 +181,9 @@ func (u *DbAccountStore) UpdateUserAccount(ctx context.Context, account *models.
 }
 
 func (u *DbAccountStore) GetUserAccounts(ctx context.Context, userIds ...uuid.UUID) ([][]*models.UserAccount, error) {
+	if len(userIds) == 0 {
+		return [][]*models.UserAccount{}, nil
+	}
 	// var results []JoinedResult[*crudModels.Permission, uuid.UUID]
 	ids := []string{}
 	for _, id := range userIds {

@@ -122,3 +122,20 @@ func TestSearchKeepsOtherFilters(t *testing.T) {
 		})
 	})
 }
+
+// A page without results can still ask for related rows.
+func TestLoadRelated_NoIDs(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		// separate savepoints, so that one failing query does not break the other
+		assert.NoError(t, db.RunInTx(ctx, func(tx database.Dbx) error {
+			_, err := stores.NewStorageAdapter(tx).Task().LoadTaskProjectsTasks(ctx)
+			return err
+		}))
+		assert.NoError(t, db.RunInTx(ctx, func(tx database.Dbx) error {
+			_, err := stores.NewStorageAdapter(tx).UserAccount().GetUserAccounts(ctx)
+			return err
+		}))
+	})
+}
