@@ -2900,8 +2900,8 @@ export interface components {
             id: string;
             /** Format: int64 */
             prompt_tokens: number;
-            team_id: string;
-            team_member_id: string;
+            team_id: string | null;
+            team_member_id: string | null;
             /** Format: int64 */
             total_tokens: number;
             user_id: string;
@@ -3541,13 +3541,6 @@ export interface components {
              * @example https://example.com/errors/example
              */
             type: string;
-        };
-        FormFile: {
-            ContentType: string;
-            Filename: string;
-            IsSet: boolean;
-            /** Format: int64 */
-            Size: number;
         };
         FriendRequestNotificationData: {
             friendship_id: string;
@@ -10881,7 +10874,7 @@ export interface operations {
                          */
                         event: "friend_request";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -10892,7 +10885,7 @@ export interface operations {
                          */
                         event: "ping";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -10903,7 +10896,7 @@ export interface operations {
                          */
                         event: "rps_game_challenged";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -10914,7 +10907,7 @@ export interface operations {
                          */
                         event: "rps_game_completed";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -10925,7 +10918,7 @@ export interface operations {
                          */
                         event: "rps_rematch_accepted";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -10936,7 +10929,7 @@ export interface operations {
                          */
                         event: "rps_rematch_declined";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -10947,7 +10940,7 @@ export interface operations {
                          */
                         event: "rps_rematch_expired";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -10958,7 +10951,7 @@ export interface operations {
                          */
                         event: "rps_rematch_requested";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     })[];
@@ -12749,7 +12742,7 @@ export interface operations {
                          */
                         event: "assigned_to_task";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -12760,7 +12753,7 @@ export interface operations {
                          */
                         event: "new_team_member";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -12771,7 +12764,7 @@ export interface operations {
                          */
                         event: "ping";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -12782,7 +12775,7 @@ export interface operations {
                          */
                         event: "project_status_changed";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -12793,7 +12786,7 @@ export interface operations {
                          */
                         event: "task_comment_created";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -12804,7 +12797,7 @@ export interface operations {
                          */
                         event: "task_comment_mention";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -12815,7 +12808,7 @@ export interface operations {
                          */
                         event: "task_completed";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -12826,7 +12819,7 @@ export interface operations {
                          */
                         event: "task_due_today";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -12837,7 +12830,7 @@ export interface operations {
                          */
                         event: "task_overdue";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -12848,7 +12841,7 @@ export interface operations {
                          */
                         event: "task_status_changed";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     })[];
@@ -14753,7 +14746,7 @@ export interface operations {
                          */
                         event: "latest_user_reaction_stats";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
@@ -14764,7 +14757,7 @@ export interface operations {
                          */
                         event: "ping";
                         /** @description The event ID. */
-                        id?: number;
+                        id?: number | string;
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     })[];
