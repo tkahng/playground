@@ -19,7 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/stripe/stripe-go/v82"
+	"github.com/stripe/stripe-go/v87"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
@@ -28,9 +28,6 @@ import (
 )
 
 const testWebhookSecret = "whsec_test_secret_for_unit_tests"
-
-// stripeAPIVersion must match the version expected by the stripe-go library.
-const stripeAPIVersion = "2025-08-27.basil"
 
 // signWebhook builds a Stripe-Signature header value using the real
 // HMAC-SHA256 scheme that webhook.ConstructEvent verifies.
@@ -51,7 +48,7 @@ func stripeEvent(t testing.TB, eventType stripe.EventType, data any) []byte {
 	event := map[string]any{
 		"id":          "evt_test_" + uuid.New().String(),
 		"object":      "event",
-		"api_version": stripeAPIVersion,
+		"api_version": stripe.APIVersion,
 		"type":        string(eventType),
 		"data":        map[string]any{"object": data, "raw": json.RawMessage(raw)},
 	}
