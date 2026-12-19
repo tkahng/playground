@@ -220,7 +220,6 @@ func TestApi_AcceptInvitation(t *testing.T) {
 				count := repository.MustCountAllCtx(t, ctx, repository.TeamMember, app.Db(), nil)
 				assert.NotNil(t, item)
 				assert.Equal(t, count, item.Quantity)
-				assert.Equal(t, sub.PriceID, item.Price.ID)
 				// notifications
 				teamInfo := scenario.Store.Get("teamInfo").(*models.TeamInfoModel)
 				notifications := repository.MustFindWithOptionsCtx(t, ctx, repository.Notification, app.Db())

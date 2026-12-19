@@ -291,7 +291,6 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		if assert.Len(t, client.SubscriptionItems, 1) {
 			item := client.SubscriptionItems[0]
 			assert.Equal(t, sub.ItemID, item.ID)
-			assert.Equal(t, sub.PriceID, item.Price.ID)
 			assert.Equal(t, int64(3), item.Quantity)
 		}
 	})
@@ -374,7 +373,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter.TeamMemberFunc.CountTeamMembersFunc = func(ctx context.Context, filter *stores.TeamMemberFilter) (int64, error) {
 			return int64(0), nil
 		}
-		client.UpdateItemQuantityFunc = func(itemID string, priceID string, quantity int64) (*stripe.SubscriptionItem, error) {
+		client.UpdateItemQuantityFunc = func(itemID string, quantity int64) (*stripe.SubscriptionItem, error) {
 			return nil, nil
 		}
 
@@ -397,7 +396,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 			return int64(3), nil
 		}
 
-		client.UpdateItemQuantityFunc = func(itemID string, priceID string, quantity int64) (*stripe.SubscriptionItem, error) {
+		client.UpdateItemQuantityFunc = func(itemID string, quantity int64) (*stripe.SubscriptionItem, error) {
 			return nil, errors.New("update error")
 		}
 		err := service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, teamId)
@@ -482,7 +481,7 @@ func addTeamMember(adpt stores.StorageAdapterInterface, ctx context.Context, tea
 
 // sentQuantities returns the seat counts sent to Stripe, in order.
 func sentQuantities(client *services.MockPaymentClient) []int64 {
-	var quantities []int64
+	quantities := make([]int64, 0, len(client.SubscriptionItems))
 	for _, item := range client.SubscriptionItems {
 		quantities = append(quantities, item.Quantity)
 	}

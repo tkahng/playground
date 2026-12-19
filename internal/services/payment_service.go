@@ -85,7 +85,7 @@ type PaymentClient interface {
 	FindProductByStripeId(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error)
 	UpdateCustomer(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
-	UpdateItemQuantity(itemId string, priceId string, count int64) (*stripe.SubscriptionItem, error)
+	UpdateItemQuantity(itemId string, count int64) (*stripe.SubscriptionItem, error)
 }
 
 type StripeService struct {
@@ -333,11 +333,7 @@ func (srv *StripeService) VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Co
 	}
 	// Always send the count. The saved quantity only changes when the webhook arrives, so
 	// it can match the count while Stripe bills a different one.
-	_, err = srv.client.UpdateItemQuantity(
-		sub.ItemID,
-		sub.PriceID,
-		count,
-	)
+	_, err = srv.client.UpdateItemQuantity(sub.ItemID, count)
 	if err != nil {
 		slog.Error(
 			"failed to update stripe subscription quantity",
