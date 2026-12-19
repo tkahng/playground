@@ -32,6 +32,9 @@ const price = {
 const subscription = {
   quantity: 1,
   status: "active",
+  cancel_at: null,
+  cancel_at_period_end: false,
+  current_period_end: "2027-01-20T12:00:00Z",
   price: { ...price, product: { name: "Pro" } },
 } as unknown as SubscriptionWithPrice;
 
@@ -140,11 +143,58 @@ describe("TeamCustomerForm", () => {
     },
   );
 
-  it("shows no payment warning for an active subscription", async () => {
+  it("shows no warning for an active subscription", async () => {
     mockMember("owner", true);
     render(<TeamCustomerForm subscription={subscription} />);
     expect(await screen.findByText(/on the Pro plan/)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "cancel_at",
+      { cancel_at: "2027-01-05T12:00:00Z", cancel_at_period_end: false },
+      "January 5, 2027",
+    ],
+    [
+      "cancel_at_period_end",
+      { cancel_at: null, cancel_at_period_end: true },
+      "January 20, 2027",
+    ],
+  ])("says when a cancelled plan ends from %s", async (_, cancellation, date) => {
+    const cancelled = {
+      ...subscription,
+      ...cancellation,
+      canceled_at: "2026-12-18T12:00:00Z",
+    } as SubscriptionWithPrice;
+    mockMember("owner", true);
+    const { unmount } = render(<TeamCustomerForm subscription={cancelled} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `The Pro plan ends on ${date}. Open the customer portal to keep it.`,
+    );
+    unmount();
+
+    mockMember("member", false);
+    render(<TeamCustomerForm subscription={cancelled} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `The Pro plan ends on ${date}. Ask the billing owner to keep it.`,
+    );
+  });
+
+  it("shows both the failed payment and the end date", async () => {
+    mockMember("owner", true);
+    render(
+      <TeamCustomerForm
+        subscription={{
+          ...withStatus("past_due"),
+          cancel_at: "2027-01-05T12:00:00Z",
+        }}
+      />,
+    );
+    const alerts = await screen.findAllByRole("alert");
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toHaveTextContent("The last payment failed");
+    expect(alerts[1]).toHaveTextContent("The Pro plan ends on January 5, 2027");
   });
 
   it("shows why checkout was refused", async () => {

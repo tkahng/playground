@@ -9,7 +9,7 @@ import {
 import { canManageBilling } from "@/lib/billing";
 import { SubscriptionWithPrice } from "@/schema.types";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, CalendarX } from "lucide-react";
 import { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -72,6 +72,13 @@ export default function TeamCustomerForm({ subscription }: Props) {
       : subscription?.status === "unpaid"
         ? `The ${planName} plan is off until the open invoice is paid.`
         : null;
+  // Stripe sets cancel_at, cancel_at_period_end or both, depending on how the
+  // plan was cancelled.
+  const endsAt =
+    subscription?.cancel_at ??
+    (subscription?.cancel_at_period_end
+      ? subscription.current_period_end
+      : null);
   // An unpaid or paused subscription still exists, but doesn't give the plan.
   const hasPlan =
     subscription?.status !== "unpaid" && subscription?.status !== "paused";
@@ -127,6 +134,26 @@ export default function TeamCustomerForm({ subscription }: Props) {
                   {canManageBilling(teamMember)
                     ? "Open the customer portal to pay or to change the card."
                     : "Ask the billing owner to fix the payment."}
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
+          {endsAt && (
+            <Alert className="mt-4">
+              <CalendarX className="h-4 w-4" />
+              <AlertTitle>The plan is cancelled</AlertTitle>
+              <AlertDescription>
+                <p>
+                  The {planName} plan ends on{" "}
+                  {new Date(endsAt).toLocaleDateString("en-US", {
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  })}
+                  .{" "}
+                  {canManageBilling(teamMember)
+                    ? "Open the customer portal to keep it."
+                    : "Ask the billing owner to keep it."}
                 </p>
               </AlertDescription>
             </Alert>
