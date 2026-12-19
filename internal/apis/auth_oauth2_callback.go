@@ -162,15 +162,9 @@ func OAuth2Signin(ctx context.Context, app core.App, input *auth.OAuth2SigninInp
 		if err != nil {
 			return err
 		}
-		existingCustomer, err := app.Payment().FindCustomerByUserId(txCtx, user.User.ID)
+		_, err = app.Payment().FindOrCreateUserCustomer(txCtx, &user.User)
 		if err != nil {
 			return err
-		}
-		if existingCustomer == nil {
-			_, err = app.Payment().CreateUserCustomer(txCtx, &user.User)
-			if err != nil {
-				return err
-			}
 		}
 		output = user
 		return nil

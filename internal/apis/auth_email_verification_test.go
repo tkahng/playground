@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/auth"
 	"github.com/tkahng/playground/internal/core"
@@ -346,4 +347,48 @@ func TestApi_VerifyOtp(t *testing.T) {
 		})
 	}
 	// })
+}
+
+// Opening a points checkout creates the customer, and doesn't need a verified email.
+func TestApi_VerifyEmail_UserAlreadyHasCustomer(t *testing.T) {
+	tests := []struct {
+		url  string
+		body func(t *testing.T, message string) any
+	}{
+		{"/auth/confirm-verification", func(t *testing.T, message string) any {
+			token, err := test.GetLinkParam(message, "token")
+			require.NoError(t, err)
+			return apis.EmailVerificationPostInput{Token: token}
+		}},
+		{"/auth/confirm-verification/otp", func(t *testing.T, message string) any {
+			code, err := test.GetCodeParam(message)
+			require.NoError(t, err)
+			return apis.OtpDto{Otp: code}
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.url, func(t *testing.T) {
+			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+				api := apis.SetupApi(t, ctx, db)
+				app := api.App
+				userInfo, err := app.Auth().Signup(ctx, &auth.SignupInput{Email: "points@example.com", Password: "Password123!"})
+				require.NoError(t, err)
+				require.NoError(t, app.JobManager().PollOnce(ctx))
+				messages := core.ExtractTestMailer(t, app).Messages
+				require.NotEmpty(t, messages)
+				customer, err := app.Payment().CreateUserCustomer(ctx, &userInfo.User)
+				require.NoError(t, err)
+
+				resp := api.TestApi.Post(tt.url, core.CreateTokenHeader(t, app, userInfo.User.Email), tt.body(t, messages[0].Body))
+
+				assert.Equal(t, http.StatusNoContent, resp.Code, resp.Body.String())
+				user, err := app.Adapter().User().FindUserByID(ctx, userInfo.User.ID)
+				require.NoError(t, err)
+				assert.NotNil(t, user.EmailVerifiedAt)
+				found, err := app.Payment().FindCustomerByUserId(ctx, user.ID)
+				require.NoError(t, err)
+				assert.Equal(t, customer.ID, found.ID)
+			})
+		})
+	}
 }
