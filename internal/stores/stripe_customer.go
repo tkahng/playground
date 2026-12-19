@@ -23,6 +23,7 @@ type DbCustomerStoreInterface interface {
 	UpdateCustomer(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error)
 	UpsertCustomer(ctx context.Context, customer *models.StripeCustomer) error
 	FindCustomer(ctx context.Context, customer *StripeCustomerFilter) (*models.StripeCustomer, error)
+	FindCustomerForUpdate(ctx context.Context, filter *StripeCustomerFilter) (*models.StripeCustomer, error)
 	LoadCustomersByIds(ctx context.Context, ids ...string) ([]*models.StripeCustomer, error)
 }
 
@@ -268,5 +269,15 @@ func (s *DbCustomerStore) FindCustomer(ctx context.Context, filter *StripeCustom
 		ctx,
 		s.db,
 		where,
+	)
+}
+
+// FindCustomerForUpdate fetches the customer and acquires a row-level lock (SELECT … FOR UPDATE).
+// Must be called inside a transaction.
+func (s *DbCustomerStore) FindCustomerForUpdate(ctx context.Context, filter *StripeCustomerFilter) (*models.StripeCustomer, error) {
+	return repository.StripeCustomer.GetOneForUpdate(
+		ctx,
+		s.db,
+		s.filter(filter),
 	)
 }
