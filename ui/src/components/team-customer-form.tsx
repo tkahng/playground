@@ -8,9 +8,9 @@ import {
 } from "@/lib/api";
 import { canManageBilling } from "@/lib/billing";
 import { SubscriptionWithPrice } from "@/schema.types";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
-import { ReactNode, useState } from "react";
+import { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import PricingMini from "./pricing/pricing-mini";
@@ -39,7 +39,23 @@ export default function TeamCustomerForm({ subscription }: Props) {
     },
   });
   // const { pathname: currentPath } = useLocation();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const portalMutation = useMutation({
+    mutationFn: async () => {
+      if (!user) {
+        throw new Error("Please login to open the customer portal.");
+      }
+      if (!team) {
+        throw new Error("Please join a team to open the customer portal.");
+      }
+      return createTeamBillingPortalSession(user.tokens.access_token, team.id);
+    },
+    onSuccess: (redirectUrl) => {
+      window.location.href = redirectUrl;
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
 
   const subscriptionPrice =
     subscription &&
@@ -60,25 +76,6 @@ export default function TeamCustomerForm({ subscription }: Props) {
   const hasPlan =
     subscription?.status !== "unpaid" && subscription?.status !== "paused";
 
-  const handleStripePortalRequest = async () => {
-    setIsSubmitting(true);
-    if (!user) {
-      setIsSubmitting(false);
-      toast.error("Please login to open the customer portal.");
-      return;
-    }
-    if (!team) {
-      setIsSubmitting(false);
-      toast.error("Please join a team to open the customer portal.");
-      return;
-    }
-    const redirectUrl = await createTeamBillingPortalSession(
-      user.tokens.access_token,
-      team?.id,
-    );
-    window.location.href = redirectUrl;
-    setIsSubmitting(false);
-  };
   if (isPendingProducts) {
     return <CenteredSpinner />;
   }
@@ -111,9 +108,8 @@ export default function TeamCustomerForm({ subscription }: Props) {
                 </p>
                 <Button
                   // variant="slim"
-                  onClick={handleStripePortalRequest}
-                  // loading={isSubmitting}
-                  disabled={isSubmitting}
+                  onClick={() => portalMutation.mutate()}
+                  disabled={portalMutation.isPending}
                 >
                   Open customer portal
                 </Button>

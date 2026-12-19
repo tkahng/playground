@@ -14,7 +14,11 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import { useTeam } from "@/hooks/use-team";
-import { createTeamCheckoutSession, getProductsWithPrices } from "@/lib/api";
+import {
+  createTeamBillingPortalSession,
+  createTeamCheckoutSession,
+  getProductsWithPrices,
+} from "@/lib/api";
 import { toast } from "sonner";
 import TeamCustomerForm from "../team-customer-form";
 
@@ -156,5 +160,28 @@ describe("TeamCustomerForm", () => {
       ),
     );
     expect(screen.getByRole("button", { name: "Subscribe" })).toBeEnabled();
+  });
+
+  it("shows why the customer portal didn't open", async () => {
+    mockMember("owner", true);
+    vi.mocked(createTeamBillingPortalSession).mockRejectedValue(
+      new Error("Stripe is unavailable."),
+    );
+    render(<TeamCustomerForm subscription={subscription} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Open customer portal" }),
+    );
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Stripe is unavailable."),
+    );
+    expect(createTeamBillingPortalSession).toHaveBeenCalledWith(
+      "test-access-token",
+      "team-1",
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Open customer portal" }),
+      ).toBeEnabled(),
+    );
   });
 });
