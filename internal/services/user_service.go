@@ -32,6 +32,10 @@ func NewUserService(adapter stores.StorageAdapterInterface, teamService TeamServ
 // DeleteUser implements UserService.
 func (s *DbUserService) DeleteUser(ctx context.Context, userID uuid.UUID) error {
 	return s.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// Without the lock, the user could join a team or become a billing owner after the check.
+		if err := s.adapter.User().LockUserAndTeamMembers(txCtx, userID); err != nil {
+			return err
+		}
 		if err := s.teamService.EnsureUserIsNotBillingOwner(txCtx, userID); err != nil {
 			return err
 		}
