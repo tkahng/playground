@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
@@ -201,6 +202,27 @@ func TestCreateTeam_Failed(t *testing.T) {
 			assert.Equal(t, 1, int(customerCount))
 			teamMembers := repository.MustFindWithOptionsCtx(t, ctx, repository.TeamMember, db)
 			assert.Equal(t, 0, len(teamMembers))
+		})
+	})
+	t.Run("failed: a database error is not shown", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			appApi := apis.SetupApi(t, ctx, db)
+			customerStore, ok := core.ExtractAdapterDecorator(t, appApi.App).Customer().(*stores.CustomerStoreDecorator)
+			if !ok {
+				t.Fatal("customer store is not a decorator")
+			}
+			user := core.CreateUserWithOptions(t, appApi.App, core.UserWithVerified(time.Now()))
+			customerStore.CreateCustomerFunc = func(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error) {
+				return nil, fmt.Errorf("create customer: %w", &pgconn.PgError{Code: "42P01", Message: "relation secret_table"})
+			}
+
+			resp := appApi.TestApi.Post("/teams", core.CreateTokenHeader(t, appApi.App, user.User.Email), &apis.CreateTeamInput{
+				Name: "test team",
+			})
+			assert.Equal(t, 500, resp.Code)
+			assert.Contains(t, resp.Body.String(), "unexpected error occurred")
+			assert.NotContains(t, resp.Body.String(), "secret_table")
+			assert.NotContains(t, resp.Body.String(), "SQLSTATE")
 		})
 	})
 	t.Run("failed: emailNotVerified", func(t *testing.T) {
