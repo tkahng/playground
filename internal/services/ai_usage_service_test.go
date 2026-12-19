@@ -9,6 +9,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
+	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/gemini"
 	"github.com/tkahng/playground/internal/tools/types"
@@ -257,6 +258,57 @@ func TestSyncPlanFeatures_DoesNotOverwriteFreeRow(t *testing.T) {
 		}
 		if row.DailyAiTokens != customLimit {
 			t.Errorf("DailyAiTokens = %d, want %d (existing value should be preserved)", row.DailyAiTokens, customLimit)
+		}
+	})
+}
+
+func TestSyncPlanFeatures_SeedsSubscriptionProducts(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter := stores.NewDbAdapterDecorators(db)
+
+		// Remove rows committed by server startup; rolled back with the test.
+		if _, err := db.Exec(ctx, "DELETE FROM billing.plan_features"); err != nil {
+			t.Fatalf("cleanup plan features: %v", err)
+		}
+
+		want := map[string]int64{
+			shared.StripeProductProID:      100_000,
+			shared.StripeProductAdvancedID: 500_000,
+			"prod_new_plan":                100_000,
+			"prod_existing_row":            10_000,
+		}
+		for id := range want {
+			if err := adapter.Product().UpsertProduct(ctx, &models.StripeProduct{
+				ID:       id,
+				Active:   true,
+				Name:     id,
+				Metadata: map[string]string{"type": string(models.StripeProductTypeSubscription)},
+			}); err != nil {
+				t.Fatalf("UpsertProduct(%s) error = %v", id, err)
+			}
+		}
+		if _, err := adapter.PlanFeatures().Upsert(ctx, &models.PlanFeatures{
+			StripeProductID: "prod_existing_row",
+			DailyAiTokens:   10_000,
+		}); err != nil {
+			t.Fatalf("Upsert() error = %v", err)
+		}
+
+		if err := services.SyncPlanFeatures(ctx, adapter); err != nil {
+			t.Fatalf("SyncPlanFeatures() error = %v", err)
+		}
+
+		for id, limit := range want {
+			row, err := adapter.PlanFeatures().FindByProductID(ctx, id)
+			if err != nil {
+				t.Fatalf("FindByProductID(%s) error = %v", id, err)
+			}
+			if row == nil {
+				t.Fatalf("no plan features row for %s after SyncPlanFeatures", id)
+			}
+			if row.DailyAiTokens != limit {
+				t.Errorf("DailyAiTokens for %s = %d, want %d", id, row.DailyAiTokens, limit)
+			}
 		}
 	})
 }
