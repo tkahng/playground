@@ -152,7 +152,7 @@ type MockPaymentClient struct {
 	FindProductByStripeIdFunc            func(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeIdFunc       func(stripeId string) (*stripe.Subscription, error)
 	UpdateCustomerFunc                   func(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
-	UpdateItemQuantityFunc               func(itemId string, priceId string, count int64) (*stripe.SubscriptionItem, error)
+	UpdateItemQuantityFunc               func(itemId string, count int64) (*stripe.SubscriptionItem, error)
 }
 
 func (t *MockPaymentClient) GetCustomerByFunc(fn func(*stripe.Customer) bool) *stripe.Customer {
@@ -331,15 +331,12 @@ func (t *MockPaymentClient) UpdateCustomer(customerId string, params *stripe.Cus
 }
 
 // UpdateItemQuantity implements PaymentClient.
-func (t *MockPaymentClient) UpdateItemQuantity(itemId string, priceId string, count int64) (*stripe.SubscriptionItem, error) {
+func (t *MockPaymentClient) UpdateItemQuantity(itemId string, count int64) (*stripe.SubscriptionItem, error) {
 	if t.UpdateItemQuantityFunc != nil {
-		return t.UpdateItemQuantityFunc(itemId, priceId, count)
+		return t.UpdateItemQuantityFunc(itemId, count)
 	}
 	item := &stripe.SubscriptionItem{
-		ID: itemId,
-		Price: &stripe.Price{
-			ID: priceId,
-		},
+		ID:       itemId,
 		Quantity: count,
 	}
 

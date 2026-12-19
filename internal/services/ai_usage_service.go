@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/gemini"
 	"github.com/tkahng/playground/internal/tools/types"
@@ -16,6 +17,7 @@ const (
 	FreeTierProductID       = "free"
 	FreeTierDailyTokenLimit int64 = 10_000
 	PaidTierDailyTokenLimit int64 = 100_000
+	AdvancedDailyTokenLimit int64 = 500_000
 )
 
 type AiUsageService interface {
@@ -55,9 +57,13 @@ func SyncPlanFeatures(ctx context.Context, adapter stores.StorageAdapterInterfac
 		return err
 	}
 	for _, p := range products {
+		limit := PaidTierDailyTokenLimit
+		if p.ID == shared.StripeProductAdvancedID {
+			limit = AdvancedDailyTokenLimit
+		}
 		if err := adapter.PlanFeatures().InsertIfMissing(ctx, &models.PlanFeatures{
 			StripeProductID: p.ID,
-			DailyAiTokens:   FreeTierDailyTokenLimit,
+			DailyAiTokens:   limit,
 		}); err != nil {
 			return err
 		}

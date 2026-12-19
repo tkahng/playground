@@ -256,3 +256,15 @@ func TestDbCustomerStore_UpsertCustomer_New(t *testing.T) {
 		assert.Equal(t, *fds.Name, *got.Name)
 	})
 }
+
+func TestStripeStore_FindCustomerForUpdate_LimitsLockWait(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+		_, err := stores.NewStorageAdapter(dbxx).Customer().FindCustomerForUpdate(ctx, &stores.StripeCustomerFilter{Ids: []string{"cus_none"}})
+		assert.NoError(t, err)
+		var timeout string
+		assert.NoError(t, dbxx.QueryRow(ctx, "SHOW lock_timeout").Scan(&timeout))
+		assert.Equal(t, "10s", timeout)
+	})
+}

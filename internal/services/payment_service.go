@@ -85,7 +85,7 @@ type PaymentClient interface {
 	FindProductByStripeId(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error)
 	UpdateCustomer(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
-	UpdateItemQuantity(itemId string, priceId string, count int64) (*stripe.SubscriptionItem, error)
+	UpdateItemQuantity(itemId string, count int64) (*stripe.SubscriptionItem, error)
 }
 
 type StripeService struct {
@@ -300,10 +300,16 @@ func (srv *StripeService) TeamCanAddMembers(ctx context.Context, teamId uuid.UUI
 }
 
 // VerifyAndUpdateTeamSubscriptionQuantity implements PaymentService.
+// It must run in the same transaction as the member change.
 func (srv *StripeService) VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, teamId uuid.UUID) error {
-	customer, err := srv.adapter.Customer().FindCustomer(ctx, &stores.StripeCustomerFilter{
+	// Lock the customer so changes to one team wait for each other. Otherwise each would
+	// count members without seeing the other's change.
+	customer, err := srv.adapter.Customer().FindCustomerForUpdate(ctx, &stores.StripeCustomerFilter{
 		TeamIds: []uuid.UUID{teamId},
 	})
+	if database.IsLockTimeoutErr(err) {
+		return apierrors.Conflict("Other member changes are still being saved. Try again in a moment.")
+	}
 	if err != nil {
 		return err
 	}
@@ -328,38 +334,20 @@ func (srv *StripeService) VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Co
 	if err != nil {
 		return err
 	}
-	if count == sub.Quantity {
-		slog.Debug(
-			"team member count matches subscription quantity. no need to update",
+	// Always send the count. The saved quantity only changes when the webhook arrives, so
+	// it can match the count while Stripe bills a different one.
+	_, err = srv.client.UpdateItemQuantity(sub.ItemID, count)
+	if err != nil {
+		slog.Error(
+			"failed to update stripe subscription quantity",
 			slog.String("team_id", teamId.String()),
 			slog.Int64("count", count),
 			slog.Int64("quantity", sub.Quantity),
+			slog.Any("error", err),
 		)
-		return nil
-	} else {
-		slog.Debug(
-			"team member count does not match subscription quantity. updating stripe.",
-			slog.String("team_id", teamId.String()),
-			slog.Int64("count", count),
-			slog.Int64("quantity", sub.Quantity),
-		)
-		_, err := srv.client.UpdateItemQuantity(
-			sub.ItemID,
-			sub.PriceID,
-			count,
-		)
-		if err != nil {
-			slog.Error(
-				"failed to update stripe subscription quantity",
-				slog.String("team_id", teamId.String()),
-				slog.Int64("count", count),
-				slog.Int64("quantity", sub.Quantity),
-				slog.Any("error", err),
-			)
-			return err
-		}
-		return nil
+		return err
 	}
+	return nil
 }
 
 func (srv *StripeService) Client() PaymentClient {

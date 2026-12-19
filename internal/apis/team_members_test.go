@@ -609,7 +609,7 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 				header := core.CreateTokenHeader(t, app, team1Owner1.User.Email)
 				scenario.Headers = append(scenario.Headers, header)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
-				paymentClient.UpdateItemQuantityFunc = func(itemId, priceId string, count int64) (*stripe.SubscriptionItem, error) {
+				paymentClient.UpdateItemQuantityFunc = func(itemId string, count int64) (*stripe.SubscriptionItem, error) {
 					return nil, errors.New("unknown error")
 				}
 			},
@@ -676,7 +676,6 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 					return false
 				})
 				assert.NotNil(t, item)
-				assert.Equal(t, sub.PriceID, item.Price.ID)
 				count := repository.MustCountAllCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"team_id": map[string]any{
 						"_eq": team1Member1.Team.ID,
@@ -770,7 +769,7 @@ func TestApi_LeaveTeam(t *testing.T) {
 				header := core.CreateTokenHeader(t, app, team1Member1.User.Email)
 				scenario.Headers = append(scenario.Headers, header)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
-				paymentClient.UpdateItemQuantityFunc = func(itemId, priceId string, count int64) (*stripe.SubscriptionItem, error) {
+				paymentClient.UpdateItemQuantityFunc = func(itemId string, count int64) (*stripe.SubscriptionItem, error) {
 					return nil, errors.New("unknown error")
 				}
 			},
@@ -837,7 +836,6 @@ func TestApi_LeaveTeam(t *testing.T) {
 					return false
 				})
 				assert.NotNil(t, item)
-				assert.Equal(t, sub.PriceID, item.Price.ID)
 				count := repository.MustCountAllCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"team_id": map[string]any{
 						"_eq": team1Member1.Team.ID,

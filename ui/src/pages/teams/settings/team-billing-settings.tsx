@@ -11,7 +11,7 @@ export default function TeamBillingSettingPage() {
   const { user } = useAuthProvider();
   const { team } = useTeam();
   const { data, isPending, isError, error } = useQuery({
-    queryKey: ["team-billing-settings"],
+    queryKey: ["team-billing-settings", team?.id],
     queryFn: async () => {
       if (!user?.tokens.access_token) {
         throw new Error("Missing access token");

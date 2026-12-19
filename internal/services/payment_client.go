@@ -3,6 +3,8 @@ package services
 import (
 	"errors"
 	"fmt"
+	"net/http"
+	"time"
 
 	"github.com/stripe/stripe-go/v82"
 	"github.com/stripe/stripe-go/v82/billingportal/configuration"
@@ -21,23 +23,26 @@ type StripeClient struct {
 }
 
 // UpdateItemQuantity implements services.PaymentClient.
-func (c *StripeClient) UpdateItemQuantity(itemId string, priceId string, count int64) (*stripe.SubscriptionItem, error) {
-	return subscriptionitem.Update(itemId, itemQuantityParams(priceId, count))
+func (c *StripeClient) UpdateItemQuantity(itemId string, count int64) (*stripe.SubscriptionItem, error) {
+	return subscriptionitem.Update(itemId, itemQuantityParams(count))
 }
 
 // itemQuantityParams invoices the prorated change at once. Stripe's default waits
 // for the next invoice, which can be months away on a yearly plan. A removed seat
-// becomes a credit for later invoices, not a refund.
-func itemQuantityParams(priceId string, count int64) *stripe.SubscriptionItemParams {
+// becomes a credit for later invoices, not a refund. The price is left out because the
+// saved one can be older than the plan in Stripe, and sending it would undo a plan switch.
+func itemQuantityParams(count int64) *stripe.SubscriptionItemParams {
 	return &stripe.SubscriptionItemParams{
 		Quantity:          stripe.Int64(count),
-		Price:             stripe.String(priceId),
 		ProrationBehavior: stripe.String("always_invoice"),
 	}
 }
 
 func NewPaymentClient(bld conf.StripeConfig) *StripeClient {
 	stripe.Key = bld.ApiKey
+	// Member changes call Stripe inside a database transaction. Stripe's default of 80
+	// seconds would hold the connection for too long.
+	stripe.SetHTTPClient(&http.Client{Timeout: 10 * time.Second})
 	payment := &StripeClient{config: &bld}
 	return payment
 }
