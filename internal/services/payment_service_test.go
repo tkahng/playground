@@ -3,13 +3,16 @@ package services_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	stripe "github.com/stripe/stripe-go/v82"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
@@ -379,6 +382,18 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 
 		err := service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, teamId)
 		assert.NoError(t, err)
+	})
+
+	t.Run("returns a conflict if other changes hold the lock too long", func(t *testing.T) {
+		adapter := stores.NewAdapterDecorators()
+		service := services.NewPaymentService(services.NewMockPaymentClient(), adapter, services.NewDbLedgerService(adapter))
+		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
+			return nil, &pgconn.PgError{Code: "55P03"}
+		}
+
+		var appErr *apierrors.AppError
+		require.ErrorAs(t, service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, teamId), &appErr)
+		assert.Equal(t, http.StatusConflict, appErr.GetStatus())
 	})
 
 	t.Run("returns error if UpdateItemQuantity fails", func(t *testing.T) {

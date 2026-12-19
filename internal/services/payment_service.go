@@ -307,6 +307,9 @@ func (srv *StripeService) VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Co
 	customer, err := srv.adapter.Customer().FindCustomerForUpdate(ctx, &stores.StripeCustomerFilter{
 		TeamIds: []uuid.UUID{teamId},
 	})
+	if database.IsLockTimeoutErr(err) {
+		return apierrors.Conflict("Other member changes are still being saved. Try again in a moment.")
+	}
 	if err != nil {
 		return err
 	}
