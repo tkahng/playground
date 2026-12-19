@@ -155,10 +155,7 @@ func (api *Api) AdminUsersDelete(ctx context.Context, input *struct {
 	if user == nil {
 		return nil, huma.Error404NotFound("User not found")
 	}
-	if err := api.App().Team().EnsureUserIsNotBillingOwner(ctx, input.ID); err != nil {
-		return nil, err
-	}
-	err = adapter.User().DeleteUser(ctx, input.ID)
+	err = api.App().User().DeleteUser(ctx, input.ID)
 	if err != nil {
 		return nil, err
 	}

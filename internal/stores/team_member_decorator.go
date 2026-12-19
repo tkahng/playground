@@ -22,6 +22,7 @@ type TeamMemberStoreDecorator struct {
 	FindTeamMembersByUserIDFunc                 func(ctx context.Context, userId uuid.UUID, paginate *TeamMemberListInput) ([]*models.TeamMember, error)
 	UpdateTeamMemberFunc                        func(ctx context.Context, member *models.TeamMember) (*models.TeamMember, error)
 	UpdateTeamMemberSelectedAtFunc              func(ctx context.Context, teamId uuid.UUID, userId uuid.UUID) error
+	DeactivateTeamMembersByUserIDFunc           func(ctx context.Context, userId uuid.UUID) ([]uuid.UUID, error)
 	FindTeamMembersFunc                         func(ctx context.Context, filter *TeamMemberFilter) ([]*models.TeamMember, error)
 	CreateTeamMemberFromUserAndSlugFunc         func(ctx context.Context, user *models.User, slug string, role models.TeamMemberRole) (*models.TeamMember, error)
 	LoadTeamMembersByUserAndTeamIdsFunc         func(ctx context.Context, userId uuid.UUID, teamIds ...uuid.UUID) ([]*models.TeamMember, error)
@@ -102,6 +103,7 @@ func (t *TeamMemberStoreDecorator) Cleanup() {
 	t.FindTeamMembersByUserIDFunc = nil
 	t.UpdateTeamMemberFunc = nil
 	t.UpdateTeamMemberSelectedAtFunc = nil
+	t.DeactivateTeamMembersByUserIDFunc = nil
 }
 
 // CountTeamMembers implements DbTeamMemberStoreInterface.
@@ -135,6 +137,17 @@ func (t *TeamMemberStoreDecorator) DeleteTeamMember(ctx context.Context, teamId 
 		return ErrDelegateNil
 	}
 	return t.Delegate.DeleteTeamMember(ctx, teamId, userId)
+}
+
+// DeactivateTeamMembersByUserID implements DbTeamMemberStoreInterface.
+func (t *TeamMemberStoreDecorator) DeactivateTeamMembersByUserID(ctx context.Context, userId uuid.UUID) ([]uuid.UUID, error) {
+	if t.DeactivateTeamMembersByUserIDFunc != nil {
+		return t.DeactivateTeamMembersByUserIDFunc(ctx, userId)
+	}
+	if t.Delegate == nil {
+		return nil, ErrDelegateNil
+	}
+	return t.Delegate.DeactivateTeamMembersByUserID(ctx, userId)
 }
 
 // FindLatestTeamMemberByUserID implements DbTeamMemberStoreInterface.

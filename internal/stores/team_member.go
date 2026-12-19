@@ -50,6 +50,7 @@ type DbTeamMemberStoreInterface interface {
 	FindTeamMembersByUserID(ctx context.Context, userId uuid.UUID, paginate *TeamMemberListInput) ([]*models.TeamMember, error)
 	UpdateTeamMember(ctx context.Context, member *models.TeamMember) (*models.TeamMember, error)
 	UpdateTeamMemberSelectedAt(ctx context.Context, teamId uuid.UUID, userId uuid.UUID) error
+	DeactivateTeamMembersByUserID(ctx context.Context, userId uuid.UUID) ([]uuid.UUID, error)
 	CreateTeamMemberFromUserAndSlug(ctx context.Context, user *models.User, slug string, role models.TeamMemberRole) (*models.TeamMember, error)
 	// VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, adapter StorageAdapterInterface, teamId uuid.UUID) (int64, error)
 }
@@ -476,6 +477,19 @@ func (s *DbTeamMemberStore) UpdateTeamMemberSelectedAt(ctx context.Context, team
 
 	_, err := database.ExecWithBuilder(ctx, s.db, qquery.PlaceholderFormat(squirrel.Dollar))
 	return err
+}
+
+// DeactivateTeamMembersByUserID takes the user out of all their teams. It returns the IDs of
+// those teams in order, so that callers who lock each team can't deadlock each other.
+func (s *DbTeamMemberStore) DeactivateTeamMembersByUserID(ctx context.Context, userId uuid.UUID) ([]uuid.UUID, error) {
+	return database.QueryManySingleColumn[uuid.UUID](ctx, s.db, `
+		WITH removed AS (
+			UPDATE org.team_members
+			SET active = false, user_id = NULL, updated_at = clock_timestamp()
+			WHERE user_id = $1 AND active
+			RETURNING team_id
+		)
+		SELECT team_id FROM removed ORDER BY team_id`, userId)
 }
 
 // FindLatestTeamMemberByUserID implements TeamQueryer.
