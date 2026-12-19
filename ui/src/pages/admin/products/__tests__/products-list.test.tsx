@@ -7,11 +7,6 @@ vi.mock("@/lib/api", () => ({
   adminStripeSyncProductsAndPrices: vi.fn(),
 }));
 
-vi.mock("@/hooks/use-search-params", () => {
-  const result = [new URLSearchParams(), vi.fn()];
-  return { useSearchParams: () => result };
-});
-
 import { adminStripeProducts } from "@/lib/api";
 import ProductsListPage from "../products-list";
 

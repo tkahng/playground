@@ -83,9 +83,9 @@ func TestSubscriptionStatusRules(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, tt.access, limit == proLimit, "AI limit is %d", limit)
 
-				userSubs, err := adapter.Subscription().FindActiveSubscriptionsByUserIds(ctx, user.ID)
+				userSub, err := adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, userCustomer.ID)
 				require.NoError(t, err)
-				assert.Equal(t, tt.access, userSubs[0] != nil, "personal plan")
+				assert.Equal(t, tt.access, userSub != nil, "personal plan")
 
 				_, err = payment.CreateCheckoutSession(ctx, teamCustomer.ID, services.ProMonthlyPrice.ID)
 				if tt.unended {
@@ -99,62 +99,23 @@ func TestSubscriptionStatusRules(t *testing.T) {
 				}
 
 				_, err = payment.CreateBillingPortalSession(ctx, teamCustomer.ID)
-				assert.Equal(t, tt.unended, err == nil, "portal error: %v", err)
+				if tt.unended {
+					assert.NoError(t, err)
+				} else {
+					assert.ErrorContains(t, err, "no subscription")
+				}
 
 				checker := services.NewConstraintCheckerService(adapter)
-				_, err = checker.TeamCannotHaveValidSubscription(ctx, team.ID)
-				assert.Equal(t, tt.unended, err != nil, "delete team error: %v", err)
-				_, err = checker.CannotHaveValidUserSubscription(ctx, user.ID)
-				assert.Equal(t, tt.unended, err != nil, "delete user error: %v", err)
+				_, teamErr := checker.TeamCannotHaveValidSubscription(ctx, team.ID)
+				_, userErr := checker.CannotHaveValidUserSubscription(ctx, user.ID)
+				if tt.unended {
+					assert.ErrorContains(t, teamErr, "team with a valid subscription")
+					assert.ErrorContains(t, userErr, "user with a valid subscription")
+				} else {
+					assert.NoError(t, teamErr)
+					assert.NoError(t, userErr)
+				}
 			})
 		})
 	}
-}
-
-func TestSubscriptionWithAccessWins(t *testing.T) {
-	older, newer := time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour)
-	for _, accessIsNewer := range []bool{true, false} {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
-			adapter := stores.NewDbAdapterDecorators(db)
-			payment := services.NewPaymentService(services.NewMockPaymentClient(), adapter, services.NewDbLedgerService(adapter))
-			require.NoError(t, payment.UpsertPriceProductFromStripe(ctx))
-			user := stores.CreateUserWithOptions(t, adapter).User
-			team := stores.CreateTeamAndMemberWithOptions(t, adapter, &user).Team
-			customer := services.TestHelperCreateTeamCustomer(t, payment, &team, &user)
-			access, unpaid := older, newer
-			if accessIsNewer {
-				access, unpaid = newer, older
-			}
-			upsertSubscription(t, adapter, customer.ID, "sub_access", models.StripeSubscriptionStatusPastDue, access, older)
-			upsertSubscription(t, adapter, customer.ID, "sub_unpaid", models.StripeSubscriptionStatusUnpaid, unpaid, older)
-
-			got, err := adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, customer.ID)
-			require.NoError(t, err)
-			require.NotNil(t, got)
-			assert.Equal(t, "sub_access", got.ID)
-		})
-	}
-}
-
-func TestNewestSubscriptionWithAccessWins(t *testing.T) {
-	older, newer := time.Now().Add(-2*time.Hour), time.Now().Add(-time.Hour)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
-		adapter := stores.NewDbAdapterDecorators(db)
-		payment := services.NewPaymentService(services.NewMockPaymentClient(), adapter, services.NewDbLedgerService(adapter))
-		require.NoError(t, payment.UpsertPriceProductFromStripe(ctx))
-		user := stores.CreateUserWithOptions(t, adapter).User
-		team := stores.CreateTeamAndMemberWithOptions(t, adapter, &user).Team
-		customer := services.TestHelperCreateTeamCustomer(t, payment, &team, &user)
-		upsertSubscription(t, adapter, customer.ID, "sub_newer", models.StripeSubscriptionStatusActive, newer, older)
-		upsertSubscription(t, adapter, customer.ID, "sub_older", models.StripeSubscriptionStatusPastDue, older, older)
-
-		byCustomer, err := adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, customer.ID)
-		require.NoError(t, err)
-		require.NotNil(t, byCustomer)
-		assert.Equal(t, "sub_newer", byCustomer.ID)
-		byTeam, err := adapter.Subscription().FindActiveSubscriptionsByTeamIds(ctx, team.ID)
-		require.NoError(t, err)
-		require.NotNil(t, byTeam[0])
-		assert.Equal(t, "sub_newer", byTeam[0].ID)
-	})
 }

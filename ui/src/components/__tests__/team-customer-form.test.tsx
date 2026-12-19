@@ -129,6 +129,9 @@ describe("TeamCustomerForm", () => {
       expect(
         await screen.findByRole("button", { name: "Open customer portal" }),
       ).toBeEnabled();
+      expect(
+        screen.getByText(`Your Pro subscription is ${status}.`),
+      ).toBeInTheDocument();
       expect(screen.queryByText(/currently on the Pro/)).not.toBeInTheDocument();
     },
   );

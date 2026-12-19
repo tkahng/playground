@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Masterminds/squirrel"
-	"github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
@@ -227,7 +226,7 @@ func loadPricesWithProduct(t *testing.T, ctx context.Context, withPrice *models.
 	withPrice.Price.Product = product
 	return nil
 }
-func TestStripeStore_FindActiveSubscriptionsByCustomerIds(t *testing.T) {
+func TestStripeStore_FindActiveSubscriptionByCustomerId(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
 	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
@@ -305,127 +304,105 @@ func TestStripeStore_FindActiveSubscriptionsByCustomerIds(t *testing.T) {
 			t.Fatalf("UpsertSubscription() error = %v", err)
 		}
 		// FindSubscriptionWithPriceById
-		customerSubs, err := adapter.Subscription().FindActiveSubscriptionsByCustomerIds(ctx, customer.ID)
+		withPrice, err := adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, customer.ID)
 		if err != nil {
-			t.Fatalf("FindActiveSubscriptionsByCustomerIds() error = %v", err)
+			t.Fatalf("FindActiveSubscriptionByCustomerId() error = %v", err)
 		}
-		if len(customerSubs) == 0 {
-			t.Fatalf("FindActiveSubscriptionsByCustomerIds() = %v, want at least 1", customerSubs)
+		if withPrice == nil {
+			t.Fatal("FindActiveSubscriptionByCustomerId() = nil, want a subscription")
 		}
-
-		withPrice := customerSubs[0]
-		if withPrice == nil || withPrice.ID != "sub_1" {
-			t.Errorf("FindSubscriptionWithPriceById() = %v, err = %v", withPrice, err)
+		if withPrice.ID != "sub_1" {
+			t.Errorf("FindActiveSubscriptionByCustomerId() = %v, want sub_1", withPrice.ID)
 		}
 		if withPrice.Price == nil || withPrice.Price.ID != price.ID {
-			t.Errorf("FindSubscriptionWithPriceById() Price = %v, want %v", withPrice.Price, price.ID)
+			t.Errorf("FindActiveSubscriptionByCustomerId() Price = %v, want %v", withPrice.Price, price.ID)
 		}
 		if withPrice.Price.Product == nil || withPrice.Price.Product.ID != product.ID {
-			t.Errorf("FindSubscriptionWithPriceById() Product = %v, want %v", withPrice.Price.Product, product.ID)
+			t.Errorf("FindActiveSubscriptionByCustomerId() Product = %v, want %v", withPrice.Price.Product, product.ID)
 		}
 	})
 }
-func TestStripeStore_FindActiveSubscriptionsByUserIds(t *testing.T) {
+
+// A customer can have several subscriptions: one with access wins, then the newest.
+func TestStripeStore_FindSubscription_Precedence(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
-		adapter := stores.NewStorageAdapter(dbxx)
+	const (
+		active   = models.StripeSubscriptionStatusActive
+		pastDue  = models.StripeSubscriptionStatusPastDue
+		unpaid   = models.StripeSubscriptionStatusUnpaid
+		canceled = models.StripeSubscriptionStatusCanceled
+	)
+	tests := []struct {
+		name        string
+		older       models.StripeSubscriptionStatus
+		newer       models.StripeSubscriptionStatus
+		wantActive  string
+		wantUnended string
+	}{
+		{"both give access", pastDue, active, "newer", "newer"},
+		{"older gives access", pastDue, unpaid, "older", "older"},
+		{"newer gives access", unpaid, pastDue, "newer", "newer"},
+		{"neither gives access", unpaid, unpaid, "", "newer"},
+		{"both ended", canceled, canceled, "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+				adapter := stores.NewStorageAdapter(dbxx)
+				user := stores.CreateUserWithOptions(t, adapter).User
+				team := stores.CreateTeamAndMemberWithOptions(t, adapter, &user).Team
+				if err := adapter.Product().UpsertProduct(ctx, &models.StripeProduct{ID: "prod_1", Active: true, Name: "Product", Metadata: map[string]string{}}); err != nil {
+					t.Fatalf("UpsertProduct() error = %v", err)
+				}
+				if err := adapter.Price().UpsertPrice(ctx, &models.StripePrice{
+					ID: "price_1", ProductID: "prod_1", Active: true, Currency: "usd",
+					Type: models.StripePricingTypeRecurring, Metadata: map[string]string{},
+				}); err != nil {
+					t.Fatalf("UpsertPrice() error = %v", err)
+				}
+				if _, err := adapter.Customer().CreateCustomer(ctx, &models.StripeCustomer{
+					ID: "cus_1", Email: user.Email, CustomerType: models.StripeCustomerTypeTeam, TeamID: &team.ID,
+				}); err != nil {
+					t.Fatalf("CreateCustomer() error = %v", err)
+				}
+				now := time.Now()
+				for _, sub := range []*models.StripeSubscription{
+					{ID: "newer", Status: tt.newer, Created: now},
+					{ID: "older", Status: tt.older, Created: now.Add(-time.Hour)},
+				} {
+					sub.StripeCustomerID, sub.ItemID, sub.PriceID = "cus_1", "item_"+sub.ID, "price_1"
+					sub.Quantity, sub.Metadata = 1, map[string]string{}
+					if err := adapter.Subscription().UpsertSubscription(ctx, sub); err != nil {
+						t.Fatalf("UpsertSubscription() error = %v", err)
+					}
+				}
 
-		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "sub@example.com"})
-		if err != nil {
-			t.Fatalf("CreateUser() error = %v", err)
-		}
-
-		team, err := adapter.TeamGroup().CreateTeam(ctx, "test", "test")
-		if err != nil {
-			t.Fatalf("CreateTeam() error = %v", err)
-		}
-
-		_, err = adapter.TeamMember().CreateTeamMember(ctx, &models.TeamMember{
-			TeamID:           team.ID,
-			UserID:           &user.ID,
-			Role:             models.TeamMemberRoleOwner,
-			HasBillingAccess: true,
-			Active:           true,
+				check := func(method string, got *models.StripeSubscription, err error, want string) {
+					t.Helper()
+					if err != nil {
+						t.Fatalf("%s() error = %v", method, err)
+					}
+					id := ""
+					if got != nil {
+						id = got.ID
+					}
+					if id != want {
+						t.Errorf("%s() = %q, want %q", method, id, want)
+					}
+				}
+				byCustomer, err := adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, "cus_1")
+				check("FindActiveSubscriptionByCustomerId", byCustomer, err, tt.wantActive)
+				byTeam, err := adapter.Subscription().FindActiveSubscriptionsByTeamIds(ctx, team.ID)
+				if len(byTeam) != 1 {
+					t.Fatalf("FindActiveSubscriptionsByTeamIds() = %v, error = %v, want 1 entry", byTeam, err)
+				}
+				check("FindActiveSubscriptionsByTeamIds", byTeam[0], err, tt.wantActive)
+				unended, err := adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, "cus_1")
+				check("FindUnendedSubscriptionByCustomerId", unended, err, tt.wantUnended)
+			})
 		})
-		if err != nil {
-			t.Fatalf("CreateTeamMember() error = %v", err)
-		}
-		// Insert product and price
-		product := &models.StripeProduct{ID: "prod_sub_1", Active: true, Name: "Sub Product", Metadata: map[string]string{}}
-		err = adapter.Product().UpsertProduct(ctx, product)
-		if err != nil {
-			t.Fatalf("UpsertProduct() error = %v", err)
-		}
-		price := &models.StripePrice{
-			ID:         "price_sub_1",
-			ProductID:  product.ID,
-			Active:     true,
-			UnitAmount: types.Pointer(int64(2000)),
-			Currency:   "usd",
-			Type:       models.StripePricingTypeRecurring,
-			Metadata:   map[string]string{},
-		}
-		err = adapter.Price().UpsertPrice(ctx, price)
-		if err != nil {
-			t.Fatalf("UpsertPrice() error = %v", err)
-		}
-		// Insert customer
-		customer := &models.StripeCustomer{
-			ID:           "cus_sub_1",
-			Email:        "sub@example.com",
-			CustomerType: models.StripeCustomerTypeUser,
-			// TeamID:       types.Pointer(team.ID),
-			UserID: types.Pointer(user.ID),
-		}
-		_, err = adapter.Customer().CreateCustomer(ctx, customer)
-		if err != nil {
-			t.Fatalf("CreateCustomer() error = %v", err)
-		}
-		// Insert subscription
-		sub := &models.StripeSubscription{
-			ID:                 "sub_1",
-			StripeCustomerID:   customer.ID,
-			Status:             models.StripeSubscriptionStatusActive,
-			Metadata:           map[string]string{},
-			ItemID:             "item_1",
-			PriceID:            price.ID,
-			Quantity:           1,
-			CancelAtPeriodEnd:  false,
-			Created:            time.Now(),
-			CurrentPeriodStart: time.Now(),
-			CurrentPeriodEnd:   time.Now().Add(30 * 24 * time.Hour),
-		}
-		err = adapter.Subscription().UpsertSubscription(ctx, sub)
-		if err != nil {
-			t.Fatalf("UpsertSubscription() error = %v", err)
-		}
-		customerSubs, err := adapter.Subscription().FindActiveSubscriptionsByUserIds(ctx, user.ID)
-		if err != nil {
-			t.Fatalf("FindActiveSubscriptionsByUserIds() error = %v", err)
-		}
-		if len(customerSubs) == 0 {
-			t.Fatalf("FindActiveSubscriptionsByUserIds() = %v, want at least 1", customerSubs)
-		}
-
-		withPrice := customerSubs[0]
-		if withPrice == nil || withPrice.ID != "sub_1" {
-			t.Errorf("FindSubscriptionWithPriceById() = %v, err = %v", withPrice, err)
-		}
-		err = loadPricesWithProduct(t, ctx, withPrice, adapter)
-		if err != nil {
-			t.Fatalf("LoadSubscriptionstripe_pricesriceProduct() error = %v", err)
-		}
-		if withPrice == nil || withPrice.ID != "sub_1" {
-			t.Errorf("FindSubscriptionWithPriceById() = %v, err = %v", withPrice, err)
-		}
-		if withPrice.Price == nil || withPrice.Price.ID != price.ID {
-			t.Errorf("FindSubscriptionWithPriceById() Price = %v, want %v", withPrice.Price, price.ID)
-		}
-		if withPrice.Price.Product == nil || withPrice.Price.Product.ID != product.ID {
-			t.Errorf("FindSubscriptionWithPriceById() Product = %v, want %v", withPrice.Price.Product, product.ID)
-		}
-	})
+	}
 }
 
 func TestStripeStore_IsFirstSubscription(t *testing.T) {
@@ -519,103 +496,6 @@ func TestStripeStore_IsFirstSubscription(t *testing.T) {
 	})
 }
 
-func TestStripeStore_UpsertSubscriptionFromStripe(t *testing.T) {
-	t.Parallel()
-	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
-		adapter := stores.NewStorageAdapter(dbxx)
-
-		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "sub@example.com"})
-		if err != nil {
-			t.Fatalf("CreateUser() error = %v", err)
-		}
-		// Insert product and price
-		product := &models.StripeProduct{ID: "prod_stripe_sub", Active: true, Name: "StripeSubProduct", Metadata: map[string]string{}}
-		err = adapter.Product().UpsertProduct(ctx, product)
-		if err != nil {
-			t.Fatalf("UpsertProduct() error = %v", err)
-		}
-		price := &models.StripePrice{
-			ID:         "price_stripe_sub",
-			ProductID:  product.ID,
-			Active:     true,
-			UnitAmount: types.Pointer(int64(3000)),
-			Currency:   "usd",
-			Type:       models.StripePricingTypeRecurring,
-			Metadata:   map[string]string{},
-		}
-		err = adapter.Price().UpsertPrice(ctx, price)
-		if err != nil {
-			t.Fatalf("UpsertPrice() error = %v", err)
-		}
-		// Insert customer
-		customer := &models.StripeCustomer{
-			ID:           "cus_stripe_sub",
-			Email:        "stripe_sub@example.com",
-			CustomerType: models.StripeCustomerTypeUser,
-			UserID:       types.Pointer(user.ID),
-		}
-		_, err = adapter.Customer().CreateCustomer(ctx, customer)
-		if err != nil {
-			t.Fatalf("CreateCustomer() error = %v", err)
-		}
-		// UpsertSubscriptionFromStripe
-		stripeSub := &stripe.Subscription{
-			ID:       "sub_stripe_1",
-			Customer: &stripe.Customer{ID: customer.ID},
-			Status:   stripe.SubscriptionStatusActive,
-			Metadata: map[string]string{},
-			Items: &stripe.SubscriptionItemList{
-				Data: []*stripe.SubscriptionItem{
-					{
-						ID:                 "item_stripe_1",
-						Price:              &stripe.Price{ID: price.ID},
-						Quantity:           1,
-						CurrentPeriodStart: time.Now().Unix(),
-						CurrentPeriodEnd:   time.Now().Add(30 * 24 * time.Hour).Unix(),
-					},
-				},
-			},
-			CancelAtPeriodEnd: false,
-			Created:           time.Now().Unix(),
-		}
-		err = adapter.Subscription().UpsertSubscriptionFromStripe(ctx, stripeSub)
-		if err != nil {
-			t.Fatalf("UpsertSubscriptionFromStripe() error = %v", err)
-		}
-
-		// Set every optional date, then unset them again.
-		date := time.Now().Truncate(time.Second)
-		for _, unix := range []int64{0, date.Unix(), 0} {
-			stripeSub.EndedAt = unix
-			stripeSub.CancelAt = unix
-			stripeSub.CanceledAt = unix
-			stripeSub.TrialStart = unix
-			stripeSub.TrialEnd = unix
-			if err := adapter.Subscription().UpsertSubscriptionFromStripe(ctx, stripeSub); err != nil {
-				t.Fatalf("UpsertSubscriptionFromStripe() error = %v", err)
-			}
-			subs, err := adapter.Subscription().FindSubscriptionsWithPriceProductByIds(ctx, stripeSub.ID)
-			if err != nil || len(subs) != 1 || subs[0] == nil {
-				t.Fatalf("FindSubscriptionsWithPriceProductByIds() = %v, error = %v", subs, err)
-			}
-			for name, got := range map[string]*time.Time{
-				"EndedAt":    subs[0].EndedAt,
-				"CancelAt":   subs[0].CancelAt,
-				"CanceledAt": subs[0].CanceledAt,
-				"TrialStart": subs[0].TrialStart,
-				"TrialEnd":   subs[0].TrialEnd,
-			} {
-				if unix == 0 && got != nil {
-					t.Errorf("%s = %v, want nil", name, got)
-				}
-				if unix != 0 && (got == nil || !got.Equal(date)) {
-					t.Errorf("%s = %v, want %v", name, got, date)
-				}
-			}
-		}
-	})
-}
 func TestSelectStripePriceColumns(t *testing.T) {
 	type args struct {
 		tablePrefix string

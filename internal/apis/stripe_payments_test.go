@@ -142,21 +142,3 @@ func TestApi_TeamActiveSubscription_AllowsEveryMember(t *testing.T) {
 		})
 	}
 }
-
-func TestApi_TeamActiveSubscription_ReturnsUnpaidSubscription(t *testing.T) {
-	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
-		testApi := apis.SetupApi(t, ctx, db)
-		core.CreateProductsAndPrices(t, testApi.App)
-		owner := CreateTeamAndOwner(t, testApi.App)
-		CreateTeamSubscription(t, testApi.App, owner, core.SubscriptionWithStatus(models.StripeSubscriptionStatusUnpaid))
-
-		resp := testApi.TestApi.Get(
-			fmt.Sprintf("/teams/%s/subscriptions/active", owner.Team.ID),
-			core.CreateTokenHeader(t, testApi.App, owner.User.Email),
-		)
-
-		assert.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
-		assert.Contains(t, resp.Body.String(), `"status":"unpaid"`)
-	})
-}

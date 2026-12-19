@@ -27,8 +27,8 @@ func productType(product *models.StripeProduct) (models.StripeProductType, error
 	}
 }
 
-func checkPriceFitsType(price *models.StripePrice, productType models.StripeProductType) error {
-	switch productType {
+func checkPriceFitsType(price *models.StripePrice, want models.StripeProductType) error {
+	switch want {
 	case models.StripeProductTypeSubscription:
 		if price.Type != models.StripePricingTypeRecurring {
 			return fmt.Errorf("price %s is one-time, but a subscription product needs recurring prices", price.ID)

@@ -9,6 +9,7 @@ import {
 import { canManageBilling } from "@/lib/billing";
 import { SubscriptionWithPrice } from "@/schema.types";
 import { useQuery } from "@tanstack/react-query";
+import { AlertCircle } from "lucide-react";
 import { ReactNode, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -122,6 +123,7 @@ export default function TeamCustomerForm({ subscription }: Props) {
         >
           {paymentProblem && (
             <Alert variant="destructive" className="mt-4">
+              <AlertCircle className="h-4 w-4" />
               <AlertTitle>The last payment failed</AlertTitle>
               <AlertDescription>
                 <p>

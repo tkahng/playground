@@ -2,15 +2,12 @@ package stores
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
-	"github.com/stripe/stripe-go/v82"
-	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
@@ -33,13 +30,6 @@ func (s *DbSubscriptionStore) WithTx(tx database.Dbx) *DbSubscriptionStore {
 	}
 }
 
-// newestSubscriptionLast makes the newest subscription win when a customer has
-// several: mapper.MapToPointer keeps the last row for each key.
-var newestSubscriptionLast = []string{
-	models.StripeSubscriptionTablePrefix.Created,
-	models.StripeSubscriptionTablePrefix.ID,
-}
-
 // subscriptionGivesAccess matches subscriptions that give the customer the plan.
 // A trial also has to be running: its status only changes once the webhook arrives.
 func subscriptionGivesAccess() squirrel.Sqlizer {
@@ -50,41 +40,6 @@ func subscriptionGivesAccess() squirrel.Sqlizer {
 			squirrel.Gt{models.StripeSubscriptionTablePrefix.TrialEnd: time.Now().Format(time.RFC3339Nano)},
 		},
 	}
-}
-
-func (s *DbSubscriptionStore) FindActiveSubscriptionsByCustomerIds(ctx context.Context, customerIds ...string) ([]*models.StripeSubscription, error) {
-	return s.findSubscriptionsByCustomerIds(ctx, subscriptionGivesAccess(), customerIds...)
-}
-
-// findSubscriptionsByCustomerIds returns the newest matching subscription of each
-// customer, with its price and product.
-func (s *DbSubscriptionStore) findSubscriptionsByCustomerIds(ctx context.Context, condition squirrel.Sqlizer, customerIds ...string) ([]*models.StripeSubscription, error) {
-	if len(customerIds) == 0 {
-		return nil, nil
-	}
-	qs := squirrel.Select()
-	qs = SelectStripeSubscriptionColumns(qs, "")
-	qs = SelectStripeCustomerColumns(qs, "stripe_customer")
-	qs = SelectStripePriceColumns(qs, "price")
-	qs = SelectStripeProductColumns(qs, "price.product")
-	qs = qs.
-		From(models.StripeSubscriptionTableName).
-		Join(models.StripeCustomerTableName + " ON " + models.StripeSubscriptionTablePrefix.StripeCustomerID + " = " + models.StripeCustomerTablePrefix.ID).
-		Join(models.StripePriceTableName + " ON " + models.StripeSubscriptionTablePrefix.PriceID + " = " + models.StripePriceTablePrefix.ID).
-		Join(models.StripeProductTableName + " ON " + models.StripePriceTablePrefix.ProductID + " = " + models.StripeProductTablePrefix.ID).
-		Where(squirrel.Eq{"billing.stripe_subscriptions.stripe_customer_id": customerIds}).
-		Where(condition).
-		OrderBy(newestSubscriptionLast...)
-	subscriptions, err := database.QueryWithBuilder[*models.StripeSubscription](ctx, s.db, qs.PlaceholderFormat(squirrel.Dollar))
-	if err != nil {
-		return nil, err
-	}
-	return mapper.MapToPointer(subscriptions, customerIds, func(s *models.StripeSubscription) string {
-		if s == nil {
-			return ""
-		}
-		return s.StripeCustomerID
-	}), nil
 }
 
 func (s *DbSubscriptionStore) FindActiveSubscriptionsByTeamIds(ctx context.Context, teamIds ...uuid.UUID) ([]*models.StripeSubscription, error) {
@@ -99,7 +54,8 @@ func (s *DbSubscriptionStore) FindActiveSubscriptionsByTeamIds(ctx context.Conte
 		Join("billing.stripe_customers ON billing.stripe_subscriptions.stripe_customer_id = billing.stripe_customers.id").
 		Where(squirrel.Eq{"billing.stripe_customers.team_id": teamIds}).
 		Where(subscriptionGivesAccess()).
-		OrderBy(newestSubscriptionLast...)
+		// MapToPointer keeps the last row for each team, so the newest has to come last.
+		OrderBy(models.StripeSubscriptionTablePrefix.Created, models.StripeSubscriptionTablePrefix.ID)
 	subscriptions, err := database.QueryWithBuilder[*models.StripeSubscription](ctx, s.db, qs.PlaceholderFormat(squirrel.Dollar))
 	if err != nil {
 		return nil, err
@@ -109,31 +65,6 @@ func (s *DbSubscriptionStore) FindActiveSubscriptionsByTeamIds(ctx context.Conte
 			return uuid.Nil
 		}
 		return *s.StripeCustomer.TeamID
-	}), nil
-}
-
-func (s *DbSubscriptionStore) FindActiveSubscriptionsByUserIds(ctx context.Context, userIds ...uuid.UUID) ([]*models.StripeSubscription, error) {
-	if len(userIds) == 0 {
-		return nil, nil
-	}
-	qs := squirrel.Select()
-	qs = SelectStripeSubscriptionColumns(qs, "")
-	qs = SelectStripeCustomerColumns(qs, "stripe_customer")
-	qs = qs.
-		From("billing.stripe_subscriptions").
-		Join("billing.stripe_customers ON billing.stripe_subscriptions.stripe_customer_id = billing.stripe_customers.id").
-		Where(squirrel.Eq{"billing.stripe_customers.user_id": userIds}).
-		Where(subscriptionGivesAccess()).
-		OrderBy(newestSubscriptionLast...)
-	subscriptions, err := database.QueryWithBuilder[*models.StripeSubscription](ctx, s.db, qs.PlaceholderFormat(squirrel.Dollar))
-	if err != nil {
-		return nil, err
-	}
-	return mapper.MapToPointer(subscriptions, userIds, func(s *models.StripeSubscription) uuid.UUID {
-		if s == nil || s.StripeCustomer == nil || s.StripeCustomer.UserID == nil {
-			return uuid.Nil
-		}
-		return *s.StripeCustomer.UserID
 	}), nil
 }
 
@@ -158,44 +89,6 @@ func (s *DbSubscriptionStore) FindSubscriptionsWithPriceProductByIds(ctx context
 		}
 		return s.ID
 	}), nil
-}
-
-// UpsertSubscriptionFromStripe implements PaymentStore.
-func (s *DbSubscriptionStore) UpsertSubscriptionFromStripe(ctx context.Context, sub *stripe.Subscription) error {
-	if sub == nil {
-		return nil
-	}
-	var item *stripe.SubscriptionItem
-	if len(sub.Items.Data) > 0 {
-		item = sub.Items.Data[0]
-	}
-	if item == nil || item.Price == nil {
-		return apierrors.NotFound("price not found")
-	}
-
-	status := models.StripeSubscriptionStatus(sub.Status)
-	err := s.UpsertSubscription(
-		ctx,
-		&models.StripeSubscription{
-			ID:                 sub.ID,
-			StripeCustomerID:   sub.Customer.ID,
-			Status:             models.StripeSubscriptionStatus(status),
-			Metadata:           sub.Metadata,
-			ItemID:             item.ID,
-			PriceID:            item.Price.ID,
-			Quantity:           item.Quantity,
-			CancelAtPeriodEnd:  sub.CancelAtPeriodEnd,
-			Created:            utils.Int64ToISODate(sub.Created),
-			CurrentPeriodStart: utils.Int64ToISODate(item.CurrentPeriodStart),
-			CurrentPeriodEnd:   utils.Int64ToISODate(item.CurrentPeriodEnd),
-			EndedAt:            utils.Int64ToOptionalISODate(sub.EndedAt),
-			CancelAt:           utils.Int64ToOptionalISODate(sub.CancelAt),
-			CanceledAt:         utils.Int64ToOptionalISODate(sub.CanceledAt),
-			TrialStart:         utils.Int64ToOptionalISODate(sub.TrialStart),
-			TrialEnd:           utils.Int64ToOptionalISODate(sub.TrialEnd),
-		},
-	)
-	return err
 }
 
 func (s *DbSubscriptionStore) UpsertSubscription(ctx context.Context, sub *models.StripeSubscription) error {
@@ -258,25 +151,28 @@ func (s *DbSubscriptionStore) FindActiveSubscriptionByCustomerId(ctx context.Con
 	return s.findSubscriptionByCustomerId(ctx, subscriptionGivesAccess(), customerId)
 }
 
+// findSubscriptionByCustomerId returns the customer's newest matching subscription,
+// with its price and product.
 func (s *DbSubscriptionStore) findSubscriptionByCustomerId(ctx context.Context, condition squirrel.Sqlizer, customerId string) (*models.StripeSubscription, error) {
-	data, err := s.findSubscriptionsByCustomerIds(ctx, condition, customerId)
-	if err != nil {
+	qs := squirrel.Select()
+	qs = SelectStripeSubscriptionColumns(qs, "")
+	qs = SelectStripeCustomerColumns(qs, "stripe_customer")
+	qs = SelectStripePriceColumns(qs, "price")
+	qs = SelectStripeProductColumns(qs, "price.product")
+	qs = qs.
+		From(models.StripeSubscriptionTableName).
+		Join(models.StripeCustomerTableName+" ON "+models.StripeSubscriptionTablePrefix.StripeCustomerID+" = "+models.StripeCustomerTablePrefix.ID).
+		Join(models.StripePriceTableName+" ON "+models.StripeSubscriptionTablePrefix.PriceID+" = "+models.StripePriceTablePrefix.ID).
+		Join(models.StripeProductTableName+" ON "+models.StripePriceTablePrefix.ProductID+" = "+models.StripeProductTablePrefix.ID).
+		Where(squirrel.Eq{models.StripeSubscriptionTablePrefix.StripeCustomerID: customerId}).
+		Where(condition).
+		OrderBy(models.StripeSubscriptionTablePrefix.Created+" DESC", models.StripeSubscriptionTablePrefix.ID+" DESC").
+		Limit(1)
+	subscriptions, err := database.QueryWithBuilder[*models.StripeSubscription](ctx, s.db, qs.PlaceholderFormat(squirrel.Dollar))
+	if err != nil || len(subscriptions) == 0 {
 		return nil, err
 	}
-	if len(data) == 0 {
-		return nil, nil
-	}
-	subscription := data[0]
-	if subscription == nil {
-		return nil, nil
-	}
-	if subscription.Price == nil {
-		return nil, fmt.Errorf("subscription %s has no price", subscription.ID)
-	}
-	if subscription.Price.Product == nil {
-		return nil, fmt.Errorf("subscription %s has no product", subscription.ID)
-	}
-	return subscription, nil
+	return subscriptions[0], nil
 }
 
 // FindUnendedSubscriptionByCustomerId implements DbSubscriptionStoreInterface.
@@ -415,7 +311,6 @@ func SelectStripeSubscriptionColumns(qs squirrel.SelectBuilder, prefix string) s
 type DbSubscriptionStoreInterface interface {
 	// main subscription queries. "Active" means that it gives access to the plan,
 	// see models.StripeSubscriptionAccessStatuses.
-	FindActiveSubscriptionsByCustomerIds(ctx context.Context, customerIds ...string) ([]*models.StripeSubscription, error)
 	FindActiveSubscriptionByCustomerId(ctx context.Context, customerId string) (*models.StripeSubscription, error)
 	// FindUnendedSubscriptionByCustomerId returns the active subscription, or else one
 	// that gives no access but could still be billed or recovered, see
@@ -423,9 +318,7 @@ type DbSubscriptionStoreInterface interface {
 	FindUnendedSubscriptionByCustomerId(ctx context.Context, customerId string) (*models.StripeSubscription, error)
 	// main team subscription queries
 	FindActiveSubscriptionsByTeamIds(ctx context.Context, teamIds ...uuid.UUID) ([]*models.StripeSubscription, error)
-	FindActiveSubscriptionsByUserIds(ctx context.Context, userIds ...uuid.UUID) ([]*models.StripeSubscription, error)
 	FindSubscriptionsWithPriceProductByIds(ctx context.Context, subscriptionIds ...string) ([]*models.StripeSubscription, error)
-	UpsertSubscriptionFromStripe(ctx context.Context, sub *stripe.Subscription) error
 	UpsertSubscription(ctx context.Context, sub *models.StripeSubscription) error
 	IsFirstSubscription(ctx context.Context, customerID string) (bool, error)
 	ListSubscriptions(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error)

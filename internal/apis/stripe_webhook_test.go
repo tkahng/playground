@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -462,4 +463,123 @@ func TestStripeWebhook_SubscriptionMode_IgnoresPaymentStatus(t *testing.T) {
 		}
 		assert.Len(t, lookups, 1)
 	})
+}
+
+func TestStripeWebhook_SubscriptionEvent_SavesMissingPriceAndProductFirst(t *testing.T) {
+	for _, productExists := range []bool{false, true} {
+		t.Run(fmt.Sprintf("product exists: %t", productExists), func(t *testing.T) {
+			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+				testApi := setupWebhookTestApi(t, ctx, db)
+				catalog := stubStripeCatalog(t, testApi.App)
+				catalog.addProduct("prod_1", "prod_1", true)
+				catalog.addPrice("price_1", "prod_1", true)
+				if productExists {
+					seedCatalog(t, testApi.App, "prod_1", nil)
+				}
+				customerID := webhookCustomer(t, ctx, testApi)
+				sub := stubSubscription(t, testApi, customerID, "price_1", "prod_1")
+
+				code := deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeCustomerSubscriptionCreated, sub))
+
+				require.Equal(t, http.StatusNoContent, code)
+				require.NotNil(t, findProduct(t, testApi.App, "prod_1"))
+				require.NotNil(t, findPrice(t, testApi.App, "price_1"))
+				saved, err := testApi.App.Adapter().Subscription().FindSubscriptionsWithPriceProductByIds(ctx, sub.ID)
+				require.NoError(t, err)
+				require.Len(t, saved, 1)
+				require.NotNil(t, saved[0])
+				assert.Equal(t, "price_1", saved[0].PriceID)
+			})
+		})
+	}
+}
+
+func TestStripeWebhook_SubscriptionEvent_MissingPriceLookupFails_Returns500(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := setupWebhookTestApi(t, ctx, db)
+		stubStripeCatalog(t, testApi.App)
+		sub := stubSubscription(t, testApi, webhookCustomer(t, ctx, testApi), "price_1", "prod_1")
+
+		code := deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeCustomerSubscriptionCreated, sub))
+
+		assert.Equal(t, http.StatusInternalServerError, code)
+	})
+}
+
+func TestStripeWebhook_DatabaseError_Returns500(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := setupWebhookTestApi(t, ctx, db)
+		catalog := stubStripeCatalog(t, testApi.App)
+		catalog.addProduct("prod_1", "prod_1", true)
+		catalog.addPrice("price_1", "prod_1", true)
+		seedCatalog(t, testApi.App, "prod_1", map[string]bool{"price_1": true})
+		sub := stubSubscription(t, testApi, webhookCustomer(t, ctx, testApi), "price_1", "prod_1")
+
+		dbErr := errors.New("internal detail")
+		adapter := core.ExtractAdapterDecorator(t, testApi.App)
+		adapter.ProductFunc.UpsertProductFunc = func(context.Context, *models.StripeProduct) error { return dbErr }
+		adapter.PriceFunc.UpsertPriceFunc = func(context.Context, *models.StripePrice) error { return dbErr }
+		adapter.SubscriptionFunc.UpsertSubscriptionFunc = func(context.Context, *models.StripeSubscription) error { return dbErr }
+		adapter.RunInTxCtxFunc = func(context.Context, func(context.Context) error) error { return dbErr }
+
+		for event, data := range map[stripe.EventType]any{
+			stripe.EventTypeProductUpdated:              productPayload("prod_1", "prod_1", true),
+			stripe.EventTypePriceUpdated:                pricePayload("price_1", "prod_1", true),
+			stripe.EventTypeCustomerSubscriptionUpdated: sub,
+			stripe.EventTypeCheckoutSessionCompleted:    pointsCheckoutSession(uuid.New(), 100, stripe.CheckoutSessionPaymentStatusPaid),
+		} {
+			resp := postWebhook(t, testApi, stripeEvent(t, event, data))
+			assert.Equal(t, http.StatusInternalServerError, resp.Code, event)
+			assert.NotContains(t, resp.Body.String(), "internal detail", event)
+		}
+	})
+}
+
+func TestStripeWebhook_BadRequests_Return400(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := setupWebhookTestApi(t, ctx, db)
+
+		noUser := pointsCheckoutSession(uuid.New(), 100, stripe.CheckoutSessionPaymentStatusPaid)
+		noUser.Metadata["user_id"] = "not-a-uuid"
+		noPoints := pointsCheckoutSession(uuid.New(), 0, stripe.CheckoutSessionPaymentStatusPaid)
+
+		assert.Equal(t, http.StatusBadRequest, deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeCheckoutSessionCompleted, noUser)))
+		assert.Equal(t, http.StatusBadRequest, deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeCheckoutSessionAsyncPaymentSucceeded, noPoints)))
+		unreadable := map[string]any{"id": "prod_1", "active": "not a bool"}
+		assert.Equal(t, http.StatusBadRequest, deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeProductUpdated, unreadable)))
+	})
+}
+
+// webhookCustomer creates a user and returns its Stripe customer ID.
+func webhookCustomer(t testing.TB, ctx context.Context, testApi *apis.TestApi) string {
+	t.Helper()
+	owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
+	customer, err := testApi.App.Payment().FindCustomerByUserId(ctx, owner.User.ID)
+	require.NoError(t, err)
+	require.NotNil(t, customer)
+	return customer.ID
+}
+
+// stubSubscription returns a subscription that the test payment client also serves.
+func stubSubscription(t testing.TB, testApi *apis.TestApi, customerID, priceID, productID string) *stripe.Subscription {
+	t.Helper()
+	now := time.Now()
+	sub := &stripe.Subscription{
+		ID:       "sub_1",
+		Customer: &stripe.Customer{ID: customerID},
+		Status:   stripe.SubscriptionStatusActive,
+		Created:  now.Unix(),
+		Metadata: map[string]string{},
+		Items: &stripe.SubscriptionItemList{Data: []*stripe.SubscriptionItem{{
+			ID:                 "si_1",
+			Price:              &stripe.Price{ID: priceID, Product: &stripe.Product{ID: productID}},
+			Quantity:           1,
+			CurrentPeriodStart: now.Unix(),
+			CurrentPeriodEnd:   now.AddDate(0, 1, 0).Unix(),
+		}}},
+	}
+	core.ExtractTestPaymentClient(t, testApi.App).FindSubscriptionByStripeIdFunc = func(string) (*stripe.Subscription, error) {
+		return sub, nil
+	}
+	return sub
 }
