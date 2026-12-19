@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
@@ -90,26 +89,6 @@ func TestApi_TeamActiveSubscription_ReturnsUnpaidSubscription(t *testing.T) {
 			fmt.Sprintf("/teams/%s/subscriptions/active", owner.Team.ID),
 			core.CreateTokenHeader(t, testApi.App, owner.User.Email),
 		)
-
-		assert.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
-		assert.Contains(t, resp.Body.String(), `"status":"unpaid"`)
-	})
-}
-
-func TestApi_UserActiveSubscription_ReturnsUnpaidSubscription(t *testing.T) {
-	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
-		testApi := apis.SetupApi(t, ctx, db)
-		core.CreateProductsAndPrices(t, testApi.App)
-		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow()).User
-		customer, err := testApi.App.Payment().FindCustomerByUserId(ctx, user.ID)
-		require.NoError(t, err)
-		require.NotNil(t, customer)
-		sub := stubSubscription(t, testApi, customer.ID, services.ProMonthlyPrice.ID, services.ProProduct.ID)
-		sub.Status = stripe.SubscriptionStatusUnpaid
-		require.NoError(t, testApi.App.Payment().UpsertSubscriptionByIds(ctx, customer.ID, sub.ID))
-
-		resp := testApi.TestApi.Get("/subscriptions/active", core.CreateTokenHeader(t, testApi.App, user.Email))
 
 		assert.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
 		assert.Contains(t, resp.Body.String(), `"status":"unpaid"`)

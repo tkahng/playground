@@ -202,16 +202,6 @@ describe("Account settings (general)", () => {
   });
 });
 
-describe("Billing settings", () => {
-  it("renders without crashing", async () => {
-    const { default: BillingSettingPage } = await import(
-      "@/pages/settings/billing-settings"
-    );
-    customRender(<BillingSettingPage />);
-    await waitFor(() => expect(document.body).toBeInTheDocument());
-  });
-});
-
 // ─── Payment pages ────────────────────────────────────────────────────────────
 
 describe("Payment success page", () => {

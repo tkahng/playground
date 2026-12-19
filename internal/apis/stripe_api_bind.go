@@ -15,12 +15,6 @@ func bindStripeApi(a *Api) {
 
 	//  stripe get checkout session by checkoutSessionId
 	a.bindStripeCheckoutSessionGet(stripeGroup)
-	// stripe my subscriptions
-	a.bindGetStripeSubscriptions(stripeGroup)
-	// stripe billing portal
-	a.bindStripeBillingPortal(stripeGroup)
-	//  stripe checkout session
-	a.bindCreateUserCheckoutSession(stripeGroup)
 	// stripe team subscriptions
 	a.bindGetTeamStripeSubscriptions(stripeGroup)
 	//  stripe checkout session team create

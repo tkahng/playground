@@ -79,28 +79,3 @@ func SelectCustomerFromTeam(app core.App) HTTPMiddlewareFunc {
 		})
 	}
 }
-
-func SelectCustomerFromUser(app core.App) HTTPMiddlewareFunc {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			rawCtx := r.Context()
-			userInfo := contextstore.GetContextUserInfo(rawCtx)
-			if userInfo == nil {
-				appHttp.WriteErr(w, r, http.StatusForbidden, "no user info found")
-				return
-			}
-			customer, err := app.Payment().FindCustomerByUserId(rawCtx, userInfo.User.ID)
-			if err != nil {
-				appHttp.WriteErr(w, r, http.StatusInternalServerError, "error getting customer", err)
-				return
-			}
-			if customer == nil {
-				appHttp.WriteErr(w, r, http.StatusUnauthorized, "customer not found")
-				return
-			}
-			newCtx := contextstore.SetContextCurrentCustomer(rawCtx, customer)
-			r = r.WithContext(newCtx)
-			next.ServeHTTP(w, r)
-		})
-	}
-}

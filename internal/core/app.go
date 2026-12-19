@@ -60,6 +60,8 @@ type App interface {
 
 	Team() services.TeamService
 
+	User() services.UserService
+
 	TeamInvitation() services.TeamInvitationService
 
 	Checker() services.ConstraintChecker

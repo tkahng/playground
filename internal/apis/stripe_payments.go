@@ -19,9 +19,6 @@ type StripeTeamPaymentInput struct {
 	TeamID string               `path:"team-id" required:"true"`
 	Body   StripePaymentPayload `json:"body" required:"true"`
 }
-type StripeUserPaymentInput struct {
-	Body StripePaymentPayload `json:"body" required:"true"`
-}
 
 type StripeUrlOutput struct {
 	// HxResponseHeaders
@@ -72,83 +69,6 @@ func (api *Api) CreateTeamCheckoutSession(ctx context.Context, input *StripeTeam
 		},
 	}, nil
 }
-func (a *Api) bindCreateUserCheckoutSession(stripeGroup huma.API) {
-	huma.Register(
-		stripeGroup,
-		huma.Operation{
-			OperationID: "create-checkout-session",
-			Method:      http.MethodPost,
-			Path:        "/subscriptions/checkout-session",
-			Summary:     "create checkout session",
-			Description: "user create checkout session",
-			Tags:        []string{"Subscriptions", "Checkout Session"},
-			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest},
-			Security:    []map[string][]string{{shared.BearerAuthSecurityKey: {}}},
-			Middlewares: huma.Middlewares{
-				a.Middlewares().GetSelectCustomerFromUser(),
-			},
-		},
-		a.CreateUserCheckoutSession,
-	)
-}
-
-func (api *Api) CreateUserCheckoutSession(ctx context.Context, input *StripeUserPaymentInput) (*StripeUrlOutput, error) {
-	customer := contextstore.GetContextCurrentCustomer(ctx)
-	if customer == nil {
-		return nil, huma.Error403Forbidden("No customer found")
-	}
-	if input.Body.PriceID == "" {
-		return nil, huma.Error400BadRequest("Price ID is required")
-	}
-	url, err := api.App().Payment().CreateCheckoutSession(ctx, customer.ID, input.Body.PriceID)
-	if err != nil {
-		return nil, err
-	}
-	return &StripeUrlOutput{
-		Body: struct {
-			Url string `json:"url"`
-		}{
-			Url: url,
-		},
-	}, nil
-}
-func (a *Api) bindStripeBillingPortal(stripeGroup huma.API) {
-	huma.Register(
-		stripeGroup,
-		huma.Operation{
-			OperationID: "stripe-billing-portal",
-			Method:      http.MethodPost,
-			Path:        "/subscriptions/billing-portals",
-			Summary:     "create user billing-portal",
-			Description: "billing-portals",
-			Tags:        []string{"Subscriptions", "Billing Portal"},
-			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest},
-			Security:    []map[string][]string{{shared.BearerAuthSecurityKey: {}}},
-			Middlewares: huma.Middlewares{
-				a.Middlewares().GetSelectCustomerFromUser(),
-			},
-		},
-		a.StripeBillingPortal,
-	)
-}
-func (api *Api) StripeBillingPortal(ctx context.Context, input *struct{}) (*StripeUrlOutput, error) {
-	customer := contextstore.GetContextCurrentCustomer(ctx)
-	if customer == nil {
-		return nil, huma.Error403Forbidden("No customer found")
-	}
-	url, err := api.App().Payment().CreateBillingPortalSession(ctx, customer.ID)
-	if err != nil {
-		return nil, err
-	}
-	return &StripeUrlOutput{
-		Body: struct {
-			Url string `json:"url"`
-		}{
-			Url: url,
-		},
-	}, nil
-}
-
 func (a *Api) bindStripeTeamBillingPortal(stripeGroup huma.API) {
 	huma.Register(
 		stripeGroup,
