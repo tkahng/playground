@@ -276,7 +276,7 @@ func (s *DbCustomerStore) FindCustomer(ctx context.Context, filter *StripeCustom
 // Must be called inside a transaction. Waiting changes each hold a database connection, so
 // they give up after 10 seconds instead of using up the pool.
 func (s *DbCustomerStore) FindCustomerForUpdate(ctx context.Context, filter *StripeCustomerFilter) (*models.StripeCustomer, error) {
-	if _, err := database.GetContextOrDefaultDbx(ctx, s.db).Exec(ctx, "SET LOCAL lock_timeout = '10s'"); err != nil {
+	if _, err := database.Exec(ctx, s.db, "SET LOCAL lock_timeout = '10s'"); err != nil {
 		return nil, err
 	}
 	return repository.StripeCustomer.GetOneForUpdate(
