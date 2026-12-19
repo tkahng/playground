@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
@@ -535,5 +537,29 @@ func TestDeletePermission(t *testing.T) {
 				}
 			})
 		}
+	})
+}
+
+func TestDeleteUserRole(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter := stores.NewStorageAdapter(db)
+		role, err := adapter.Rbac().CreateRole(ctx, &stores.CreateRoleDto{Name: "shared_role"})
+		require.NoError(t, err)
+		first := stores.CreateUser(adapter, ctx, "first@example.com")
+		second := stores.CreateUser(adapter, ctx, "second@example.com")
+		require.NoError(t, adapter.Rbac().CreateUserRoles(ctx, first.ID, role.ID))
+		require.NoError(t, adapter.Rbac().CreateUserRoles(ctx, second.ID, role.ID))
+
+		require.NoError(t, adapter.Rbac().DeleteUserRole(ctx, first.ID, role.ID))
+
+		roles, err := adapter.Rbac().GetUserRoles(ctx, first.ID, second.ID)
+		require.NoError(t, err)
+		assert.Empty(t, roles[0])
+		require.Len(t, roles[1], 1)
+		assert.Equal(t, role.ID, roles[1][0].ID)
+
+		assert.NoError(t, adapter.Rbac().DeleteUserRole(ctx, first.ID, role.ID), "removing it again is not an error")
 	})
 }

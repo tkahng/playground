@@ -50,7 +50,7 @@ func rpsParticipantsSortSelect(qs squirrel.SelectBuilder, filter Sortable) squir
 		sortOrder = "ASC"
 	}
 	// if sortBy is in the registered fieldnames, it is a scalar field. direct sort.
-	if slices.Contains(repository.RpsGameBuilder.FieldNames(), sortBy) {
+	if slices.Contains(repository.RpsParticipantBuilder.FieldNames(), sortBy) {
 		qs = qs.OrderBy(sortBy + " " + strings.ToUpper(sortOrder))
 	} else {
 		slog.Warn("sort by field not found in repository columns", "sortBy", sortBy, "sortOrder", sortOrder)

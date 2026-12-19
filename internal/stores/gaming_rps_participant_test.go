@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
@@ -488,7 +489,7 @@ func TestDBGamingStore_FindRpsParticipant_Single(t *testing.T) {
 		gameStore := NewDBGamingStore(db)
 
 		game, err := gameStore.CreateRpsGame(ctx, &models.RpsGame{
-			Status:   models.RpsGameStatusPending,
+			Status:    models.RpsGameStatusPending,
 			ExpiresAt: time.Now().UTC().Add(time.Hour),
 			Metadata:  []byte("{}"),
 		})
@@ -543,7 +544,7 @@ func TestDBGamingStore_CountRpsParticipants(t *testing.T) {
 		gameStore := NewDBGamingStore(db)
 
 		game, err := gameStore.CreateRpsGame(ctx, &models.RpsGame{
-			Status:   models.RpsGameStatusPending,
+			Status:    models.RpsGameStatusPending,
 			ExpiresAt: time.Now().UTC().Add(time.Hour),
 			Metadata:  []byte("{}"),
 		})
@@ -592,4 +593,23 @@ func TestDBGamingStore_CountRpsParticipants(t *testing.T) {
 			t.Errorf("CountRpsParticipants(completed) = %d, want 0", count)
 		}
 	})
+}
+
+func TestRpsParticipantsSort(t *testing.T) {
+	tests := []struct{ sortBy, sortOrder, want string }{
+		{"move", "desc", "SELECT * FROM gaming.rps_participants ORDER BY move DESC"},
+		{"bet_amount", "asc", "SELECT * FROM gaming.rps_participants"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.sortBy, func(t *testing.T) {
+			q := rpsParticipantsSortSelect(squirrel.Select("*").From("gaming.rps_participants"), &SortParams{SortBy: tt.sortBy, SortOrder: tt.sortOrder})
+			sql, _, err := q.ToSql()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sql != tt.want {
+				t.Errorf("got %q, want %q", sql, tt.want)
+			}
+		})
+	}
 }

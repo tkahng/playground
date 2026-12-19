@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
@@ -172,4 +173,23 @@ func TestDBGamingStore_DeleteRpsGameInvitation(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestRpsGameInvitesSort(t *testing.T) {
+	tests := []struct{ sortBy, sortOrder, want string }{
+		{"expires_at", "asc", "SELECT * FROM gaming.rps_game_invites ORDER BY expires_at ASC"},
+		{"email", "asc", "SELECT * FROM gaming.rps_game_invites"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.sortBy, func(t *testing.T) {
+			q := rpGameInviteSortSelect(squirrel.Select("*").From("gaming.rps_game_invites"), &SortParams{SortBy: tt.sortBy, SortOrder: tt.sortOrder})
+			sql, _, err := q.ToSql()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if sql != tt.want {
+				t.Errorf("got %q, want %q", sql, tt.want)
+			}
+		})
+	}
 }
