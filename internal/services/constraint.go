@@ -59,33 +59,37 @@ func (c *ConstraintCheckerService) EmailMustBeVerified(ctx context.Context, emai
 
 // TeamCannotHaveValidSubscription implements ConstraintChecker.
 func (c *ConstraintCheckerService) TeamCannotHaveValidSubscription(ctx context.Context, teamId uuid.UUID) (bool, error) {
-	subscription, err := c.adapter.Subscription().FindActiveSubscriptionsByTeamIds(ctx, teamId)
+	has, err := c.hasUnendedSubscription(ctx, &stores.StripeCustomerFilter{TeamIds: []uuid.UUID{teamId}})
 	if err != nil {
 		return false, err
 	}
-
-	if len(subscription) > 0 {
-		sub := subscription[0]
-		if sub != nil {
-			return false, huma.Error400BadRequest("Cannot perform this action on a team with a valid subscription")
-		}
+	if has {
+		return false, huma.Error400BadRequest("Cannot perform this action on a team with a valid subscription")
 	}
 	return true, nil
 }
 
 // CannotHaveValidUserSubscription implements ConstraintChecker.
 func (c *ConstraintCheckerService) CannotHaveValidUserSubscription(ctx context.Context, userId uuid.UUID) (bool, error) {
-	subscription, err := c.adapter.Subscription().FindActiveSubscriptionsByUserIds(ctx, userId)
+	has, err := c.hasUnendedSubscription(ctx, &stores.StripeCustomerFilter{UserIds: []uuid.UUID{userId}})
 	if err != nil {
 		return false, err
 	}
-	if len(subscription) > 0 {
-		sub := subscription[0]
-		if sub != nil {
-			return false, huma.Error400BadRequest("Cannot perform this action on a user with a valid subscription")
-		}
+	if has {
+		return false, huma.Error400BadRequest("Cannot perform this action on a user with a valid subscription")
 	}
 	return true, nil
+}
+
+// hasUnendedSubscription includes subscriptions without access, because Stripe could
+// keep billing them after the team or user is gone.
+func (c *ConstraintCheckerService) hasUnendedSubscription(ctx context.Context, filter *stores.StripeCustomerFilter) (bool, error) {
+	customer, err := c.adapter.Customer().FindCustomer(ctx, filter)
+	if err != nil || customer == nil {
+		return false, err
+	}
+	subscription, err := c.adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, customer.ID)
+	return subscription != nil, err
 }
 
 // CannotBeAdminOrBasicName implements ConstraintChecker.

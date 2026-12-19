@@ -1,0 +1,121 @@
+package services_test
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	stripe "github.com/stripe/stripe-go/v82"
+	"github.com/tkahng/playground/internal/apierrors"
+	"github.com/tkahng/playground/internal/conf"
+	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/services"
+	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/tools/types"
+)
+
+func upsertSubscription(t *testing.T, adapter stores.StorageAdapterInterface, customerID, id string, status models.StripeSubscriptionStatus, created, trialEnd time.Time) {
+	t.Helper()
+	require.NoError(t, adapter.Subscription().UpsertSubscription(t.Context(), &models.StripeSubscription{
+		ID: id, StripeCustomerID: customerID, Status: status, Metadata: map[string]string{},
+		ItemID: "item_" + id, PriceID: services.ProMonthlyPrice.ID, Quantity: 1,
+		Created: created, TrialEnd: types.Pointer(trialEnd),
+	}))
+}
+
+func TestSubscriptionStatusRules(t *testing.T) {
+	const proLimit = int64(77_000)
+	past, future := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
+	tests := []struct {
+		name     string
+		status   models.StripeSubscriptionStatus
+		trialEnd time.Time
+		access   bool // keeps the plan and its AI limit
+		unended  bool // blocks checkout and deletion, allows the portal
+	}{
+		{"active", models.StripeSubscriptionStatusActive, past, true, true},
+		{"trialing", models.StripeSubscriptionStatusTrialing, future, true, true},
+		{"trialing past its end", models.StripeSubscriptionStatusTrialing, past, false, true},
+		{"past_due", models.StripeSubscriptionStatusPastDue, past, true, true},
+		{"unpaid", models.StripeSubscriptionStatusUnpaid, past, false, true},
+		{"paused", models.StripeSubscriptionStatusPaused, past, false, true},
+		{"canceled", models.StripeSubscriptionStatusCanceled, past, false, false},
+		{"incomplete", models.StripeSubscriptionStatusIncomplete, past, false, false},
+		{"incomplete_expired", models.StripeSubscriptionStatusIncompleteExpired, past, false, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+				adapter := stores.NewDbAdapterDecorators(db)
+				client := services.NewMockPaymentClient()
+				payment := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
+				require.NoError(t, payment.UpsertPriceProductFromStripe(ctx))
+				require.NoError(t, adapter.PlanFeatures().InsertIfMissing(ctx, &models.PlanFeatures{
+					StripeProductID: services.ProProduct.ID, DailyAiTokens: proLimit,
+				}))
+				checkouts := 0
+				client.CreateCheckoutSessionFunc = func(string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+					checkouts++
+					return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
+				}
+				client.ConfigFunc = func() *conf.StripeConfig { return &conf.StripeConfig{} }
+				client.CreatePortalConfigurationFunc = func(...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error) {
+					return "bpc_1", nil
+				}
+				client.CreateBillingPortalSessionFunc = func(string, string, string) (*stripe.BillingPortalSession, error) {
+					return &stripe.BillingPortalSession{URL: "https://portal.example"}, nil
+				}
+				user := stores.CreateUserWithOptions(t, adapter).User
+				team := stores.CreateTeamAndMemberWithOptions(t, adapter, &user).Team
+				teamCustomer := services.TestHelperCreateTeamCustomer(t, payment, &team, &user)
+				userCustomer, err := adapter.Customer().CreateCustomer(ctx, &models.StripeCustomer{
+					ID: "cus_personal", Email: user.Email, UserID: &user.ID, CustomerType: models.StripeCustomerTypeUser,
+				})
+				require.NoError(t, err)
+				upsertSubscription(t, adapter, teamCustomer.ID, "sub_team", tt.status, past, tt.trialEnd)
+				upsertSubscription(t, adapter, userCustomer.ID, "sub_user", tt.status, past, tt.trialEnd)
+
+				limit, err := services.NewAiUsageService(adapter).GetDailyLimit(ctx, team.ID)
+				require.NoError(t, err)
+				assert.Equal(t, tt.access, limit == proLimit, "AI limit is %d", limit)
+
+				userSub, err := adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, userCustomer.ID)
+				require.NoError(t, err)
+				assert.Equal(t, tt.access, userSub != nil, "personal plan")
+
+				_, err = payment.CreateCheckoutSession(ctx, teamCustomer.ID, services.ProMonthlyPrice.ID)
+				if tt.unended {
+					var appErr *apierrors.AppError
+					require.ErrorAs(t, err, &appErr)
+					assert.Equal(t, http.StatusConflict, appErr.GetStatus())
+					assert.Contains(t, appErr.Error(), "billing portal")
+					assert.Zero(t, checkouts, "Stripe must not be called")
+				} else {
+					assert.NoError(t, err)
+				}
+
+				_, err = payment.CreateBillingPortalSession(ctx, teamCustomer.ID)
+				if tt.unended {
+					assert.NoError(t, err)
+				} else {
+					assert.ErrorContains(t, err, "no subscription")
+				}
+
+				checker := services.NewConstraintCheckerService(adapter)
+				_, teamErr := checker.TeamCannotHaveValidSubscription(ctx, team.ID)
+				_, userErr := checker.CannotHaveValidUserSubscription(ctx, user.ID)
+				if tt.unended {
+					assert.ErrorContains(t, teamErr, "team with a valid subscription")
+					assert.ErrorContains(t, userErr, "user with a valid subscription")
+				} else {
+					assert.NoError(t, teamErr)
+					assert.NoError(t, userErr)
+				}
+			})
+		})
+	}
+}

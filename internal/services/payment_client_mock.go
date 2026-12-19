@@ -16,6 +16,7 @@ var (
 		Active:      true,
 		Metadata: map[string]string{
 			"index": "1",
+			"type":  "subscription",
 		},
 	}
 	AdvancedProduct = &stripe.Product{
@@ -25,6 +26,7 @@ var (
 		Active:      true,
 		Metadata: map[string]string{
 			"index": "2",
+			"type":  "subscription",
 		},
 	}
 )
@@ -100,6 +102,9 @@ var (
 		ID:     "prod_points_100",
 		Name:   "100 Points",
 		Active: true,
+		Metadata: map[string]string{
+			"type": "points",
+		},
 	}
 	PointsPrice100 = &stripe.Price{
 		ID:         "price_points_100",
@@ -143,6 +148,8 @@ type MockPaymentClient struct {
 	FindAllProductsFunc                  func() ([]*stripe.Product, error)
 	FindCheckoutSessionByStripeIdFunc    func(stripeId string) (*stripe.CheckoutSession, error)
 	FindOrCreateCustomerFunc             func(email string, name *string) (*stripe.Customer, error)
+	FindPriceByStripeIdFunc              func(stripeId string) (*stripe.Price, error)
+	FindProductByStripeIdFunc            func(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeIdFunc       func(stripeId string) (*stripe.Subscription, error)
 	UpdateCustomerFunc                   func(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
 	UpdateItemQuantityFunc               func(itemId string, priceId string, count int64) (*stripe.SubscriptionItem, error)
@@ -270,6 +277,22 @@ func (t *MockPaymentClient) FindOrCreateCustomer(email string, name *string) (*s
 		if customer.Email == email {
 			return customer, nil
 		}
+	}
+	return nil, mockPaymentErr
+}
+
+// FindPriceByStripeId implements PaymentClient.
+func (t *MockPaymentClient) FindPriceByStripeId(stripeId string) (*stripe.Price, error) {
+	if t.FindPriceByStripeIdFunc != nil {
+		return t.FindPriceByStripeIdFunc(stripeId)
+	}
+	return nil, mockPaymentErr
+}
+
+// FindProductByStripeId implements PaymentClient.
+func (t *MockPaymentClient) FindProductByStripeId(stripeId string) (*stripe.Product, error) {
+	if t.FindProductByStripeIdFunc != nil {
+		return t.FindProductByStripeIdFunc(stripeId)
 	}
 	return nil, mockPaymentErr
 }

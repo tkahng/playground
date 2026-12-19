@@ -47,6 +47,15 @@ func Int64ToISODate(timestamp int64) time.Time {
 	return time.Unix(timestamp, 0)
 }
 
+// Int64ToOptionalISODate returns nil for 0, which Stripe uses for unset timestamps.
+func Int64ToOptionalISODate(timestamp int64) *time.Time {
+	if timestamp == 0 {
+		return nil
+	}
+	date := Int64ToISODate(timestamp)
+	return &date
+}
+
 func WithPrefix(prefix, name string) string {
 	if prefix == "" {
 		return name

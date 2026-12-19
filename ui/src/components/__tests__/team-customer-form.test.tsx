@@ -1,9 +1,11 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/test-utils";
 import { SubscriptionWithPrice, TeamMember } from "@/schema.types";
 
 vi.mock("@/hooks/use-team", () => ({ useTeam: vi.fn() }));
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 vi.mock("@/lib/api", () => ({
   createTeamBillingPortalSession: vi.fn(),
@@ -12,7 +14,8 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import { useTeam } from "@/hooks/use-team";
-import { getProductsWithPrices } from "@/lib/api";
+import { createTeamCheckoutSession, getProductsWithPrices } from "@/lib/api";
+import { toast } from "sonner";
 import TeamCustomerForm from "../team-customer-form";
 
 const price = {
@@ -24,6 +27,7 @@ const price = {
 
 const subscription = {
   quantity: 1,
+  status: "active",
   price: { ...price, product: { name: "Pro" } },
 } as unknown as SubscriptionWithPrice;
 
@@ -57,6 +61,16 @@ describe("TeamCustomerForm", () => {
     ).toBeEnabled();
   });
 
+  it("requests only subscription products", async () => {
+    mockMember("owner", true);
+    render(<TeamCustomerForm subscription={null} />);
+    expect(await screen.findByText("Pro")).toBeInTheDocument();
+    expect(getProductsWithPrices).toHaveBeenCalledWith(
+      undefined,
+      "subscription",
+    );
+  });
+
   it.each([
     ["plain member", "member", false],
     ["member with billing access", "member", true],
@@ -75,5 +89,72 @@ describe("TeamCustomerForm", () => {
     expect(
       screen.queryByRole("button", { name: "Open customer portal" }),
     ).not.toBeInTheDocument();
+  });
+
+  const withStatus = (status: string) =>
+    ({ ...subscription, status }) as SubscriptionWithPrice;
+
+  it.each([
+    ["past_due", /You keep the Pro plan for now/],
+    ["unpaid", /The Pro plan is off until the open invoice is paid/],
+  ])("says that the last payment failed when %s", async (status, detail) => {
+    mockMember("owner", true);
+    const { unmount } = render(
+      <TeamCustomerForm subscription={withStatus(status)} />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The last payment failed",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(detail);
+    expect(
+      screen.getByRole("button", { name: "Open customer portal" }),
+    ).toBeEnabled();
+    unmount();
+
+    mockMember("member", false);
+    render(<TeamCustomerForm subscription={withStatus(status)} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ask the billing owner",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Open customer portal" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each(["unpaid", "paused"])(
+    "does not say the team is on the plan when %s",
+    async (status) => {
+      mockMember("owner", true);
+      render(<TeamCustomerForm subscription={withStatus(status)} />);
+      expect(
+        await screen.findByRole("button", { name: "Open customer portal" }),
+      ).toBeEnabled();
+      expect(
+        screen.getByText(`Your Pro subscription is ${status}.`),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/currently on the Pro/)).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows no payment warning for an active subscription", async () => {
+    mockMember("owner", true);
+    render(<TeamCustomerForm subscription={subscription} />);
+    expect(await screen.findByText(/on the Pro plan/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("shows why checkout was refused", async () => {
+    mockMember("owner", true);
+    vi.mocked(createTeamCheckoutSession).mockRejectedValue(
+      new Error("There is already a subscription."),
+    );
+    render(<TeamCustomerForm subscription={null} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Subscribe" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "There is already a subscription.",
+      ),
+    );
+    expect(screen.getByRole("button", { name: "Subscribe" })).toBeEnabled();
   });
 });

@@ -2,12 +2,14 @@ package apis
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/stripe/stripe-go/v82"
 	"github.com/stripe/stripe-go/v82/webhook"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/tools/utils"
 )
 
@@ -27,6 +29,18 @@ func (a *Api) bindStripeWebhook(api huma.API) {
 	)
 }
 
+// webhookError logs a failed event. It passes on a bad request from a service, and
+// returns anything else as a 500 without the cause, because huma would include the
+// text of a plain error in the response.
+func webhookError(ctx context.Context, event *stripe.Event, message string, err error) error {
+	slog.ErrorContext(ctx, "stripe webhook: "+message, slog.String("event_id", event.ID), slog.String("type", string(event.Type)), slog.Any("error", err))
+	var appErr *apierrors.AppError
+	if errors.As(err, &appErr) && appErr.GetStatus() == http.StatusBadRequest {
+		return appErr
+	}
+	return huma.Error500InternalServerError(message)
+}
+
 type StripeWebhookInput struct {
 	Signature string `header:"Stripe-Signature"`
 	RawBody   []byte
@@ -43,7 +57,7 @@ func (api *Api) StripeWebhook(ctx context.Context, input *StripeWebhookInput) (*
 
 	cfg := api.App().Config()
 	if cfg == nil {
-		return nil, huma.Error400BadRequest("Missing config")
+		return nil, huma.Error500InternalServerError("Missing config")
 	}
 	event, err := webhook.ConstructEvent(payload, input.Signature, cfg.Webhook)
 	if err != nil {
@@ -52,44 +66,24 @@ func (api *Api) StripeWebhook(ctx context.Context, input *StripeWebhookInput) (*
 	}
 	payment := api.App().Payment()
 	switch event.Type {
-	case stripe.EventTypeProductCreated, stripe.EventTypeProductUpdated:
+	// Stripe doesn't deliver events in order, so a product or price payload may be
+	// stale. Only its ID is used; the service saves the current state from Stripe.
+	case stripe.EventTypeProductCreated, stripe.EventTypeProductUpdated, stripe.EventTypeProductDeleted:
 		product, err := utils.UnmarshalJSON[stripe.Product](event.Data.Raw)
 		if err != nil {
 			return nil, huma.Error400BadRequest("failed to unmarshal product", err)
 		}
-		err = payment.UpsertProductFromStripe(ctx, &product)
-		if err != nil {
-			return nil, huma.Error400BadRequest("failed to upsert product", err)
+		if err := payment.UpsertProductById(ctx, product.ID); err != nil {
+			return nil, webhookError(ctx, &event, "failed to upsert product", err)
 		}
 		return nil, nil
-	case stripe.EventTypePriceCreated, stripe.EventTypePriceUpdated:
+	case stripe.EventTypePriceCreated, stripe.EventTypePriceUpdated, stripe.EventTypePriceDeleted:
 		price, err := utils.UnmarshalJSON[stripe.Price](event.Data.Raw)
 		if err != nil {
 			return nil, huma.Error400BadRequest("failed to unmarshal price", err)
 		}
-		err = payment.UpsertPriceFromStripe(ctx, &price)
-		if err != nil {
-			return nil, huma.Error400BadRequest("failed to upsert price", err)
-		}
-		return nil, nil
-	// Deleted products/prices: keep the row (subscriptions may reference it)
-	// but mark it inactive so it disappears from storefront queries.
-	case stripe.EventTypeProductDeleted:
-		product, err := utils.UnmarshalJSON[stripe.Product](event.Data.Raw)
-		if err != nil {
-			return nil, huma.Error400BadRequest("failed to unmarshal product", err)
-		}
-		if err := payment.DeactivateProductFromStripe(ctx, &product); err != nil {
-			return nil, huma.Error400BadRequest("failed to deactivate product", err)
-		}
-		return nil, nil
-	case stripe.EventTypePriceDeleted:
-		price, err := utils.UnmarshalJSON[stripe.Price](event.Data.Raw)
-		if err != nil {
-			return nil, huma.Error400BadRequest("failed to unmarshal price", err)
-		}
-		if err := payment.DeactivatePriceFromStripe(ctx, &price); err != nil {
-			return nil, huma.Error400BadRequest("failed to deactivate price", err)
+		if err := payment.UpsertPriceById(ctx, price.ID); err != nil {
+			return nil, webhookError(ctx, &event, "failed to upsert price", err)
 		}
 		return nil, nil
 	case stripe.EventTypeCheckoutSessionCompleted:
@@ -100,7 +94,7 @@ func (api *Api) StripeWebhook(ctx context.Context, input *StripeWebhookInput) (*
 		switch cs.Mode {
 		case stripe.CheckoutSessionModePayment:
 			if err := payment.FulfillPointsCheckout(ctx, &cs); err != nil {
-				return nil, huma.Error400BadRequest("failed to fulfill points purchase", err)
+				return nil, webhookError(ctx, &event, "failed to fulfill points purchase", err)
 			}
 			return nil, nil
 		case stripe.CheckoutSessionModeSubscription:
@@ -109,7 +103,7 @@ func (api *Api) StripeWebhook(ctx context.Context, input *StripeWebhookInput) (*
 			}
 			err = payment.UpsertSubscriptionByIds(ctx, cs.Customer.ID, cs.Subscription.ID)
 			if err != nil {
-				return nil, huma.Error400BadRequest("failed to upsert checkout session complete", err)
+				return nil, webhookError(ctx, &event, "failed to upsert checkout session complete", err)
 			}
 			return nil, nil
 		default:
@@ -127,7 +121,7 @@ func (api *Api) StripeWebhook(ctx context.Context, input *StripeWebhookInput) (*
 			return nil, nil
 		}
 		if err := payment.FulfillPointsCheckout(ctx, &cs); err != nil {
-			return nil, huma.Error400BadRequest("failed to fulfill points purchase", err)
+			return nil, webhookError(ctx, &event, "failed to fulfill points purchase", err)
 		}
 		return nil, nil
 	case stripe.EventTypeCheckoutSessionAsyncPaymentFailed:
@@ -144,7 +138,7 @@ func (api *Api) StripeWebhook(ctx context.Context, input *StripeWebhookInput) (*
 		}
 		err = payment.UpsertSubscriptionByIds(ctx, subscription.Customer.ID, subscription.ID)
 		if err != nil {
-			return nil, huma.Error400BadRequest("failed to upsert subscription", err)
+			return nil, webhookError(ctx, &event, "failed to upsert subscription", err)
 		}
 		return nil, nil
 	default:

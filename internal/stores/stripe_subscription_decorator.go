@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/google/uuid"
-	stripe "github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/models"
 )
 
@@ -12,27 +11,23 @@ type StripeSubscriptionStoreDecorator struct {
 	Delegate                                   *DbSubscriptionStore
 	CountSubscriptionsFunc                     func(ctx context.Context, filter *StripeSubscriptionListFilter) (int64, error)
 	FindActiveSubscriptionByCustomerIdFunc     func(ctx context.Context, customerId string) (*models.StripeSubscription, error)
-	FindActiveSubscriptionsByCustomerIdsFunc   func(ctx context.Context, customerIds ...string) ([]*models.StripeSubscription, error)
 	FindActiveSubscriptionsByTeamIdsFunc       func(ctx context.Context, teamIds ...uuid.UUID) ([]*models.StripeSubscription, error)
-	FindActiveSubscriptionsByUserIdsFunc       func(ctx context.Context, userIds ...uuid.UUID) ([]*models.StripeSubscription, error)
 	FindSubscriptionsWithPriceProductByIdsFunc func(ctx context.Context, subscriptionIds ...string) ([]*models.StripeSubscription, error)
+	FindUnendedSubscriptionByCustomerIdFunc    func(ctx context.Context, customerId string) (*models.StripeSubscription, error)
 	IsFirstSubscriptionFunc                    func(ctx context.Context, customerID string) (bool, error)
 	ListSubscriptionsFunc                      func(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error)
 	UpsertSubscriptionFunc                     func(ctx context.Context, sub *models.StripeSubscription) error
-	UpsertSubscriptionFromStripeFunc           func(ctx context.Context, sub *stripe.Subscription) error
 }
 
 func (s *StripeSubscriptionStoreDecorator) Cleanup() {
 	s.CountSubscriptionsFunc = nil
 	s.FindActiveSubscriptionByCustomerIdFunc = nil
-	s.FindActiveSubscriptionsByCustomerIdsFunc = nil
 	s.FindActiveSubscriptionsByTeamIdsFunc = nil
-	s.FindActiveSubscriptionsByUserIdsFunc = nil
 	s.FindSubscriptionsWithPriceProductByIdsFunc = nil
+	s.FindUnendedSubscriptionByCustomerIdFunc = nil
 	s.IsFirstSubscriptionFunc = nil
 	s.ListSubscriptionsFunc = nil
 	s.UpsertSubscriptionFunc = nil
-	s.UpsertSubscriptionFromStripeFunc = nil
 }
 
 // CountSubscriptions implements DbSubscriptionStoreInterface.
@@ -57,15 +52,15 @@ func (s *StripeSubscriptionStoreDecorator) FindActiveSubscriptionByCustomerId(ct
 	return s.Delegate.FindActiveSubscriptionByCustomerId(ctx, customerId)
 }
 
-// FindActiveSubscriptionsByCustomerIds implements DbSubscriptionStoreInterface.
-func (s *StripeSubscriptionStoreDecorator) FindActiveSubscriptionsByCustomerIds(ctx context.Context, customerIds ...string) ([]*models.StripeSubscription, error) {
-	if s.FindActiveSubscriptionsByCustomerIdsFunc != nil {
-		return s.FindActiveSubscriptionsByCustomerIdsFunc(ctx, customerIds...)
+// FindUnendedSubscriptionByCustomerId implements DbSubscriptionStoreInterface.
+func (s *StripeSubscriptionStoreDecorator) FindUnendedSubscriptionByCustomerId(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
+	if s.FindUnendedSubscriptionByCustomerIdFunc != nil {
+		return s.FindUnendedSubscriptionByCustomerIdFunc(ctx, customerId)
 	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}
-	return s.Delegate.FindActiveSubscriptionsByCustomerIds(ctx, customerIds...)
+	return s.Delegate.FindUnendedSubscriptionByCustomerId(ctx, customerId)
 }
 
 // FindActiveSubscriptionsByTeamIds implements DbSubscriptionStoreInterface.
@@ -77,17 +72,6 @@ func (s *StripeSubscriptionStoreDecorator) FindActiveSubscriptionsByTeamIds(ctx 
 		return nil, ErrDelegateNil
 	}
 	return s.Delegate.FindActiveSubscriptionsByTeamIds(ctx, teamIds...)
-}
-
-// FindActiveSubscriptionsByUserIds implements DbSubscriptionStoreInterface.
-func (s *StripeSubscriptionStoreDecorator) FindActiveSubscriptionsByUserIds(ctx context.Context, userIds ...uuid.UUID) ([]*models.StripeSubscription, error) {
-	if s.FindActiveSubscriptionsByUserIdsFunc != nil {
-		return s.FindActiveSubscriptionsByUserIdsFunc(ctx, userIds...)
-	}
-	if s.Delegate == nil {
-		return nil, ErrDelegateNil
-	}
-	return s.Delegate.FindActiveSubscriptionsByUserIds(ctx, userIds...)
 }
 
 // FindSubscriptionsWithPriceProductByIds implements DbSubscriptionStoreInterface.
@@ -132,17 +116,6 @@ func (s *StripeSubscriptionStoreDecorator) UpsertSubscription(ctx context.Contex
 		return ErrDelegateNil
 	}
 	return s.Delegate.UpsertSubscription(ctx, sub)
-}
-
-// UpsertSubscriptionFromStripe implements DbSubscriptionStoreInterface.
-func (s *StripeSubscriptionStoreDecorator) UpsertSubscriptionFromStripe(ctx context.Context, sub *stripe.Subscription) error {
-	if s.UpsertSubscriptionFromStripeFunc != nil {
-		return s.UpsertSubscriptionFromStripeFunc(ctx, sub)
-	}
-	if s.Delegate == nil {
-		return ErrDelegateNil
-	}
-	return s.Delegate.UpsertSubscriptionFromStripe(ctx, sub)
 }
 
 var _ DbSubscriptionStoreInterface = (*StripeSubscriptionStoreDecorator)(nil)

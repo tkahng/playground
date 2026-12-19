@@ -76,6 +76,10 @@ export default function PricingMini({ products, subscription }: Props) {
 
       window.location.href = url;
     },
+    onError: (error: Error) => {
+      setPriceIdLoading(undefined);
+      toast.error(error.message);
+    },
   });
   function onSubmit(values: z.infer<typeof formSchema>) {
     mutation.mutate(values);

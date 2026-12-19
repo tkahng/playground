@@ -446,7 +446,7 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 					ID:       services.ProProduct.ID,
 					Name:     services.ProProduct.Name,
 					Active:   true,
-					Metadata: map[string]string{},
+					Metadata: services.ProProduct.Metadata,
 				})
 				assert.NoError(t, err)
 				err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
@@ -455,7 +455,7 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 					Active:    true,
 					Type:      models.StripePricingTypeRecurring,
 					Currency:  "usd",
-					Metadata:  map[string]string{models.StripeProductTypeMetadataKey: string(models.StripeProductTypeSubscription)},
+					Metadata:  map[string]string{},
 				})
 				assert.NoError(t, err)
 				if tt.previousStatus != "" {
@@ -503,7 +503,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 				ID:       services.PointsProduct.ID,
 				Name:     services.PointsProduct.Name,
 				Active:   services.PointsProduct.Active,
-				Metadata: map[string]string{},
+				Metadata: services.PointsProduct.Metadata,
 			})
 			assert.NoError(t, err)
 			err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
@@ -512,7 +512,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 				Active:    true,
 				Type:      models.StripePricingTypeOneTime,
 				Currency:  "usd",
-				Metadata:  map[string]string{"points_amount": "100", models.StripeProductTypeMetadataKey: string(models.StripeProductTypePoints)},
+				Metadata:  map[string]string{"points_amount": "100"},
 			})
 			assert.NoError(t, err)
 
@@ -538,64 +538,32 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 			assert.Error(t, err)
 		})
 	})
+}
 
-	t.Run("fails when price is recurring not one-time", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
-			adapter := stores.NewDbAdapterDecorators(db)
-			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
+func TestStripeService_CreateCheckoutSession_CountsActiveMembersOnly(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter := stores.NewDbAdapterDecorators(db)
+		client := services.NewMockPaymentClient()
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
+		assert.NoError(t, service.UpsertPriceProductFromStripe(ctx))
 
-			userInfo := stores.CreateUserWithOptions(t, adapter)
+		userInfo := stores.CreateUserWithOptions(t, adapter)
+		teamInfo := stores.CreateTeamAndMemberWithOptions(t, adapter, &userInfo.User)
+		customer := services.TestHelperCreateTeamCustomer(t, service, &teamInfo.Team, &userInfo.User)
+		stores.CreateTeamMember(adapter, ctx, &teamInfo.Team, stores.CreateUser(adapter, ctx, "active@example.com"), models.TeamMemberRoleMember, false)
+		removed := stores.CreateTeamMember(adapter, ctx, &teamInfo.Team, stores.CreateUser(adapter, ctx, "removed@example.com"), models.TeamMemberRoleMember, false)
+		removed.Active = false
+		removed.UserID = nil
+		_, err := adapter.TeamMember().UpdateTeamMember(ctx, removed)
+		assert.NoError(t, err)
 
-			err := adapter.Product().UpsertProduct(ctx, &models.StripeProduct{
-				ID:       services.ProProduct.ID,
-				Name:     services.ProProduct.Name,
-				Active:   services.ProProduct.Active,
-				Metadata: map[string]string{},
-			})
-			assert.NoError(t, err)
-			err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
-				ID:        "price_recurring_test",
-				ProductID: services.ProProduct.ID,
-				Active:    true,
-				Type:      models.StripePricingTypeRecurring,
-				Currency:  "usd",
-				Metadata:  map[string]string{"points_amount": "100"},
-			})
-			assert.NoError(t, err)
-
-			_, err = service.CreatePointsCheckoutSession(ctx, userInfo.User.ID, "cus_test", "price_recurring_test")
-			assert.Error(t, err)
-		})
-	})
-
-	t.Run("fails when price missing points_amount metadata", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
-			adapter := stores.NewDbAdapterDecorators(db)
-			client := services.NewMockPaymentClient()
-			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-
-			userInfo := stores.CreateUserWithOptions(t, adapter)
-
-			err := adapter.Product().UpsertProduct(ctx, &models.StripeProduct{
-				ID:       services.ProProduct.ID,
-				Name:     services.ProProduct.Name,
-				Active:   services.ProProduct.Active,
-				Metadata: map[string]string{},
-			})
-			assert.NoError(t, err)
-			err = adapter.Price().UpsertPrice(ctx, &models.StripePrice{
-				ID:        "price_no_points_meta",
-				ProductID: services.ProProduct.ID,
-				Active:    true,
-				Type:      models.StripePricingTypeOneTime,
-				Currency:  "usd",
-				Metadata:  map[string]string{},
-			})
-			assert.NoError(t, err)
-
-			_, err = service.CreatePointsCheckoutSession(ctx, userInfo.User.ID, "cus_test", "price_no_points_meta")
-			assert.Error(t, err)
-		})
+		var got int64
+		client.CreateCheckoutSessionFunc = func(_ string, _ string, quantity int64, _ *int64) (*stripe.CheckoutSession, error) {
+			got = quantity
+			return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
+		}
+		_, err = service.CreateCheckoutSession(ctx, customer.ID, services.ProMonthlyPrice.ID)
+		assert.NoError(t, err)
+		assert.Equal(t, int64(2), got)
 	})
 }

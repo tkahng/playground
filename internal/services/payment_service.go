@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -29,13 +30,15 @@ type PaymentService interface {
 	// admin methods
 	SyncPerms(ctx context.Context) error
 	UpsertPriceProductFromStripe(ctx context.Context) error
-	UpsertProductFromStripe(ctx context.Context, product *stripe.Product) error
-	UpsertPriceFromStripe(ctx context.Context, price *stripe.Price) error
-	// Deactivate* handle product.deleted / price.deleted webhooks.
-	DeactivateProductFromStripe(ctx context.Context, product *stripe.Product) error
-	DeactivatePriceFromStripe(ctx context.Context, price *stripe.Price) error
+	// UpsertProductById and UpsertPriceById save the current state fetched from
+	// Stripe. An object that no longer exists there is marked inactive locally.
+	UpsertProductById(ctx context.Context, productId string) error
+	UpsertPriceById(ctx context.Context, priceId string) error
 	FindAndUpsertAllPrices(ctx context.Context) error
 	FindAndUpsertAllProducts(ctx context.Context) error
+	// ProductWarnings says why an active product, or any of its loaded active
+	// prices, can't be sold. It is empty when everything is labelled correctly.
+	ProductWarnings(product *models.StripeProduct) []string
 	// customer methods
 	CreateUserCustomer(ctx context.Context, user *models.User) (*models.StripeCustomer, error)
 	CreateTeamCustomer(ctx context.Context, team *models.Team, user *models.User) (*models.StripeCustomer, error)
@@ -78,6 +81,8 @@ type PaymentClient interface {
 	FindAllProducts() ([]*stripe.Product, error)
 	FindCheckoutSessionByStripeId(stripeId string) (*stripe.CheckoutSession, error)
 	FindOrCreateCustomer(email string, name *string) (*stripe.Customer, error)
+	FindPriceByStripeId(stripeId string) (*stripe.Price, error)
+	FindProductByStripeId(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error)
 	UpdateCustomer(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
 	UpdateItemQuantity(itemId string, priceId string, count int64) (*stripe.SubscriptionItem, error)
@@ -176,6 +181,9 @@ func (s *StripeService) UpsertSubscriptionFromStripe(ctx context.Context, sub *s
 	if item == nil || item.Price == nil {
 		return apierrors.NotFound("price not found")
 	}
+	if err := s.ensurePrice(ctx, item.Price.ID); err != nil {
+		return err
+	}
 
 	status := models.StripeSubscriptionStatus(sub.Status)
 	err := s.adapter.Subscription().UpsertSubscription(
@@ -192,11 +200,11 @@ func (s *StripeService) UpsertSubscriptionFromStripe(ctx context.Context, sub *s
 			Created:            utils.Int64ToISODate(sub.Created),
 			CurrentPeriodStart: utils.Int64ToISODate(item.CurrentPeriodStart),
 			CurrentPeriodEnd:   utils.Int64ToISODate(item.CurrentPeriodEnd),
-			EndedAt:            types.Pointer(utils.Int64ToISODate(sub.EndedAt)),
-			CancelAt:           types.Pointer(utils.Int64ToISODate(sub.CancelAt)),
-			CanceledAt:         types.Pointer(utils.Int64ToISODate(sub.CanceledAt)),
-			TrialStart:         types.Pointer(utils.Int64ToISODate(sub.TrialStart)),
-			TrialEnd:           types.Pointer(utils.Int64ToISODate(sub.TrialEnd)),
+			EndedAt:            utils.Int64ToOptionalISODate(sub.EndedAt),
+			CancelAt:           utils.Int64ToOptionalISODate(sub.CancelAt),
+			CanceledAt:         utils.Int64ToOptionalISODate(sub.CanceledAt),
+			TrialStart:         utils.Int64ToOptionalISODate(sub.TrialStart),
+			TrialEnd:           utils.Int64ToOptionalISODate(sub.TrialEnd),
 		},
 	)
 	return err
@@ -468,32 +476,101 @@ func (srv *StripeService) listActiveProducts(ctx context.Context) ([]*models.Str
 	}
 }
 
-// DeactivateProductFromStripe handles a product.deleted event. It only updates
-// a product we already have: an unknown product is ignored rather than
-// inserted.
-func (srv *StripeService) DeactivateProductFromStripe(ctx context.Context, product *stripe.Product) error {
-	if product == nil {
-		return nil
+// isMissingInStripe reports whether Stripe answered that the object does not
+// exist. Auth, rate limit and server errors are not a missing object.
+func isMissingInStripe(err error) bool {
+	var stripeErr *stripe.Error
+	return errors.As(err, &stripeErr) &&
+		stripeErr.HTTPStatusCode == http.StatusNotFound &&
+		stripeErr.Code == stripe.ErrorCodeResourceMissing
+}
+
+// UpsertProductById implements PaymentService.
+func (srv *StripeService) UpsertProductById(ctx context.Context, productId string) error {
+	product, err := srv.client.FindProductByStripeId(productId)
+	if isMissingInStripe(err) {
+		return srv.deactivateProduct(ctx, productId)
 	}
-	existing, err := srv.adapter.Product().FindProductById(ctx, product.ID)
-	if err != nil || existing == nil {
+	if err != nil {
+		return fmt.Errorf("fetch product %s from stripe: %w", productId, err)
+	}
+	return srv.UpsertProductFromStripe(ctx, product)
+}
+
+// UpsertPriceById implements PaymentService.
+func (srv *StripeService) UpsertPriceById(ctx context.Context, priceId string) error {
+	price, err := srv.client.FindPriceByStripeId(priceId)
+	if isMissingInStripe(err) {
+		return srv.deactivatePrice(ctx, priceId)
+	}
+	if err != nil {
+		return fmt.Errorf("fetch price %s from stripe: %w", priceId, err)
+	}
+	return srv.upsertPriceWithProduct(ctx, price)
+}
+
+// upsertPriceWithProduct saves the price's product first if we don't have it,
+// because the price row references it.
+func (srv *StripeService) upsertPriceWithProduct(ctx context.Context, price *stripe.Price) error {
+	existing, err := srv.adapter.Product().FindProductById(ctx, price.Product.ID)
+	if err != nil {
 		return err
 	}
+	if existing == nil {
+		product, err := srv.client.FindProductByStripeId(price.Product.ID)
+		if err != nil {
+			return fmt.Errorf("fetch product %s for price %s from stripe: %w", price.Product.ID, price.ID, err)
+		}
+		if err := srv.UpsertProductFromStripe(ctx, product); err != nil {
+			return err
+		}
+	}
+	return srv.UpsertPriceFromStripe(ctx, price)
+}
+
+// ensurePrice fetches and saves a price, and its product, if we don't have it.
+// Unlike UpsertPriceById it fails when the price is missing in Stripe, because
+// the caller is about to reference the row.
+func (srv *StripeService) ensurePrice(ctx context.Context, priceId string) error {
+	existing, err := srv.adapter.Price().FindPrice(ctx, &stores.StripePriceFilter{Ids: []string{priceId}})
+	if err != nil || existing != nil {
+		return err
+	}
+	price, err := srv.client.FindPriceByStripeId(priceId)
+	if err != nil {
+		return fmt.Errorf("fetch price %s from stripe: %w", priceId, err)
+	}
+	return srv.upsertPriceWithProduct(ctx, price)
+}
+
+// deactivateProduct marks a product that Stripe no longer has as inactive. The
+// row is kept because subscriptions may reference it. An unknown product is
+// ignored. Both log a warning: a wrong API key looks the same as a deletion.
+func (srv *StripeService) deactivateProduct(ctx context.Context, productId string) error {
+	existing, err := srv.adapter.Product().FindProductById(ctx, productId)
+	if err != nil {
+		return err
+	}
+	if existing == nil {
+		srv.logger.WarnContext(ctx, "ignoring unknown product missing from stripe", slog.String("product", productId))
+		return nil
+	}
+	srv.logger.WarnContext(ctx, "deactivating product missing from stripe", slog.String("product", productId))
 	existing.Active = false
 	return srv.adapter.Product().UpsertProduct(ctx, existing)
 }
 
-// DeactivatePriceFromStripe handles a price.deleted event. It only updates a
-// price we already have: inserting an unknown price can fail the product
-// foreign key, and a 400 would make Stripe retry the event for days.
-func (srv *StripeService) DeactivatePriceFromStripe(ctx context.Context, price *stripe.Price) error {
-	if price == nil {
-		return nil
-	}
-	existing, err := srv.adapter.Price().FindPrice(ctx, &stores.StripePriceFilter{Ids: []string{price.ID}})
-	if err != nil || existing == nil {
+// deactivatePrice is the price counterpart of deactivateProduct.
+func (srv *StripeService) deactivatePrice(ctx context.Context, priceId string) error {
+	existing, err := srv.adapter.Price().FindPrice(ctx, &stores.StripePriceFilter{Ids: []string{priceId}})
+	if err != nil {
 		return err
 	}
+	if existing == nil {
+		srv.logger.WarnContext(ctx, "ignoring unknown price missing from stripe", slog.String("price", priceId))
+		return nil
+	}
+	srv.logger.WarnContext(ctx, "deactivating price missing from stripe", slog.String("price", priceId))
 	existing.Active = false
 	return srv.adapter.Price().UpsertPrice(ctx, existing)
 }
@@ -678,6 +755,7 @@ func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCusto
 		}
 		count, err = srv.adapter.TeamMember().CountTeamMembers(ctx, &stores.TeamMemberFilter{
 			TeamIds: []uuid.UUID{team.ID},
+			Active:  types.OptionalParam[bool]{IsSet: true, Value: true},
 		})
 		if err != nil {
 			return "", err
@@ -685,12 +763,12 @@ func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCusto
 	} else {
 		count = 1
 	}
-	val, err := srv.adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, stripeCustomerId)
+	unended, err := srv.adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, stripeCustomerId)
 	if err != nil {
 		return "", err
 	}
-	if val != nil {
-		return "", errors.New("user already has a valid subscription")
+	if unended != nil {
+		return "", apierrors.Conflict("There is already a subscription. Use the billing portal to change it or to fix a failed payment.")
 	}
 	firstSub, err := srv.adapter.Subscription().IsFirstSubscription(ctx, stripeCustomerId)
 	if err != nil {
@@ -700,20 +778,11 @@ func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCusto
 	if firstSub {
 		trialDays = types.Pointer(int64(14))
 	}
-	valPrice, err := srv.adapter.Price().FindPrice(ctx, &stores.StripePriceFilter{
-		Ids:    []string{priceId},
-		Active: types.OptionalParam[bool]{IsSet: true, Value: true},
-	})
+	price, err := srv.findSellablePrice(ctx, priceId, models.StripeProductTypeSubscription)
 	if err != nil {
 		return "", err
 	}
-	if valPrice == nil {
-		return "", errors.New("price is not valid")
-	}
-	if valPrice.Metadata[models.StripeProductTypeMetadataKey] != string(models.StripeProductTypeSubscription) {
-		return "", errors.New("price is not a subscription price")
-	}
-	sesh, err := srv.client.CreateCheckoutSession(stripeCustomerId, priceId, count, trialDays)
+	sesh, err := srv.client.CreateCheckoutSession(stripeCustomerId, price.ID, count, trialDays)
 	if err != nil {
 		return "", err
 	}
@@ -729,7 +798,7 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 		return "", errors.New("team not found")
 	}
 	returnUrl := srv.client.Config().StripeAppUrl + `/teams/` + team.Slug + `/settings/billing`
-	sub, err := srv.adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, stripeCustomerId)
+	sub, err := srv.adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, stripeCustomerId)
 	if err != nil {
 		return "", err
 	}
@@ -797,29 +866,13 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 // CreatePointsCheckoutSession creates a one-time payment Stripe Checkout URL for purchasing points.
 // The points amount is read from the price's metadata key "points_amount" so the client cannot manipulate it.
 func (srv *StripeService) CreatePointsCheckoutSession(ctx context.Context, userID uuid.UUID, stripeCustomerID string, priceID string) (string, error) {
-	price, err := srv.adapter.Price().FindPrice(ctx, &stores.StripePriceFilter{
-		Ids:    []string{priceID},
-		Active: types.OptionalParam[bool]{IsSet: true, Value: true},
-	})
+	price, err := srv.findSellablePrice(ctx, priceID, models.StripeProductTypePoints)
 	if err != nil {
 		return "", err
 	}
-	if price == nil {
-		return "", errors.New("price not found or inactive")
-	}
-	if price.Type != models.StripePricingTypeOneTime {
-		return "", errors.New("price must be a one-time payment price")
-	}
-	if price.Metadata[models.StripeProductTypeMetadataKey] != string(models.StripeProductTypePoints) {
-		return "", errors.New("price is not a points price")
-	}
-	pointsStr, ok := price.Metadata["points_amount"]
-	if !ok || pointsStr == "" {
-		return "", errors.New("price is missing required metadata key: points_amount")
-	}
-	pointsAmount, err := strconv.ParseInt(pointsStr, 10, 64)
-	if err != nil || pointsAmount <= 0 {
-		return "", fmt.Errorf("invalid points_amount in price metadata: %s", pointsStr)
+	pointsAmount, err := pricePointsAmount(price)
+	if err != nil {
+		return "", err
 	}
 	sesh, err := srv.client.CreatePointsCheckoutSession(stripeCustomerID, userID.String(), pointsAmount, priceID)
 	if err != nil {

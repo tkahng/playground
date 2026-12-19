@@ -22,12 +22,18 @@ type StripeClient struct {
 
 // UpdateItemQuantity implements services.PaymentClient.
 func (c *StripeClient) UpdateItemQuantity(itemId string, priceId string, count int64) (*stripe.SubscriptionItem, error) {
-	params := &stripe.SubscriptionItemParams{
-		Quantity: stripe.Int64(count),
-		Price:    stripe.String(priceId),
+	return subscriptionitem.Update(itemId, itemQuantityParams(priceId, count))
+}
+
+// itemQuantityParams invoices the prorated change at once. Stripe's default waits
+// for the next invoice, which can be months away on a yearly plan. A removed seat
+// becomes a credit for later invoices, not a refund.
+func itemQuantityParams(priceId string, count int64) *stripe.SubscriptionItemParams {
+	return &stripe.SubscriptionItemParams{
+		Quantity:          stripe.Int64(count),
+		Price:             stripe.String(priceId),
+		ProrationBehavior: stripe.String("always_invoice"),
 	}
-	// params.AddExpand("subscription")
-	return subscriptionitem.Update(itemId, params)
 }
 
 func NewPaymentClient(bld conf.StripeConfig) *StripeClient {
@@ -114,6 +120,14 @@ func (c *StripeClient) FindAllPrices() ([]*stripe.Price, error) {
 		return nil, err
 	}
 	return data, nil
+}
+
+func (c *StripeClient) FindProductByStripeId(stripeId string) (*stripe.Product, error) {
+	return product.Get(stripeId, nil)
+}
+
+func (c *StripeClient) FindPriceByStripeId(stripeId string) (*stripe.Price, error) {
+	return price.Get(stripeId, nil)
 }
 
 func (c *StripeClient) FindOrCreateCustomer(email string, name *string) (*stripe.Customer, error) {
@@ -217,6 +231,11 @@ func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalC
 						"other",
 					}),
 				},
+			},
+			// Lets customers pay an open invoice. A new card alone doesn't pay the
+			// invoice of an unpaid subscription.
+			InvoiceHistory: &stripe.BillingPortalConfigurationFeaturesInvoiceHistoryParams{
+				Enabled: stripe.Bool(true),
 			},
 			PaymentMethodUpdate: &stripe.BillingPortalConfigurationFeaturesPaymentMethodUpdateParams{
 				Enabled: stripe.Bool(true),

@@ -43,15 +43,16 @@ Points are stored in a double-entry ledger. Each user has a wallet account; tran
 
 **Purchasing points**
 
-Points are sold as one-time Stripe products. Each Stripe price must have a `points_amount` metadata key containing the integer number of points granted. The server derives the grant from this metadata — the client only supplies a `price_id`. After Stripe confirms payment via webhook, the points are credited to the user's wallet automatically.
+Points are sold as one-time Stripe products. The product has the metadata `type` = `points`, and each of its prices must have a `points_amount` metadata key containing the integer number of points granted. The server derives the grant from this metadata — the client only supplies a `price_id`. After Stripe confirms payment via webhook, the points are credited to the user's wallet automatically.
 
 Points products are created by hand in the Stripe dashboard (seeds don't create them), so the metadata must be set there:
 
 | Where | Metadata | Why |
 | --- | --- | --- |
-| Product | `type` = `points` | `GET /api/stripe/products?metadata_type=points` filters on it; without it the Buy Points page shows "No points packages available" |
-| Each one-time price | `type` = `points` | checkout rejects prices that aren't points prices |
-| Each one-time price | `points_amount` = integer | number of points granted |
+| Product | `type` = `points` | says what the product sells; without it the Buy Points page shows "No points packages available" and checkout rejects its prices |
+| Each one-time price | `points_amount` = whole number above 0 | number of points granted |
+
+Subscription products work the same way: set `type` = `subscription` on the product and give it recurring prices. Prices need no `type`; if one still has it, it is ignored. **Admin > Products** warns when an active product has no valid type or an active price doesn't fit its product.
 
 Changes reach the app through the `product.*` / `price.*` webhooks, or via **Sync Stripe Data** in admin. Products and prices deleted in Stripe are marked inactive on sync (and on `product.deleted` / `price.deleted`).
 
