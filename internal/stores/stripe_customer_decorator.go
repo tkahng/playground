@@ -8,14 +8,15 @@ import (
 )
 
 type CustomerStoreDecorator struct {
-	Delegate               *DbCustomerStore
-	CountCustomersFunc     func(ctx context.Context, filter *StripeCustomerFilter) (int64, error)
-	FindCustomerFunc       func(ctx context.Context, filter *StripeCustomerFilter) (*models.StripeCustomer, error)
-	ListCustomersFunc      func(ctx context.Context, input *StripeCustomerFilter) ([]*models.StripeCustomer, error)
-	CreateCustomerFunc     func(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error)
-	UpdateCustomerFunc     func(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error)
-	UpsertCustomerFunc     func(ctx context.Context, customer *models.StripeCustomer) error
-	LoadCustomersByIdsFunc func(ctx context.Context, ids ...string) ([]*models.StripeCustomer, error)
+	Delegate                  *DbCustomerStore
+	CountCustomersFunc        func(ctx context.Context, filter *StripeCustomerFilter) (int64, error)
+	FindCustomerFunc          func(ctx context.Context, filter *StripeCustomerFilter) (*models.StripeCustomer, error)
+	FindCustomerForUpdateFunc func(ctx context.Context, filter *StripeCustomerFilter) (*models.StripeCustomer, error)
+	ListCustomersFunc         func(ctx context.Context, input *StripeCustomerFilter) ([]*models.StripeCustomer, error)
+	CreateCustomerFunc        func(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error)
+	UpdateCustomerFunc        func(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error)
+	UpsertCustomerFunc        func(ctx context.Context, customer *models.StripeCustomer) error
+	LoadCustomersByIdsFunc    func(ctx context.Context, ids ...string) ([]*models.StripeCustomer, error)
 }
 
 // UpsertCustomer implements [DbCustomerStoreInterface].
@@ -54,6 +55,7 @@ func (c *CustomerStoreDecorator) LoadCustomersByIds(ctx context.Context, ids ...
 func (c *CustomerStoreDecorator) Cleanup() {
 	c.CountCustomersFunc = nil
 	c.FindCustomerFunc = nil
+	c.FindCustomerForUpdateFunc = nil
 	c.ListCustomersFunc = nil
 	c.CreateCustomerFunc = nil
 }
@@ -89,6 +91,17 @@ func (c *CustomerStoreDecorator) FindCustomer(ctx context.Context, customer *Str
 		return nil, ErrDelegateNil
 	}
 	return c.Delegate.FindCustomer(ctx, customer)
+}
+
+// FindCustomerForUpdate implements DbCustomerStoreInterface.
+func (c *CustomerStoreDecorator) FindCustomerForUpdate(ctx context.Context, filter *StripeCustomerFilter) (*models.StripeCustomer, error) {
+	if c.FindCustomerForUpdateFunc != nil {
+		return c.FindCustomerForUpdateFunc(ctx, filter)
+	}
+	if c.Delegate == nil {
+		return nil, ErrDelegateNil
+	}
+	return c.Delegate.FindCustomerForUpdate(ctx, filter)
 }
 
 // ListCustomers implements DbCustomerStoreInterface.

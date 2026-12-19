@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	stripe "github.com/stripe/stripe-go/v82"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
@@ -272,7 +274,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
+		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
 
@@ -284,33 +286,14 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 			return int64(3), nil
 		}
 
-		// client.On("UpdateItemQuantity", sub.ItemID, sub.PriceID, int64(3)).Return(&stripe.SubscriptionItem{}, nil)
-		client.UpdateItemQuantityFunc = func(itemID string, priceID string, quantity int64) (*stripe.SubscriptionItem, error) {
-			return &stripe.SubscriptionItem{}, nil
-		}
 		err := service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, teamId)
 		assert.NoError(t, err)
-	})
-
-	t.Run("no update if quantity matches", func(t *testing.T) {
-		adapter := stores.NewAdapterDecorators()
-
-		client := services.NewMockPaymentClient()
-		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
-			return customer, nil
+		if assert.Len(t, client.SubscriptionItems, 1) {
+			item := client.SubscriptionItems[0]
+			assert.Equal(t, sub.ItemID, item.ID)
+			assert.Equal(t, sub.PriceID, item.Price.ID)
+			assert.Equal(t, int64(3), item.Quantity)
 		}
-
-		adapter.SubscriptionFunc.FindActiveSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
-			return sub, nil
-		}
-
-		adapter.TeamMemberFunc.CountTeamMembersFunc = func(ctx context.Context, filter *stores.TeamMemberFilter) (int64, error) {
-			return int64(2), nil
-		}
-		// store.On("CountTeamMembers", ctx, teamId).Return(int64(2), nil)
-		err := service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, teamId)
-		assert.NoError(t, err)
 	})
 
 	t.Run("does not return error if no subscription", func(t *testing.T) {
@@ -318,7 +301,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
+		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
 		adapter.SubscriptionFunc.FindActiveSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
@@ -333,7 +316,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
+		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return nil, errors.New("db error")
 		}
 		// store.On("FindCustomer", ctx, mock.Anything).Return(nil, errors.New("db error"))
@@ -346,7 +329,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
+		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return nil, nil
 		}
 
@@ -359,7 +342,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
+		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
 
@@ -380,7 +363,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
+		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
 
@@ -404,7 +387,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		adapter.CustomerFunc.FindCustomerFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
+		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
 		adapter.SubscriptionFunc.FindActiveSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
@@ -420,6 +403,90 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		err := service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, teamId)
 		assert.Error(t, err)
 	})
+}
+
+func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity_BeforeWebhook(t *testing.T) {
+	// setup creates a team of two that pays for two seats. No webhook arrives in these
+	// tests, so the saved quantity stays at two.
+	setup := func(t *testing.T, ctx context.Context, adpt *stores.StorageAdapterDecorator) (*services.MockPaymentClient, services.PaymentService, *models.Team) {
+		client := services.NewMockPaymentClient()
+		service := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
+		require.NoError(t, service.UpsertPriceProductFromStripe(ctx))
+		owner := stores.CreateUserWithOptions(t, adpt)
+		team := stores.CreateTeamAndMemberWithOptions(t, adpt, &owner.User).Team
+		addTeamMember(adpt, ctx, &team, "second@example.com")
+		customer, err := service.CreateTeamCustomer(ctx, &team, &owner.User)
+		require.NoError(t, err)
+		require.NoError(t, adpt.Subscription().UpsertSubscription(ctx, &models.StripeSubscription{
+			ID:               "sub_seats",
+			StripeCustomerID: customer.ID,
+			Status:           models.StripeSubscriptionStatusActive,
+			Metadata:         map[string]string{},
+			ItemID:           "si_seats",
+			PriceID:          services.Prices[0].ID,
+			Quantity:         2,
+		}))
+		return client, service, &team
+	}
+
+	t.Run("member added then removed", func(t *testing.T) {
+		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			adpt := stores.NewDbAdapterDecorators(db)
+			client, service, team := setup(t, ctx, adpt)
+
+			member := addTeamMember(adpt, ctx, team, "third@example.com")
+			require.NoError(t, service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, team.ID))
+
+			member.Active = false
+			member.UserID = nil
+			_, err := adpt.TeamMember().UpdateTeamMember(ctx, member)
+			require.NoError(t, err)
+			require.NoError(t, service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, team.ID))
+
+			assert.Equal(t, []int64{3, 2}, sentQuantities(client))
+		})
+	})
+
+	t.Run("two members added at the same time", func(t *testing.T) {
+		database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+			adpt := stores.NewDbAdapterDecorators(db)
+			client, service, team := setup(t, ctx, adpt)
+			add := func(email string, beforeCommit func()) error {
+				return adpt.RunInTxCtx(ctx, func(txCtx context.Context) error {
+					addTeamMember(adpt, txCtx, team, email)
+					if err := service.VerifyAndUpdateTeamSubscriptionQuantity(txCtx, team.ID); err != nil {
+						return err
+					}
+					beforeCommit()
+					return nil
+				})
+			}
+
+			second := make(chan error, 1)
+			require.NoError(t, add("third@example.com", func() {
+				go func() { second <- add("fourth@example.com", func() {}) }()
+				// Give the second change time to count members before this one commits.
+				time.Sleep(300 * time.Millisecond)
+			}))
+			require.NoError(t, <-second)
+
+			assert.Equal(t, []int64{3, 4}, sentQuantities(client))
+		})
+	})
+}
+
+func addTeamMember(adpt stores.StorageAdapterInterface, ctx context.Context, team *models.Team, email string) *models.TeamMember {
+	user := stores.CreateUser(adpt, ctx, email)
+	return stores.CreateTeamMember(adpt, ctx, team, user, models.TeamMemberRoleMember, false)
+}
+
+// sentQuantities returns the seat counts sent to Stripe, in order.
+func sentQuantities(client *services.MockPaymentClient) []int64 {
+	var quantities []int64
+	for _, item := range client.SubscriptionItems {
+		quantities = append(quantities, item.Quantity)
+	}
+	return quantities
 }
 
 func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
