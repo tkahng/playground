@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"reflect"
 	"runtime/debug"
 	"slices"
@@ -51,6 +52,8 @@ var (
 	nilOps = []string{
 		IsNull, IsNotNull,
 	}
+	// logicalOps combine filters instead of naming a field.
+	logicalOps = []string{"_and", "_or", "_not"}
 )
 
 // OperatorSQLBuilderFunc is a function that returns the appropriate SQL expression for a given operator.
@@ -524,6 +527,9 @@ type fieldIdx struct {
 func (b *SQLBuilder[Model]) getSortedFields(where *map[string]any) []*fieldIdx {
 	fields := []*fieldIdx{}
 	for key := range *where {
+		if slices.Contains(logicalOps, key) {
+			continue
+		}
 		if field := b.GetFieldByName(key); field != nil {
 			fields = append(fields, &fieldIdx{
 				Name: key,
@@ -547,198 +553,208 @@ func (b *SQLBuilder[Model]) getSortedFields(where *map[string]any) []*fieldIdx {
 	return fields
 }
 
+// Where joins every condition in the filter with AND: first the fields and
+// relations, then _and, _or and _not. Anything it does not understand is an error,
+// so that a mistake in a filter can never widen the result. A nil or empty filter
+// returns an empty string.
 func (b *SQLBuilder[Model]) Where(where *map[string]any, args *[]any) (ret string, retErr error) {
 	if where == nil {
-		return ret, retErr
+		return "", nil
 	}
 
-	// Check for special conditions
-	// _not, _and, and _or are used for logical operations
-	if item, ok := (*where)["_not"]; ok {
-		// in case of _not, the value is a map[string]any
-		if expr, ok := item.(map[string]any); ok {
-			notExpr, err := b.Where(&expr, args)
+	result := []string{}
+	for _, fieldIdx := range b.getSortedFields(where) {
+		name := fieldIdx.Name
+		expr, ok := (*where)[name].(map[string]any)
+		if !ok || len(expr) == 0 {
+			return "", fmt.Errorf("filter on %s for model %s must be a map with at least one operator", name, b.tableName)
+		}
+		var conditions []string
+		var err error
+		if field := b.GetFieldByName(name); field != nil {
+			conditions, err = b.whereField(field, expr, args)
+		} else {
+			var condition string
+			condition, err = b.whereRelation(b.GetRelationByName(name), expr, args)
+			conditions = []string{condition}
+		}
+		if err != nil {
+			return "", err
+		}
+		result = append(result, conditions...)
+	}
+
+	for _, group := range []struct{ key, separator string }{{"_and", " AND "}, {"_or", " OR "}} {
+		value, ok := (*where)[group.key]
+		if !ok {
+			continue
+		}
+		filters, ok := value.([]map[string]any)
+		if !ok || len(filters) == 0 {
+			return "", fmt.Errorf("%s for model %s must be a list with at least one filter", group.key, b.tableName)
+		}
+		conditions := []string{}
+		for _, filter := range filters {
+			condition, err := b.whereNotEmpty(group.key, filter, args)
 			if err != nil {
 				return "", err
 			}
-			ret = "NOT (" + notExpr + ")"
-			return ret, retErr
+			conditions = append(conditions, condition)
 		}
-	} else if items, ok := (*where)["_and"]; ok {
-		// in case of _and, the value is a []map[string]any
-		result := []string{}
-		if ands, ok := items.([]map[string]any); ok {
-			for _, item := range ands {
-				expr := item
-				andExpr, err := b.Where(&expr, args)
-				if err != nil {
-					return "", err
-				}
-				result = append(result, andExpr)
-			}
-		}
-
-		ret = "(" + strings.Join(result, " AND ") + ")"
-		return ret, retErr
-	} else if ors, ok := (*where)["_or"]; ok {
-		// in case of _and, the value is a []map[string]any
-		result := []string{}
-		orWheres, ok := ors.([]map[string]any)
-		if ok {
-			for _, item := range orWheres {
-				expr := item
-				orExpr, err := b.Where(&expr, args)
-				if err != nil {
-					return "", err
-				}
-				result = append(result, orExpr)
-			}
-		}
-
-		ret = "(" + strings.Join(result, " OR ") + ")"
-		return ret, retErr
+		result = append(result, "("+strings.Join(conditions, group.separator)+")")
 	}
 
-	// Otherwise, construct the WHERE clause based on the field names and operations
+	if value, ok := (*where)["_not"]; ok {
+		filter, ok := value.(map[string]any)
+		if !ok {
+			return "", fmt.Errorf("_not for model %s must be a filter", b.tableName)
+		}
+		condition, err := b.whereNotEmpty("_not", filter, args)
+		if err != nil {
+			return "", err
+		}
+		result = append(result, "NOT ("+condition+")")
+	}
+
+	return strings.Join(result, " AND "), nil
+}
+
+// whereNotEmpty builds a filter nested in _and, _or or _not, where an empty one is a mistake.
+func (b *SQLBuilder[Model]) whereNotEmpty(key string, filter map[string]any, args *[]any) (string, error) {
+	condition, err := b.Where(&filter, args)
+	if err != nil {
+		return "", err
+	}
+	if condition == "" {
+		return "", fmt.Errorf("%s for model %s contains an empty filter", key, b.tableName)
+	}
+	return condition, nil
+}
+
+// whereField builds one condition per operator, in alphabetical order.
+func (b *SQLBuilder[Model]) whereField(field *Field, expr map[string]any, args *[]any) ([]string, error) {
 	result := []string{}
-
-	fieldIdxs := b.getSortedFields(where)
-	for _, fieldIdx := range fieldIdxs {
-		var whereFieldName = fieldIdx.Name
-		if whereFieldValue, ok := (*where)[whereFieldName]; ok {
-			expr, ok := whereFieldValue.(map[string]any)
-			if ok {
-				for whereOp, whereOpValue := range expr {
-					// if this field and operation is registered, go ahead.
-					// if not, it might be a relational field
-					if opFunc, ok := b.operations[whereFieldName+whereOp]; ok {
-						var whereField = b.GetFieldByName(whereFieldName)
-						if whereField == nil {
-							return "", fmt.Errorf("could not get field by name: field %s not found for model %s", whereFieldName, b.tableName)
-						}
-						// Primitive field condition detected
-						//
-						// if the value is nil, it should use the _isNil, _isNotNil operations
-						if whereOpValue == nil {
-							if slices.Contains(nilOps, whereOp) {
-								// If the value is nil and the operation is a nil operation, send it
-								result = append(result, opFunc(whereField.ColumnName))
-							} else {
-								// If the value is nil and the operation is not a nil operation, ignore it
-								return "", fmt.Errorf("nil value for non-nil operation %s for model %s", whereOp, b.tableName)
-							}
-							continue
-						}
-
-						_value := reflect.ValueOf(whereOpValue)
-
-						// If the value is a pointer, dereference it
-						if _value.Kind() == reflect.Pointer && !_value.IsNil() {
-							_value = _value.Elem()
-						}
-
-						if !_value.IsValid() {
-							return "", fmt.Errorf("invalid value for field %s and operation %s for model %s", whereFieldName, whereOp, b.TableName())
-						}
-						// String values are passed
-						// time values are formatted as strings
-						// fmt.Stringer values are called cast then called String method
-						if (_value.Kind() == reflect.Slice || _value.Kind() == reflect.Array) && _value.Type().Elem().Kind() != reflect.Uint8 {
-							// Slice or array values are iterated and check for string types.
-							items := []string{}
-							for i := range _value.Len() {
-								_valueItem := _value.Index(i)
-								item := convert(_valueItem)
-								items = append(items, GenerateParameterPlaceholder(reflect.ValueOf(item), args))
-							}
-							result = append(result, opFunc(whereField.QualifiedColumnName, items...))
-						} else {
-							item := convert(_value)
-							result = append(result, opFunc(whereField.QualifiedColumnName, GenerateParameterPlaceholder(reflect.ValueOf(item), args)))
-						}
-					} else {
-						// this field name and opation is not registered.
-						// Relation field condition detected
-						if relation := b.GetRelationByName(whereFieldName); relation != nil {
-							var relatedBuilder SQLBuilderInterface
-							// Get the target SQLBuilder for the relation
-							if bld, ok := registry[relation.table]; !ok {
-								return "", fmt.Errorf("relation %s not found for model %s", relation.table, b.tableName)
-							} else {
-								// Get the target SQLBuilder for the relation
-								relatedBuilder = bld
-							}
-
-							// Construct the sub-query for the related table
-							relationWhere := expr
-
-							// query is the subquery we need to generate.
-							var query string
-
-							var relatedDestField = relatedBuilder.GetFieldByName(relation.dest)
-							if relatedDestField == nil {
-								return "", fmt.Errorf("could not get field by name: dest field %s not found for model %s for relation to %s", relation.dest, relatedBuilder.TableName(), b.tableName)
-							}
-							var srcField = b.GetFieldByName(relation.src)
-							if srcField == nil {
-								panic(fmt.Sprintf("could not get field by name: src field %s not found for model %s", relation.src, b.tableName))
-							}
-							// if through is not empty
-							// it is a many-to-many relation
-							if relation.through != "" {
-								var throughBuilder SQLBuilderInterface
-								// Get the target SQLBuilder for the relation
-								if bld, ok := registry[relation.through]; !ok {
-									return "", fmt.Errorf("relation through %s not found for model %s", relation.through, b.tableName)
-								} else {
-									// Get the target SQLBuilder for the relation
-									throughBuilder = bld
-								}
-
-								var throughTableName = throughBuilder.TableName()
-								var throughSrcField = throughBuilder.GetFieldByName(relation.throughSrc)
-								if throughSrcField == nil {
-									return "", fmt.Errorf("could not get field by name: through src field %s not found for model %s for relation to %s", relation.dest, throughBuilder.TableName(), b.tableName)
-								}
-								var throughDestField = throughBuilder.GetFieldByName(relation.throughDest)
-								if throughDestField == nil {
-									return "", fmt.Errorf("could not get field by name: dest field %s not found for model %s for relation to %s", relation.dest, relatedBuilder.TableName(), relatedBuilder.TableName())
-								}
-								query = fmt.Sprintf(
-									`SELECT %s FROM %s join %s on %s.%s = %s.%s`,
-									// SELECT
-									throughSrcField.QualifiedColumnName,
-									// FROM
-									throughTableName,
-									// join
-									relatedBuilder.TableName(),
-									// on
-									relatedBuilder.TableName(),
-									relatedDestField.ColumnName,
-									// =
-									throughTableName,
-									throughDestField.ColumnName,
-								)
-							} else {
-								query = fmt.Sprintf("SELECT %s FROM %s", relatedDestField.QualifiedColumnName, relatedBuilder.TableName())
-							}
-							if expr, err := relatedBuilder.Where(&relationWhere, args); err != nil {
-								return "", err
-							} else if expr != "" {
-								query += fmt.Sprintf(" WHERE %s", expr)
-							}
-							if inop, ok := b.operations[srcField.Name+"_in"]; ok {
-								result = append(result, inop(srcField.QualifiedColumnName, query))
-							}
-						}
-					}
-				}
+	for _, op := range slices.Sorted(maps.Keys(expr)) {
+		opValue := expr[op]
+		opFunc, ok := b.operations[field.Name+op]
+		if !ok {
+			return nil, fmt.Errorf("unknown operator %s on %s for model %s", op, field.Name, b.tableName)
+		}
+		// Primitive field condition detected
+		//
+		// if the value is nil, it should use the _isNil, _isNotNil operations
+		if opValue == nil {
+			if slices.Contains(nilOps, op) {
+				// If the value is nil and the operation is a nil operation, send it
+				result = append(result, opFunc(field.ColumnName))
+			} else {
+				// If the value is nil and the operation is not a nil operation, refuse it
+				return nil, fmt.Errorf("nil value for non-nil operation %s for model %s", op, b.tableName)
 			}
+			continue
+		}
+
+		_value := reflect.ValueOf(opValue)
+
+		// If the value is a pointer, dereference it
+		if _value.Kind() == reflect.Pointer && !_value.IsNil() {
+			_value = _value.Elem()
+		}
+
+		if !_value.IsValid() {
+			return nil, fmt.Errorf("invalid value for field %s and operation %s for model %s", field.Name, op, b.TableName())
+		}
+		// String values are passed
+		// time values are formatted as strings
+		// fmt.Stringer values are called cast then called String method
+		if (_value.Kind() == reflect.Slice || _value.Kind() == reflect.Array) && _value.Type().Elem().Kind() != reflect.Uint8 {
+			// Slice or array values are iterated and check for string types.
+			items := []string{}
+			for i := range _value.Len() {
+				_valueItem := _value.Index(i)
+				item := convert(_valueItem)
+				items = append(items, GenerateParameterPlaceholder(reflect.ValueOf(item), args))
+			}
+			result = append(result, opFunc(field.QualifiedColumnName, items...))
+		} else {
+			item := convert(_value)
+			result = append(result, opFunc(field.QualifiedColumnName, GenerateParameterPlaceholder(reflect.ValueOf(item), args)))
 		}
 	}
+	return result, nil
+}
 
-	ret = strings.Join(result, " AND ")
-	return ret, retErr
+// whereRelation matches rows whose related rows satisfy the whole filter.
+func (b *SQLBuilder[Model]) whereRelation(relation *Relation, where map[string]any, args *[]any) (string, error) {
+	var relatedBuilder SQLBuilderInterface
+	// Get the target SQLBuilder for the relation
+	if bld, ok := registry[relation.table]; !ok {
+		return "", fmt.Errorf("relation %s not found for model %s", relation.table, b.tableName)
+	} else {
+		// Get the target SQLBuilder for the relation
+		relatedBuilder = bld
+	}
+
+	// query is the subquery we need to generate.
+	var query string
+
+	var relatedDestField = relatedBuilder.GetFieldByName(relation.dest)
+	if relatedDestField == nil {
+		return "", fmt.Errorf("could not get field by name: dest field %s not found for model %s for relation to %s", relation.dest, relatedBuilder.TableName(), b.tableName)
+	}
+	var srcField = b.GetFieldByName(relation.src)
+	if srcField == nil {
+		panic(fmt.Sprintf("could not get field by name: src field %s not found for model %s", relation.src, b.tableName))
+	}
+	// if through is not empty
+	// it is a many-to-many relation
+	if relation.through != "" {
+		var throughBuilder SQLBuilderInterface
+		// Get the target SQLBuilder for the relation
+		if bld, ok := registry[relation.through]; !ok {
+			return "", fmt.Errorf("relation through %s not found for model %s", relation.through, b.tableName)
+		} else {
+			// Get the target SQLBuilder for the relation
+			throughBuilder = bld
+		}
+
+		var throughTableName = throughBuilder.TableName()
+		var throughSrcField = throughBuilder.GetFieldByName(relation.throughSrc)
+		if throughSrcField == nil {
+			return "", fmt.Errorf("could not get field by name: through src field %s not found for model %s for relation to %s", relation.dest, throughBuilder.TableName(), b.tableName)
+		}
+		var throughDestField = throughBuilder.GetFieldByName(relation.throughDest)
+		if throughDestField == nil {
+			return "", fmt.Errorf("could not get field by name: dest field %s not found for model %s for relation to %s", relation.dest, relatedBuilder.TableName(), relatedBuilder.TableName())
+		}
+		query = fmt.Sprintf(
+			`SELECT %s FROM %s join %s on %s.%s = %s.%s`,
+			// SELECT
+			throughSrcField.QualifiedColumnName,
+			// FROM
+			throughTableName,
+			// join
+			relatedBuilder.TableName(),
+			// on
+			relatedBuilder.TableName(),
+			relatedDestField.ColumnName,
+			// =
+			throughTableName,
+			throughDestField.ColumnName,
+		)
+	} else {
+		query = fmt.Sprintf("SELECT %s FROM %s", relatedDestField.QualifiedColumnName, relatedBuilder.TableName())
+	}
+	if expr, err := relatedBuilder.Where(&where, args); err != nil {
+		return "", err
+	} else if expr != "" {
+		query += fmt.Sprintf(" WHERE %s", expr)
+	}
+	inop, ok := b.operations[srcField.Name+In]
+	if !ok {
+		return "", fmt.Errorf("field %s of model %s cannot be used in a relation", srcField.Name, b.tableName)
+	}
+	return inop(srcField.QualifiedColumnName, query), nil
 }
 
 func (b *SQLBuilder[Model]) ValuesError(values *[]Model, args *[]any, keys *[]any) (fields string, vals string, err error) {
