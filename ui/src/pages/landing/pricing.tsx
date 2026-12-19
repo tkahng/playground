@@ -34,10 +34,6 @@ export default function PricingPage() {
   } = useQuery({
     queryKey: ["stripe-products-with-prices"],
     queryFn: async () => {
-      // let userSubs = null;
-      // if (user) {
-      //   userSubs = await getUserSubscriptions(user.tokens.access_token);
-      // }
       const products = await getProductsWithPrices(undefined, "subscription");
       return { products, userSubs: null };
     },

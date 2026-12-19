@@ -33,6 +33,9 @@ type DbUserStoreInterface interface {
 	FindUserByID(ctx context.Context, userId uuid.UUID) (*models.User, error)
 	AssignUserRoles(ctx context.Context, userId uuid.UUID, roleNames ...string) error
 	DeleteUser(ctx context.Context, userId uuid.UUID) error
+	// LockUserAndTeamMembers locks the user and their team members until the transaction ends.
+	// Until then, the user can't join a team and their team members can't change.
+	LockUserAndTeamMembers(ctx context.Context, userId uuid.UUID) error
 	GetUserInfo(ctx context.Context, email string) (*models.UserInfo, error)
 	UpdateUser(ctx context.Context, user *models.User) error
 	CreateUser(ctx context.Context, user *models.User) (*models.User, error)
@@ -268,6 +271,16 @@ func (s *DbUserStore) AssignUserRoles(ctx context.Context, userId uuid.UUID, rol
 		}
 	}
 	return nil
+}
+
+// LockUserAndTeamMembers implements UserStore.
+func (s *DbUserStore) LockUserAndTeamMembers(ctx context.Context, userId uuid.UUID) error {
+	// The user comes first, so a team they are just joining is seen by the second query.
+	if _, err := database.Exec(ctx, s.db, "SELECT id FROM auth.users WHERE id = $1 FOR UPDATE", userId); err != nil {
+		return err
+	}
+	_, err := database.Exec(ctx, s.db, "SELECT id FROM org.team_members WHERE user_id = $1 ORDER BY id FOR UPDATE", userId)
+	return err
 }
 
 // DeleteUser implements UserStore.

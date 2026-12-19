@@ -150,16 +150,9 @@ func bindCreatePointsCheckoutApi(api huma.API, app core.App) {
 			if user == nil {
 				return nil, huma.Error401Unauthorized("unauthorized")
 			}
-			// Find or create the user's Stripe customer.
-			stripeCustomer, err := app.Payment().FindCustomerByUserId(ctx, user.User.ID)
+			stripeCustomer, err := app.Payment().FindOrCreateUserCustomer(ctx, &user.User)
 			if err != nil {
 				return nil, err
-			}
-			if stripeCustomer == nil {
-				stripeCustomer, err = app.Payment().CreateUserCustomer(ctx, &user.User)
-				if err != nil {
-					return nil, err
-				}
 			}
 			url, err := app.Payment().CreatePointsCheckoutSession(ctx, user.User.ID, stripeCustomer.ID, input.Body.PriceID)
 			if err != nil {

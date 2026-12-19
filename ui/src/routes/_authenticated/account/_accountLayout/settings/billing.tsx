@@ -1,17 +1,11 @@
-import PageSectionLayout from "@/layouts/page-section";
-import BillingSettingPage from "@/pages/settings/billing-settings";
-import { createFileRoute } from "@tanstack/react-router";
+import { RouteMap } from "@/components/route-map";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-function AccountSettingsBilling() {
-  return (
-    <PageSectionLayout title="Account Settings">
-      <BillingSettingPage />
-    </PageSectionLayout>
-  );
-}
-
+// Plans belong to teams. This keeps old links to the personal billing page working.
 export const Route = createFileRoute(
   "/_authenticated/account/_accountLayout/settings/billing"
 )({
-  component: AccountSettingsBilling,
+  beforeLoad: () => {
+    throw redirect({ to: RouteMap.ACCOUNT_OVERVIEW_TEAMS, replace: true });
+  },
 });

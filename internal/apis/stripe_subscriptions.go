@@ -139,49 +139,6 @@ type StripeSubscriptionGetParams struct {
 	StripeSubscriptionExpand
 }
 
-func (a *Api) bindGetStripeSubscriptions(api huma.API) {
-	huma.Register(
-		api,
-		huma.Operation{
-			OperationID: "subscriptions-active",
-			Method:      http.MethodGet,
-			Path:        "/subscriptions/active",
-			Summary:     "subscriptions-active",
-			Description: "get the current user subscription, also when a failed payment ended access. check its status",
-			Tags:        []string{"Stripe", "Subscriptions"},
-			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest},
-			Security: []map[string][]string{{
-				shared.BearerAuthSecurityKey: {},
-			}},
-			Middlewares: huma.Middlewares{
-				a.Middlewares().GetSelectCustomerFromUser(),
-			},
-		},
-		a.GetStripeSubscriptions,
-	)
-}
-
-func (api *Api) GetStripeSubscriptions(ctx context.Context, input *struct{}) (*struct {
-	Body *StripeSubscription `json:"body,omitempty" required:"false"`
-}, error) {
-	customer := contextstore.GetContextCurrentCustomer(ctx)
-	if customer == nil {
-		return nil, huma.Error403Forbidden("no customer found")
-	}
-
-	subWithPriceProduct, err := api.App().Adapter().Subscription().FindUnendedSubscriptionByCustomerId(ctx, customer.ID)
-	if err != nil {
-		return nil, err
-	}
-
-	output := &struct {
-		Body *StripeSubscription `json:"body,omitempty" required:"false"`
-	}{
-		Body: fromModelSubscription(subWithPriceProduct),
-	}
-
-	return output, nil
-}
 func (a *Api) bindGetTeamStripeSubscriptions(stripeGroup huma.API) {
 	huma.Register(
 		stripeGroup,

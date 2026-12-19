@@ -694,17 +694,6 @@ export const getProductsWithPrices = async (
   return data;
 };
 
-export const getUserSubscriptions = async (token: string) => {
-  const { data, error } = await client.GET("/api/subscriptions/active", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-  });
-  if (error) {
-    throw ApiError.fromErrorModel(error);
-  }
-  return data ? data : null;
-};
 export const getTeamSubscriptions = async (token: string, teamId: string) => {
   const { data, error } = await client.GET(
     "/api/teams/{team-id}/subscriptions/active",
@@ -736,30 +725,6 @@ export const getCheckoutSession = async (token: string, id: string) => {
         path: {
           checkoutSessionId: id,
         },
-      },
-    }
-  );
-  if (error) {
-    throw ApiError.fromErrorModel(error);
-  }
-  if (!data) {
-    throw new Error("No data");
-  }
-  return data;
-};
-
-export const createCheckoutSession = async (
-  token: string,
-  { price_id }: { price_id: string }
-) => {
-  const { data, error } = await client.POST(
-    "/api/subscriptions/checkout-session",
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-      body: {
-        price_id,
       },
     }
   );
@@ -837,23 +802,6 @@ export const createTeamCheckoutSession = async (
   return data;
 };
 
-export const createBillingPortalSession = async (token: string) => {
-  const { data, error } = await client.POST(
-    "/api/subscriptions/billing-portals",
-    {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    }
-  );
-  if (error) {
-    throw ApiError.fromErrorModel(error);
-  }
-  if (!data) {
-    throw new Error("No data");
-  }
-  return data.url;
-};
 export const createTeamBillingPortalSession = async (
   token: string,
   teamId: string

@@ -57,6 +57,7 @@ type BaseApp struct {
 
 	team           services.TeamService
 	teamInvitation services.TeamInvitationService
+	user           services.UserService
 
 	notifierPublisher       services.Notifier
 	playerNotifierPublisher services.PlayerNotifier
@@ -282,6 +283,13 @@ func (app *BaseApp) Rbac() services.RBACService {
 		panic("rbac not initialized")
 	}
 	return app.rbac
+}
+
+func (app *BaseApp) User() services.UserService {
+	if app.user == nil {
+		panic("user not initialized")
+	}
+	return app.user
 }
 
 func (app *BaseApp) Team() services.TeamService {

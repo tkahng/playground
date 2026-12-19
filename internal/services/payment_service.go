@@ -41,12 +41,15 @@ type PaymentService interface {
 	ProductWarnings(product *models.StripeProduct) []string
 	// customer methods
 	CreateUserCustomer(ctx context.Context, user *models.User) (*models.StripeCustomer, error)
+	// FindOrCreateUserCustomer returns the customer for products sold to a person, such as points.
+	FindOrCreateUserCustomer(ctx context.Context, user *models.User) (*models.StripeCustomer, error)
 	CreateTeamCustomer(ctx context.Context, team *models.Team, user *models.User) (*models.StripeCustomer, error)
 
 	FindCustomerByUserId(ctx context.Context, userId uuid.UUID) (*models.StripeCustomer, error)
 	FindCustomerByTeamId(ctx context.Context, teamId uuid.UUID) (*models.StripeCustomer, error)
 
 	CreateBillingPortalSession(ctx context.Context, stripeCustomerId string) (string, error)
+	// CreateCheckoutSession creates a Stripe checkout URL for a plan. Plans are only sold to teams.
 	CreateCheckoutSession(ctx context.Context, stripeCustomerId string, priceId string) (string, error)
 	// CreatePointsCheckoutSession creates a Stripe checkout URL for a one-time points purchase.
 	// The points amount is derived from the price's metadata key "points_amount".
@@ -266,6 +269,18 @@ func (srv *StripeService) CreateUserCustomer(ctx context.Context, user *models.U
 		CustomerType: models.StripeCustomerTypeUser,
 	}
 	return srv.adapter.Customer().CreateCustomer(ctx, stripeCustomer)
+}
+
+// FindOrCreateUserCustomer implements PaymentService.
+func (srv *StripeService) FindOrCreateUserCustomer(ctx context.Context, user *models.User) (*models.StripeCustomer, error) {
+	customer, err := srv.FindCustomerByUserId(ctx, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	if customer != nil {
+		return customer, nil
+	}
+	return srv.CreateUserCustomer(ctx, user)
 }
 
 // FindCustomerByTeamId implements PaymentService.
@@ -730,26 +745,15 @@ func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCusto
 	if customer == nil {
 		return "", errors.New("customer not found")
 	}
-	var count int64
-	if customer.TeamID != nil {
-		team, err := srv.adapter.TeamGroup().FindTeam(ctx, &stores.TeamFilter{
-			CustomerIds: []string{stripeCustomerId},
-		})
-		if err != nil {
-			return "", err
-		}
-		if team == nil {
-			return "", errors.New("team not found")
-		}
-		count, err = srv.adapter.TeamMember().CountTeamMembers(ctx, &stores.TeamMemberFilter{
-			TeamIds: []uuid.UUID{team.ID},
-			Active:  types.OptionalParam[bool]{IsSet: true, Value: true},
-		})
-		if err != nil {
-			return "", err
-		}
-	} else {
-		count = 1
+	if customer.TeamID == nil {
+		return "", apierrors.BadRequest("Plans are only available to teams.")
+	}
+	count, err := srv.adapter.TeamMember().CountTeamMembers(ctx, &stores.TeamMemberFilter{
+		TeamIds: []uuid.UUID{*customer.TeamID},
+		Active:  types.OptionalParam[bool]{IsSet: true, Value: true},
+	})
+	if err != nil {
+		return "", err
 	}
 	unended, err := srv.adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, stripeCustomerId)
 	if err != nil {

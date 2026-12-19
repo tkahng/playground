@@ -81,7 +81,6 @@ export const RouteLinks = {
     current: (pathname: string) => pathname.startsWith(RouteMap.SETTINGS),
   },
   GENERAL_SETTINGS: { to: RouteMap.SETTINGS, title: "General" },
-  BILLING_SETTINGS: { to: RouteMap.BILLING_SETTINGS, title: "Billing" },
   POINTS_SETTINGS: { to: RouteMap.POINTS_SETTINGS, title: "Points" },
   ADMIN: {
     to: RouteMap.ADMIN,
@@ -202,7 +201,6 @@ export const accountSidebarLinks: LinkDto[] = [
 ];
 export const settingsSidebarLinks: LinkDto[] = [
   RouteLinks.GENERAL_SETTINGS,
-  RouteLinks.BILLING_SETTINGS,
   RouteLinks.POINTS_SETTINGS,
 ];
 

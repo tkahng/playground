@@ -107,8 +107,7 @@ func (api *Api) VerifyEmailBind(humaAPI huma.API) {
 				if err != nil {
 					return err
 				}
-				// create user customer
-				_, err = api.App().Payment().CreateUserCustomer(
+				_, err = api.App().Payment().FindOrCreateUserCustomer(
 					txCtx,
 					user,
 				)
@@ -183,8 +182,7 @@ func (api *Api) VerifyEmailOtpBind(humaAPI huma.API) {
 				if err != nil {
 					return err
 				}
-				// create user customer
-				_, err = api.App().Payment().CreateUserCustomer(
+				_, err = api.App().Payment().FindOrCreateUserCustomer(
 					txCtx,
 					user,
 				)

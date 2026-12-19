@@ -10,19 +10,20 @@ import (
 )
 
 type UserStoreDecorator struct {
-	Delegate               *DbUserStore
-	WithTxFunc             func(dbx database.Dbx) *UserStoreDecorator
-	AssignUserRolesFunc    func(ctx context.Context, userId uuid.UUID, roleNames ...string) error
-	CreateUserFunc         func(ctx context.Context, user *models.User) (*models.User, error)
-	DeleteUserFunc         func(ctx context.Context, userId uuid.UUID) error
-	FindUserFunc           func(ctx context.Context, user *UserFilter) (*models.User, error)
-	FindUserByIDFunc       func(ctx context.Context, userId uuid.UUID) (*models.User, error)
-	GetUserInfoFunc        func(ctx context.Context, email string) (*models.UserInfo, error)
-	LoadUsersByUserIdsFunc func(ctx context.Context, userIds ...uuid.UUID) ([]*models.User, error)
-	UpdateUserFunc         func(ctx context.Context, user *models.User) error
-	UserWhereFunc          func(user *models.User) *map[string]any
-	FindUsersFunc          func(ctx context.Context, filter *UserFilter) ([]*models.User, error)
-	CountUsersFunc         func(ctx context.Context, filter *UserFilter) (int64, error)
+	Delegate                   *DbUserStore
+	WithTxFunc                 func(dbx database.Dbx) *UserStoreDecorator
+	AssignUserRolesFunc        func(ctx context.Context, userId uuid.UUID, roleNames ...string) error
+	CreateUserFunc             func(ctx context.Context, user *models.User) (*models.User, error)
+	DeleteUserFunc             func(ctx context.Context, userId uuid.UUID) error
+	LockUserAndTeamMembersFunc func(ctx context.Context, userId uuid.UUID) error
+	FindUserFunc               func(ctx context.Context, user *UserFilter) (*models.User, error)
+	FindUserByIDFunc           func(ctx context.Context, userId uuid.UUID) (*models.User, error)
+	GetUserInfoFunc            func(ctx context.Context, email string) (*models.UserInfo, error)
+	LoadUsersByUserIdsFunc     func(ctx context.Context, userIds ...uuid.UUID) ([]*models.User, error)
+	UpdateUserFunc             func(ctx context.Context, user *models.User) error
+	UserWhereFunc              func(user *models.User) *map[string]any
+	FindUsersFunc              func(ctx context.Context, filter *UserFilter) ([]*models.User, error)
+	CountUsersFunc             func(ctx context.Context, filter *UserFilter) (int64, error)
 }
 
 func NewUserStoreDecorator(db database.Dbx) *UserStoreDecorator {
@@ -58,6 +59,7 @@ func (u *UserStoreDecorator) Cleanup() {
 	u.AssignUserRolesFunc = nil
 	u.CreateUserFunc = nil
 	u.DeleteUserFunc = nil
+	u.LockUserAndTeamMembersFunc = nil
 	u.FindUserFunc = nil
 	u.FindUserByIDFunc = nil
 	u.GetUserInfoFunc = nil
@@ -99,6 +101,17 @@ func (u *UserStoreDecorator) DeleteUser(ctx context.Context, userId uuid.UUID) e
 		return ErrDelegateNil
 	}
 	return u.Delegate.DeleteUser(ctx, userId)
+}
+
+// LockUserAndTeamMembers implements DbUserStoreInterface.
+func (u *UserStoreDecorator) LockUserAndTeamMembers(ctx context.Context, userId uuid.UUID) error {
+	if u.LockUserAndTeamMembersFunc != nil {
+		return u.LockUserAndTeamMembersFunc(ctx, userId)
+	}
+	if u.Delegate == nil {
+		return ErrDelegateNil
+	}
+	return u.Delegate.LockUserAndTeamMembers(ctx, userId)
 }
 
 // FindUser implements DbUserStoreInterface.
