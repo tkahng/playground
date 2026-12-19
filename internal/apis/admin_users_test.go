@@ -49,6 +49,9 @@ func TestApi_AdminUsersList(t *testing.T) {
 					if len(body.Data) != 3 {
 						t.Errorf("Expected 3 user, got %d", len(body.Data))
 					}
+					if body.Meta.Total != 3 {
+						t.Errorf("Expected a total of 3, got %d", body.Meta.Total)
+					}
 				},
 			},
 			{
