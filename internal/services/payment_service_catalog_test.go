@@ -54,7 +54,8 @@ func TestStripeService_CreateCheckoutSession_ChecksPriceAgainstProduct(t *testin
 				client := services.NewMockPaymentClient()
 				service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 				userInfo := stores.CreateUserWithOptions(t, adapter)
-				customer := services.TestHelperCreateUserCustomer(t, service, &userInfo.User)
+				teamInfo := stores.CreateTeamAndMemberWithOptions(t, adapter, &userInfo.User)
+				customer := services.TestHelperCreateTeamCustomer(t, service, &teamInfo.Team, &userInfo.User)
 				require.NoError(t, adapter.Product().UpsertProduct(ctx, tt.product))
 				require.NoError(t, adapter.Price().UpsertPrice(ctx, tt.price))
 				calls := 0

@@ -129,6 +129,50 @@ func TestStripeService_CreateUserCustomer(t *testing.T) {
 	})
 }
 
+func TestStripeService_FindOrCreateUserCustomer(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter := stores.NewDbAdapterDecorators(db)
+		client := services.NewMockPaymentClient()
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
+		userInfo := stores.CreateUserWithOptions(t, adapter)
+
+		created, err := service.FindOrCreateUserCustomer(ctx, &userInfo.User)
+		require.NoError(t, err)
+		assert.Equal(t, models.StripeCustomerTypeUser, created.CustomerType)
+		assert.Equal(t, &userInfo.User.ID, created.UserID)
+
+		client.CreateCustomerFunc = func(string, *string, *map[string]string) (*stripe.Customer, error) {
+			return nil, errors.New("a second customer must not be created")
+		}
+		found, err := service.FindOrCreateUserCustomer(ctx, &userInfo.User)
+		require.NoError(t, err)
+		assert.Equal(t, created.ID, found.ID)
+	})
+}
+
+func TestStripeService_CreateCheckoutSession_RejectsUserCustomer(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter := stores.NewDbAdapterDecorators(db)
+		client := services.NewMockPaymentClient()
+		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
+		require.NoError(t, service.UpsertPriceProductFromStripe(ctx))
+		userInfo := stores.CreateUserWithOptions(t, adapter)
+		customer := services.TestHelperCreateUserCustomer(t, service, &userInfo.User)
+		called := false
+		client.CreateCheckoutSessionFunc = func(string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+			called = true
+			return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
+		}
+
+		_, err := service.CreateCheckoutSession(ctx, customer.ID, services.ProMonthlyPrice.ID)
+
+		var appErr *apierrors.AppError
+		require.ErrorAs(t, err, &appErr)
+		assert.Equal(t, http.StatusBadRequest, appErr.GetStatus())
+		assert.False(t, called, "Stripe must not be called")
+	})
+}
+
 func TestStripeService_FindCustomerByTeam(t *testing.T) {
 	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
