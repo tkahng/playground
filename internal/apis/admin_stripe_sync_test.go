@@ -17,6 +17,7 @@ import (
 )
 
 func TestApi_AdminStripeSyncProductsAndPrices(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -83,6 +84,7 @@ func TestApi_AdminStripeSyncProductsAndPrices(t *testing.T) {
 }
 
 func TestApi_AdminStripeSyncProductsAndPrices_ClientError(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)

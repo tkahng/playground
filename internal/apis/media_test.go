@@ -81,6 +81,7 @@ func buildMedium(userID uuid.UUID, dto *filesystem.FileDto) *models.Medium {
 // ── UploadMedia ───────────────────────────────────────────────────────────────
 
 func TestApi_UploadMedia(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
 	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
@@ -122,6 +123,7 @@ func TestApi_UploadMedia(t *testing.T) {
 }
 
 func TestApi_UploadMedia_Unauthenticated(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		body, ct := buildMultipart(t, "files", "file.txt", []byte("data"))
@@ -205,6 +207,7 @@ func TestApi_UploadMedia_SizeLimit(t *testing.T) {
 // ── GetMedia ──────────────────────────────────────────────────────────────────
 
 func TestApi_GetMedia(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
 	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
@@ -274,6 +277,7 @@ func TestApi_GetMedia(t *testing.T) {
 // ── UpdateMedia ───────────────────────────────────────────────────────────────
 
 func TestApi_UpdateMedia_Ownership(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
 	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
@@ -361,6 +365,7 @@ func TestApi_UpdateMedia_Ownership(t *testing.T) {
 // ── DeleteMedia ───────────────────────────────────────────────────────────────
 
 func TestApi_DeleteMedia_Ownership(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
 	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
@@ -448,6 +453,7 @@ func TestApi_DeleteMedia_Ownership(t *testing.T) {
 // ── MediaList ─────────────────────────────────────────────────────────────────
 
 func TestApi_MediaList_IsolatedByUser(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
 	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
@@ -537,6 +543,7 @@ func TestApi_MediaList_IsolatedByUser(t *testing.T) {
 }
 
 func TestApi_MediaList(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
 	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {

@@ -16,6 +16,7 @@ import (
 )
 
 func TestApi_Me(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		tests := []apis.ApiScenario{

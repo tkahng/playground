@@ -68,6 +68,7 @@ func setupWebhookTestApi(t testing.TB, ctx context.Context, db database.Dbx) *ap
 // --- signature validation ---
 
 func TestStripeWebhook_MissingSignature_Returns400(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 
@@ -87,6 +88,7 @@ func TestStripeWebhook_MissingSignature_Returns400(t *testing.T) {
 }
 
 func TestStripeWebhook_InvalidSignature_Returns400(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		payload := []byte(`{"id":"evt_1","type":"product.created","data":{"object":{}}}`)
@@ -110,6 +112,7 @@ func TestStripeWebhook_InvalidSignature_Returns400(t *testing.T) {
 // --- unknown event type ---
 
 func TestStripeWebhook_UnknownEventType_Returns204(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		payload := stripeEvent(t, "unknown.event.type", map[string]any{})
@@ -136,6 +139,7 @@ func TestStripeWebhook_UnknownEventType_Returns204(t *testing.T) {
 // payment-mode session with no purchase_type key in metadata is silently
 // accepted — this is the ok-check fix.
 func TestStripeWebhook_PurchaseType_Missing_Returns204(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 
@@ -165,6 +169,7 @@ func TestStripeWebhook_PurchaseType_Missing_Returns204(t *testing.T) {
 // TestStripeWebhook_PurchaseType_WrongValue_Returns204 verifies that a
 // non-"points" purchase_type is silently accepted (no error).
 func TestStripeWebhook_PurchaseType_WrongValue_Returns204(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 
@@ -196,6 +201,7 @@ func TestStripeWebhook_PurchaseType_WrongValue_Returns204(t *testing.T) {
 // TestStripeWebhook_PointsPurchase_FulfillsWallet verifies the full
 // purchase_type=points path: a valid checkout session credits the user's wallet.
 func TestStripeWebhook_PointsPurchase_FulfillsWallet(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
@@ -238,6 +244,7 @@ func TestStripeWebhook_PointsPurchase_FulfillsWallet(t *testing.T) {
 // TestStripeWebhook_PointsPurchase_Idempotent verifies that replaying the same
 // checkout session does not double-credit the wallet.
 func TestStripeWebhook_PointsPurchase_Idempotent(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
@@ -309,6 +316,7 @@ func postWebhook(t testing.TB, testApi *apis.TestApi, payload []byte) *httptest.
 }
 
 func TestStripeWebhook_PointsPurchase_PaymentStatus(t *testing.T) {
+	t.Parallel()
 	const (
 		completed = stripe.EventTypeCheckoutSessionCompleted
 		succeeded = stripe.EventTypeCheckoutSessionAsyncPaymentSucceeded
@@ -385,6 +393,7 @@ func deliverConcurrently(t *testing.T, ctx context.Context, db database.Dbx, tes
 }
 
 func TestStripeWebhook_PointsPurchase_ConcurrentDeliveries(t *testing.T) {
+	t.Parallel()
 	const paid = stripe.CheckoutSessionPaymentStatusPaid
 	completed := stripe.EventTypeCheckoutSessionCompleted
 
@@ -427,6 +436,7 @@ func TestStripeWebhook_PointsPurchase_ConcurrentDeliveries(t *testing.T) {
 // TestStripeWebhook_SubscriptionMode_IgnoresPaymentStatus verifies that the points
 // payment check does not apply to subscription sessions.
 func TestStripeWebhook_SubscriptionMode_IgnoresPaymentStatus(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
@@ -464,6 +474,7 @@ func TestStripeWebhook_SubscriptionMode_IgnoresPaymentStatus(t *testing.T) {
 }
 
 func TestStripeWebhook_PlanCheckout_UpdatesSeats(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		core.CreateProductsAndPrices(t, testApi.App)
@@ -492,6 +503,7 @@ func TestStripeWebhook_PlanCheckout_UpdatesSeats(t *testing.T) {
 }
 
 func TestStripeWebhook_SubscriptionEvent_SavesMissingPriceAndProductFirst(t *testing.T) {
+	t.Parallel()
 	for _, productExists := range []bool{false, true} {
 		t.Run(fmt.Sprintf("product exists: %t", productExists), func(t *testing.T) {
 			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
@@ -521,6 +533,7 @@ func TestStripeWebhook_SubscriptionEvent_SavesMissingPriceAndProductFirst(t *tes
 }
 
 func TestStripeWebhook_SubscriptionEvent_MissingPriceLookupFails_Returns500(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		stubStripeCatalog(t, testApi.App)
@@ -533,6 +546,7 @@ func TestStripeWebhook_SubscriptionEvent_MissingPriceLookupFails_Returns500(t *t
 }
 
 func TestStripeWebhook_DatabaseError_Returns500(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		catalog := stubStripeCatalog(t, testApi.App)
@@ -562,6 +576,7 @@ func TestStripeWebhook_DatabaseError_Returns500(t *testing.T) {
 }
 
 func TestStripeWebhook_BadRequests_Return400(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 

@@ -21,6 +21,7 @@ import (
 )
 
 func TestApi_TeamWorkflowList(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: lists default workflows with statuses",
@@ -128,6 +129,7 @@ func assertWorkflowStatuses(t testing.TB, workflows []*apis.Workflow, appliesTo 
 }
 
 func TestApi_TeamWorkflowCreate(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can create workflow",
@@ -189,6 +191,7 @@ func TestApi_TeamWorkflowCreate(t *testing.T) {
 }
 
 func TestApi_TeamWorkflowUpdate(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can update workflow",
@@ -273,6 +276,7 @@ func TestApi_TeamWorkflowUpdate(t *testing.T) {
 }
 
 func TestApi_TeamWorkflowDelete(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can delete unused workflow",
@@ -380,6 +384,7 @@ func TestApi_TeamWorkflowDelete(t *testing.T) {
 }
 
 func TestApi_TeamWorkflowDefault(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can set default workflow",
@@ -496,6 +501,7 @@ func TestApi_TeamWorkflowDefault(t *testing.T) {
 }
 
 func TestApi_TeamWorkflowStatusCreate(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can create workflow status",
@@ -587,6 +593,7 @@ func TestApi_TeamWorkflowStatusCreate(t *testing.T) {
 }
 
 func TestApi_TeamWorkflowStatusUpdate(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can update workflow status",
@@ -705,6 +712,7 @@ func TestApi_TeamWorkflowStatusUpdate(t *testing.T) {
 }
 
 func TestApi_TeamWorkflowStatusReorder(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can reorder workflow statuses",
@@ -824,6 +832,7 @@ func TestApi_TeamWorkflowStatusReorder(t *testing.T) {
 }
 
 func TestApi_TeamWorkflowStatusDelete(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can delete unused workflow status",
@@ -947,6 +956,7 @@ func TestApi_TeamWorkflowStatusDelete(t *testing.T) {
 }
 
 func TestApi_TeamWorkflowArchive(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can archive a workflow",
@@ -1071,6 +1081,7 @@ func TestApi_TeamWorkflowArchive(t *testing.T) {
 }
 
 func TestApi_WorkflowStatusIsCompletedConstraint(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: can create status with is_completed=true on non-done category",

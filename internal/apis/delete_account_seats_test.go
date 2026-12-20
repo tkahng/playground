@@ -24,6 +24,7 @@ import (
 )
 
 func TestApi_DeleteAccount_FreesTeamSeats(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	routes := []struct {
 		name string

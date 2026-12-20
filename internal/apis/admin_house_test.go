@@ -18,6 +18,7 @@ import (
 )
 
 func TestAdminHouseStats_OK(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -71,6 +72,7 @@ func TestAdminHouseStats_OK(t *testing.T) {
 }
 
 func TestAdminHouseToggle_EnableDisable(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)

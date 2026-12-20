@@ -23,6 +23,7 @@ import (
 // TestApi_TeamKeepsItsBillingOwner covers every route that can take the billing
 // owner away from a team. Each one must fail until billing access is reassigned.
 func TestApi_TeamKeepsItsBillingOwner(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	type fixture struct {
 		api                  *apis.TestApi
@@ -87,6 +88,7 @@ func TestApi_TeamKeepsItsBillingOwner(t *testing.T) {
 
 // A sole owner has nobody to reassign billing to, so deleting the team must free them.
 func TestApi_SoleBillingOwner_CanDeleteTeamThenAccount(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -104,6 +106,7 @@ func TestApi_SoleBillingOwner_CanDeleteTeamThenAccount(t *testing.T) {
 // A member who was demoted before this rule existed may still carry the billing flag.
 // They can't reassign it, so it must not trap them in the team.
 func TestApi_BillingFlagOnNonOwner_DoesNotBlockLeaving(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)

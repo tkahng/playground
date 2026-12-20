@@ -33,6 +33,7 @@ func setupCompletedGame(t testing.TB, testApi *apis.TestApi) (host, guest *model
 // --- POST /games/rps/{game-id}/rematch ---
 
 func Test_RequestRematch_Success(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host, _, game := setupCompletedGame(t, testApi)
@@ -60,6 +61,7 @@ func Test_RequestRematch_Success(t *testing.T) {
 }
 
 func Test_RequestRematch_GuestCanAlsoRequest(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		_, guest, game := setupCompletedGame(t, testApi)
@@ -81,6 +83,7 @@ func Test_RequestRematch_GuestCanAlsoRequest(t *testing.T) {
 }
 
 func Test_RequestRematch_NonParticipantForbidden(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		_, _, game := setupCompletedGame(t, testApi)
@@ -103,6 +106,7 @@ func Test_RequestRematch_NonParticipantForbidden(t *testing.T) {
 }
 
 func Test_RequestRematch_ConflictOnDuplicate(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host, _, game := setupCompletedGame(t, testApi)
@@ -142,6 +146,7 @@ func Test_RequestRematch_ConflictOnDuplicate(t *testing.T) {
 // --- POST /games/rps/rematches/{rematch-id}/accept ---
 
 func Test_AcceptRematch_Success_CreatesNewGame(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host, guest, game := setupCompletedGame(t, testApi)
@@ -177,6 +182,7 @@ func Test_AcceptRematch_Success_CreatesNewGame(t *testing.T) {
 }
 
 func Test_AcceptRematch_WrongPlayerForbidden(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host, guest, game := setupCompletedGame(t, testApi)
@@ -210,6 +216,7 @@ func Test_AcceptRematch_WrongPlayerForbidden(t *testing.T) {
 // --- POST /games/rps/rematches/{rematch-id}/decline ---
 
 func Test_DeclineRematch_Success(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host, guest, game := setupCompletedGame(t, testApi)
@@ -245,6 +252,7 @@ func Test_DeclineRematch_Success(t *testing.T) {
 // --- GET /games/rps/{game-id}/rematch ---
 
 func Test_GetRematch_ReturnsPendingRequest(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host, guest, game := setupCompletedGame(t, testApi)
@@ -278,6 +286,7 @@ func Test_GetRematch_ReturnsPendingRequest(t *testing.T) {
 }
 
 func Test_GetRematch_Returns404WhenNoneExists(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host, _, game := setupCompletedGame(t, testApi)
@@ -301,6 +310,7 @@ func Test_GetRematch_Returns404WhenNoneExists(t *testing.T) {
 // --- Serialization check ---
 
 func Test_RpsRematchRequest_SerializesCorrectly(t *testing.T) {
+	t.Parallel()
 	r := &apis.RpsRematchRequest{}
 	b, err := json.Marshal(r)
 	require.NoError(t, err)

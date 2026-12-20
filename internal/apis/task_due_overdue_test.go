@@ -30,6 +30,7 @@ func countJobsByKind(t testing.TB, ctx context.Context, db database.Dbx, kind st
 
 // Task created with a due date → task_due_today and task_overdue jobs enqueued.
 func TestApi_TaskCreate_EnquesDueDateJobs(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
@@ -89,6 +90,7 @@ func TestApi_TaskCreate_EnquesDueDateJobs(t *testing.T) {
 // Task updated with a new due date → both jobs enqueued.
 // Task updated with no due date change → no new jobs.
 func TestApi_TaskUpdate_EnquesDueDateJobs(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())

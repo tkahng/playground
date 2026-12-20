@@ -22,6 +22,7 @@ import (
 // --- POST /players/sse/ticket ---
 
 func TestApi_IssuePlayerSseTicket_Success(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -53,6 +54,7 @@ func TestApi_IssuePlayerSseTicket_Success(t *testing.T) {
 }
 
 func TestApi_IssuePlayerSseTicket_Requires401WithoutAuth(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -71,6 +73,7 @@ func TestApi_IssuePlayerSseTicket_Requires401WithoutAuth(t *testing.T) {
 // --- GET /players/{id}/sse ticket auth ---
 
 func TestApi_PlayerSseAuth_RejectsInvalidTicket(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -88,6 +91,7 @@ func TestApi_PlayerSseAuth_RejectsInvalidTicket(t *testing.T) {
 }
 
 func TestApi_PlayerSseAuth_RejectsMissingTicket(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -105,6 +109,7 @@ func TestApi_PlayerSseAuth_RejectsMissingTicket(t *testing.T) {
 }
 
 func TestApi_PlayerSseAuth_RejectsTicketForWrongPlayer(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		p1 := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -133,6 +138,7 @@ func TestApi_PlayerSseAuth_RejectsTicketForWrongPlayer(t *testing.T) {
 // This mirrors exactly what PlayerSseEventsBind's onCreate/onDestroy hooks do.
 
 func TestSseConnect_StampsLastSeenAt(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		startTestSseManager(t, testApi.App)
@@ -161,6 +167,7 @@ func TestSseConnect_StampsLastSeenAt(t *testing.T) {
 }
 
 func TestSseDisconnect_UpdatesLastSeenAt(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		startTestSseManager(t, testApi.App)

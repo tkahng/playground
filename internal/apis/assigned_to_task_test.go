@@ -19,6 +19,7 @@ import (
 )
 
 func TestApi_TaskUpdate_AssignedToTaskDeduplication(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())

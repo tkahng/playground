@@ -9,6 +9,7 @@ import (
 )
 
 func TestApiGenerateMeta(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		page, perPage, total int64
 		hasMore              bool

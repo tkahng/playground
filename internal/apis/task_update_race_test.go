@@ -37,6 +37,7 @@ import (
 //  4. Expected: the handler sees previousAssignee = nil (current DB value),
 //     detects a change nil → memberA, and enqueues exactly 1 assigned_to_task job.
 func TestApi_TaskUpdate_ReadsCurrentAssigneeFromDB(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
@@ -85,6 +86,7 @@ func TestApi_TaskUpdate_ReadsCurrentAssigneeFromDB(t *testing.T) {
 // TestApi_TaskUpdate_NoJobWhenAssigneeUnchangedInDB verifies that when the assignee
 // in the DB already matches the value being set, no spurious notification is fired.
 func TestApi_TaskUpdate_NoJobWhenAssigneeUnchangedInDB(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
@@ -126,6 +128,7 @@ func TestApi_TaskUpdate_NoJobWhenAssigneeUnchangedInDB(t *testing.T) {
 // TestApi_TaskUpdate_DetectsAssigneeChangeInDB verifies that when the DB assignee
 // differs from the new value, a notification job is enqueued.
 func TestApi_TaskUpdate_DetectsAssigneeChangeInDB(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())

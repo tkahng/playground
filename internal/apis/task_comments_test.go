@@ -43,6 +43,7 @@ func setupTaskCommentFixture(t testing.TB, ctx context.Context, testApi *apis.Te
 }
 
 func TestApi_TaskCommentList(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team, task := setupTaskCommentFixture(t, ctx, testApi)
@@ -89,6 +90,7 @@ func TestApi_TaskCommentList(t *testing.T) {
 }
 
 func TestApi_TaskCommentCreate(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team, task := setupTaskCommentFixture(t, ctx, testApi)
@@ -142,6 +144,7 @@ func TestApi_TaskCommentCreate(t *testing.T) {
 }
 
 func TestApi_TaskCommentUpdate(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team, task := setupTaskCommentFixture(t, ctx, testApi)
@@ -204,6 +207,7 @@ func TestApi_TaskCommentUpdate(t *testing.T) {
 }
 
 func TestApi_TaskCommentDelete(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team, task := setupTaskCommentFixture(t, ctx, testApi)

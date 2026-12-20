@@ -18,6 +18,7 @@ import (
 )
 
 func TestApi_AdminAiUsageList(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)

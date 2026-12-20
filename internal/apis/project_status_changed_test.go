@@ -21,6 +21,7 @@ import (
 )
 
 func TestApi_ProjectUpdate_EnquesStatusChangedJob(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
@@ -73,6 +74,7 @@ func TestApi_ProjectUpdate_EnquesStatusChangedJob(t *testing.T) {
 }
 
 func TestApi_ProjectUpdate_UsesWorkflowStatusInStatusChangedJob(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())

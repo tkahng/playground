@@ -45,6 +45,7 @@ func teamBillingCases() []teamBillingCase {
 }
 
 func TestApi_TeamCheckoutSession_RequiresBillingAccess(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	for _, tt := range teamBillingCases() {
 		t.Run(tt.name, func(t *testing.T) {
@@ -80,6 +81,7 @@ func TestApi_TeamCheckoutSession_RequiresBillingAccess(t *testing.T) {
 }
 
 func TestApi_TeamBillingPortal_RequiresBillingAccess(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	for _, tt := range teamBillingCases() {
 		t.Run(tt.name, func(t *testing.T) {
@@ -122,6 +124,7 @@ func TestApi_TeamBillingPortal_RequiresBillingAccess(t *testing.T) {
 }
 
 func TestApi_TeamActiveSubscription_AllowsEveryMember(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	for _, tt := range teamBillingCases() {
 		t.Run(tt.name, func(t *testing.T) {

@@ -17,6 +17,7 @@ import (
 )
 
 func TestApi_IssueSSETicket(t *testing.T) {
+	t.Parallel()
 	type ticketBody struct {
 		Ticket string `json:"ticket"`
 	}
@@ -79,6 +80,7 @@ func TestApi_IssueSSETicket(t *testing.T) {
 }
 
 func TestApi_SSETicketAuth_RejectsInvalidTicket(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:            "invalid ticket string returns 401",

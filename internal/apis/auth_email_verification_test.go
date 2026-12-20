@@ -25,7 +25,7 @@ import (
 )
 
 func TestApi_RequestVerification(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -104,6 +104,7 @@ func TestApi_RequestVerification(t *testing.T) {
 }
 
 func TestApi_VerifyEmail(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "Fail: Unknown error during customer creation",
@@ -227,6 +228,7 @@ func TestApi_VerifyEmail(t *testing.T) {
 	// })
 }
 func TestApi_VerifyOtp(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "Fail: Unknown error during customer creation",
@@ -352,6 +354,7 @@ func TestApi_VerifyOtp(t *testing.T) {
 
 // Opening a points checkout creates the customer, and doesn't need a verified email.
 func TestApi_VerifyEmail_UserAlreadyHasCustomer(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		url  string
 		body func(t *testing.T, message string) any

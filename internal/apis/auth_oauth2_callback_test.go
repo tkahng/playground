@@ -23,6 +23,7 @@ import (
 )
 
 func TestOAuth2Signin_Success(t *testing.T) {
+	t.Parallel()
 	t.Run("success", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
@@ -64,6 +65,7 @@ func TestOAuth2Signin_Success(t *testing.T) {
 	})
 }
 func TestOAuth2Signin_Success_Existing_Provider(t *testing.T) {
+	t.Parallel()
 	t.Run("success: existing provider. updated tokens", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
@@ -119,6 +121,7 @@ func TestOAuth2Signin_Success_Existing_Provider(t *testing.T) {
 	})
 }
 func TestOAuth2Signin_Fail_Existing_Provider(t *testing.T) {
+	t.Parallel()
 	t.Run("fail: existing provider", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
@@ -148,6 +151,7 @@ func TestOAuth2Signin_Fail_Existing_Provider(t *testing.T) {
 	})
 }
 func TestOAuth2Signin_Fail_unknown_error_during_customer_creation_rollback_everything(t *testing.T) {
+	t.Parallel()
 	t.Run("fail: unknown error during customer creation. rollback everything.", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
@@ -189,6 +193,7 @@ func TestOAuth2Signin_Fail_unknown_error_during_customer_creation_rollback_every
 }
 
 func TestOAuth2Signin_Success_Existing_Credential_Unverified(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 		mailer := core.ExtractTestMailer(t, app)
@@ -243,6 +248,7 @@ func TestOAuth2Signin_Success_Existing_Credential_Unverified(t *testing.T) {
 	})
 }
 func TestOAuth2Signin_Failed_Existing_Credential_Unverified_unknown_error(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 		mailer := core.ExtractTestMailer(t, app)
@@ -286,6 +292,7 @@ func TestOAuth2Signin_Failed_Existing_Credential_Unverified_unknown_error(t *tes
 	})
 }
 func TestOAuth2Signin_Success_Existing_Credential_Verified(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 		mailer := core.ExtractTestMailer(t, app)

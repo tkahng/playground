@@ -28,6 +28,7 @@ import (
 
 // find-team-team-member-by-id
 func TestApi_FindTeamMemberByID(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
@@ -122,6 +123,7 @@ func TestApi_FindTeamMemberByID(t *testing.T) {
 	})
 }
 func TestApi_FindTeamTeamMembers(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
@@ -269,6 +271,7 @@ func TestApi_FindTeamTeamMembers(t *testing.T) {
 	})
 }
 func TestApi_FindUserTeamMembers(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adapter := testApi.App.Adapter()
@@ -497,6 +500,7 @@ func TestApi_FindUserTeamMembers(t *testing.T) {
 }
 
 func TestApi_UpdateTeamMember(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: team owner update member to guest",
@@ -592,6 +596,7 @@ func TestApi_UpdateTeamMember(t *testing.T) {
 }
 
 func TestApi_DeactivateTeamMember(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: seats are updated later if stripe fails",
@@ -758,6 +763,7 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 	}
 }
 func TestApi_LeaveTeam(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: seats are updated later if stripe fails",
@@ -901,6 +907,7 @@ func TestApi_LeaveTeam(t *testing.T) {
 }
 
 func TestApi_ReassignBillingAccess_Fail_NoTeamInfoFound(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
@@ -934,6 +941,7 @@ func TestApi_ReassignBillingAccess_Fail_NoTeamInfoFound(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Fail_NoBillingAccess(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
@@ -967,6 +975,7 @@ func TestApi_ReassignBillingAccess_Fail_NoBillingAccess(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Fail_AssignToNonOwner(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
@@ -998,6 +1007,7 @@ func TestApi_ReassignBillingAccess_Fail_AssignToNonOwner(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Fail_AssignToDeactivated(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
@@ -1029,6 +1039,7 @@ func TestApi_ReassignBillingAccess_Fail_AssignToDeactivated(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Success_AssignToOwner(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
@@ -1115,6 +1126,7 @@ func runTeamSeatsJobs(t testing.TB, app *core.BaseApp) {
 }
 
 func TestApi_DeactivateTeamMember_FailedSaveLeavesNoSeatJob(t *testing.T) {
+	t.Parallel()
 	// Separate connections, so a job saved outside the transaction would stay.
 	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -1148,6 +1160,7 @@ func findMember(t *testing.T, ctx context.Context, db database.Dbx, id uuid.UUID
 // TestApi_MemberChange_DuringRemoval removes the member after the request has read them and
 // before it locks them.
 func TestApi_MemberChange_DuringRemoval(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		url        string
@@ -1207,6 +1220,7 @@ func TestApi_MemberChange_DuringRemoval(t *testing.T) {
 // TestApi_BillingReassignment_DuringMemberChange starts a second request while the first one is
 // handing billing to another owner. Both requests have read the members before the handover.
 func TestApi_BillingReassignment_DuringMemberChange(t *testing.T) {
+	t.Parallel()
 	const managesBilling = "This person manages billing"
 	tests := []struct {
 		name string

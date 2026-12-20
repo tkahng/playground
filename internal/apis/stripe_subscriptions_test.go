@@ -20,6 +20,7 @@ import (
 )
 
 func TestApi_TeamActiveSubscription_OptionalDates(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -79,6 +80,7 @@ func TestApi_TeamActiveSubscription_OptionalDates(t *testing.T) {
 }
 
 func TestApi_TeamActiveSubscription_ReturnsUnpaidSubscription(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)

@@ -16,6 +16,7 @@ import (
 )
 
 func Test_GetCurrentPlayerRpsStats_NewPlayer(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -44,6 +45,7 @@ func Test_GetCurrentPlayerRpsStats_NewPlayer(t *testing.T) {
 }
 
 func Test_GetCurrentPlayerRpsStats_AfterGames(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))

@@ -18,6 +18,7 @@ import (
 )
 
 func TestApi_AdminPlanFeaturesList(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -76,6 +77,7 @@ func TestApi_AdminPlanFeaturesList(t *testing.T) {
 }
 
 func TestApi_AdminPlanFeaturesGet(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -136,6 +138,7 @@ func TestApi_AdminPlanFeaturesGet(t *testing.T) {
 }
 
 func TestApi_AdminPlanFeaturesUpsert(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -239,6 +242,7 @@ func TestApi_AdminPlanFeaturesUpsert(t *testing.T) {
 }
 
 func TestApi_AdminPlanFeaturesListPaginationMeta(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)

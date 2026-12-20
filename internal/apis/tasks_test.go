@@ -24,6 +24,7 @@ import (
 )
 
 func TestApi_TeamTaskList(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
@@ -178,6 +179,7 @@ func TestApi_TeamTaskList(t *testing.T) {
 }
 
 func TestApi_TeamTaskUpdate(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: update task",
@@ -442,6 +444,7 @@ func TestApi_TeamTaskUpdate(t *testing.T) {
 }
 
 func TestApi_TeamTaskPositionStatus(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: move task with workflow status",
@@ -528,6 +531,7 @@ func TestApi_TeamTaskPositionStatus(t *testing.T) {
 }
 
 func TestApi_TeamTaskGet(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: get task",

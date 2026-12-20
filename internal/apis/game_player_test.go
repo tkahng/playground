@@ -22,6 +22,7 @@ import (
 )
 
 func Test_PutMyPlayer_Success_SetDisplayName(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
@@ -63,6 +64,7 @@ func Test_PutMyPlayer_Success_SetDisplayName(t *testing.T) {
 	})
 }
 func Test_PutMyPlayer_Success_SetDisplayNameNil(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
@@ -104,6 +106,7 @@ func Test_PutMyPlayer_Success_SetDisplayNameNil(t *testing.T) {
 	})
 }
 func Test_PutMyPlayer_Fail_EmptyDisplayName(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
@@ -139,6 +142,7 @@ func Test_PutMyPlayer_Fail_EmptyDisplayName(t *testing.T) {
 	})
 }
 func Test_GetMyPlayer_Success_HasPlayer(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
@@ -179,6 +183,7 @@ func Test_GetMyPlayer_Success_HasPlayer(t *testing.T) {
 	})
 }
 func Test_GetMyPlayer_Success_HasNoPlayer(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
@@ -205,6 +210,7 @@ func Test_GetMyPlayer_Success_HasNoPlayer(t *testing.T) {
 	})
 }
 func Test_GetPlayers_Success_ByEmail(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
@@ -232,6 +238,7 @@ func Test_GetPlayers_Success_ByEmail(t *testing.T) {
 	})
 }
 func Test_FindRegisteredPlayerByEmail(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		playerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))

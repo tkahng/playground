@@ -27,6 +27,7 @@ import (
 )
 
 func TestGetGreeting(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		api := testApi.TestApi
@@ -39,7 +40,7 @@ func TestGetGreeting(t *testing.T) {
 }
 
 func TestTeamSlug(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -64,7 +65,7 @@ func TestTeamSlug(t *testing.T) {
 	})
 }
 func TestTeamSlug_FailRegex(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -86,7 +87,7 @@ func TestTeamSlug_FailRegex(t *testing.T) {
 	})
 }
 func TestTeamSlug_TooShort(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -109,7 +110,7 @@ func TestTeamSlug_TooShort(t *testing.T) {
 }
 
 func TestGetTeam_unauthorized(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -125,7 +126,7 @@ func TestGetTeam_unauthorized(t *testing.T) {
 }
 
 func TestGetTeam_invalidID(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -145,7 +146,7 @@ func TestGetTeam_invalidID(t *testing.T) {
 }
 
 func TestGetTeam_success(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -170,6 +171,7 @@ func TestGetTeam_success(t *testing.T) {
 }
 
 func TestCreateTeam_Failed(t *testing.T) {
+	t.Parallel()
 	t.Run("failed: unknown error during db customer creation", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			appApi := apis.SetupApi(t, ctx, db)
@@ -242,6 +244,7 @@ func TestCreateTeam_Failed(t *testing.T) {
 	})
 }
 func TestCreateTeam_Success_OptionalSlug_TeamNameIsUrlSafeAndUnique(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		for i := range 10 {
@@ -279,6 +282,7 @@ func TestCreateTeam_Success_OptionalSlug_TeamNameIsUrlSafeAndUnique(t *testing.T
 }
 
 func TestCreateTeam_Success_SlugConflict_NumericSuffix(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		for i := range 10 {
@@ -325,6 +329,7 @@ func TestCreateTeam_Success_SlugConflict_NumericSuffix(t *testing.T) {
 	})
 }
 func TestCreateTeam_Success(t *testing.T) {
+	t.Parallel()
 	t.Run("success: create team slug generated from name", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			appApi := apis.SetupApi(t, ctx, db)
@@ -359,7 +364,7 @@ func TestCreateTeam_Success(t *testing.T) {
 }
 
 func TestUpdateTeam_failedNotOwner(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -409,7 +414,7 @@ func TestUpdateTeam_failedNotOwner(t *testing.T) {
 }
 
 func TestUpdateTeam_successOwner(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -457,7 +462,7 @@ func TestUpdateTeam_successOwner(t *testing.T) {
 }
 
 func TestDeleteTeam_successOwner(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
@@ -499,7 +504,7 @@ func TestDeleteTeam_successOwner(t *testing.T) {
 	})
 }
 func TestDeleteTeam_failNonOwner(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)

@@ -30,6 +30,7 @@ import (
 )
 
 func TestApi_CreateInvitation(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: create invitation by owner member",
@@ -123,18 +124,12 @@ func TestApi_CreateInvitation(t *testing.T) {
 	for _, tt := range tests {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
-			SeedKnownTeamRolePermissions(t, testApi.App)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
 			}
 			tt.Test(t)
 		})
 	}
-}
-
-func SeedKnownTeamRolePermissions(t testing.TB, app *core.BaseApp) {
-	t.Helper()
-	assert.NoError(t, app.Adapter().Rbac().CreateTeamRolePermissions(t.Context(), shared.KnownTeamRolePermissionsMap))
 }
 
 func GrantTeamRolePermission(t testing.TB, app *core.BaseApp, role models.TeamMemberRole, permissionName string) {
@@ -163,6 +158,7 @@ func ExtractFistMessageTokenFromMailer(t testing.TB, app *core.BaseApp) string {
 	return stoken
 }
 func TestApi_AcceptInvitation(t *testing.T) {
+	t.Parallel()
 	inviteeEmail := "VY7o1@example.com"
 	tests := []apis.ApiScenario{
 		{
@@ -358,7 +354,6 @@ func TestApi_AcceptInvitation(t *testing.T) {
 	for _, tt := range tests {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
-			SeedKnownTeamRolePermissions(t, testApi.App)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
 			}
@@ -367,6 +362,7 @@ func TestApi_AcceptInvitation(t *testing.T) {
 	}
 }
 func TestApi_CancelInvitation(t *testing.T) {
+	t.Parallel()
 	inviteeEmail := "VY7o1@example.com"
 	tests := []apis.ApiScenario{
 		{
@@ -480,7 +476,6 @@ func TestApi_CancelInvitation(t *testing.T) {
 	for _, tt := range tests {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
-			SeedKnownTeamRolePermissions(t, testApi.App)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
 			}
@@ -489,6 +484,7 @@ func TestApi_CancelInvitation(t *testing.T) {
 	}
 }
 func TestApi_RejectInvitation(t *testing.T) {
+	t.Parallel()
 	inviteeEmail := "VY7o1@example.com"
 	tests := []apis.ApiScenario{
 		{
@@ -606,6 +602,7 @@ func TestApi_RejectInvitation(t *testing.T) {
 	}
 }
 func TestApi_FindUserInvitations(t *testing.T) {
+	t.Parallel()
 	inviteeEmail := "VY7o1@example.com"
 	tests := []apis.ApiScenario{
 		{
@@ -728,6 +725,7 @@ func TestApi_FindUserInvitations(t *testing.T) {
 }
 
 func TestApi_FindInvitations(t *testing.T) {
+	t.Parallel()
 	inviteeEmail := "invitee@find-test.example.com"
 	tests := []apis.ApiScenario{
 		{

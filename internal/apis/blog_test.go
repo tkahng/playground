@@ -45,6 +45,7 @@ func createBlogPost(t testing.TB, app *core.BaseApp, authorID uuid.UUID, title, 
 // ── BlogPostList ──────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostList(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -147,6 +148,7 @@ func TestApi_BlogPostList(t *testing.T) {
 // ── BlogPostGet ───────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostGet(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -204,6 +206,7 @@ func TestApi_BlogPostGet(t *testing.T) {
 // ── BlogPostCreate ────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostCreate(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -264,6 +267,7 @@ func TestApi_BlogPostCreate(t *testing.T) {
 // ── BlogPostUpdate ────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostUpdate(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -314,6 +318,7 @@ func TestApi_BlogPostUpdate(t *testing.T) {
 // ── BlogPostPublish / Unpublish / Archive ─────────────────────────────────────
 
 func TestApi_BlogPostPublish(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -363,6 +368,7 @@ func TestApi_BlogPostPublish(t *testing.T) {
 // ── BlogPostDelete ────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostDelete(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -398,6 +404,7 @@ func TestApi_BlogPostDelete(t *testing.T) {
 // ── BlogTagList / BlogTagCreate ───────────────────────────────────────────────
 
 func TestApi_BlogTags(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -447,6 +454,7 @@ func TestApi_BlogTags(t *testing.T) {
 // ── FeaturedImageURL resolution ───────────────────────────────────────────────
 
 func TestApi_BlogPost_FeaturedImageURL(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -521,6 +529,7 @@ func TestApi_BlogPost_FeaturedImageURL(t *testing.T) {
 // ── BlogPostGet by UUID ───────────────────────────────────────────────────────
 
 func TestApi_BlogPostGet_ByUUID(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -574,6 +583,7 @@ func TestApi_BlogPostGet_ByUUID(t *testing.T) {
 // ── Nullable field clearing ───────────────────────────────────────────────────
 
 func TestApi_BlogPostUpdate_NullableFieldClearing(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -668,6 +678,7 @@ func strPtr(s string) *string { return &s }
 // ── Slug uniqueness ───────────────────────────────────────────────────────────
 
 func TestApi_BlogPostSlugUnique(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 

@@ -23,6 +23,7 @@ import (
 )
 
 func TestApi_UnreadNotificationsCount(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
@@ -90,6 +91,7 @@ func TestApi_UnreadNotificationsCount(t *testing.T) {
 }
 
 func TestApi_MarkAllNotificationsRead(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
@@ -147,6 +149,7 @@ func TestApi_MarkAllNotificationsRead(t *testing.T) {
 }
 
 func TestApi_GetNotificationPreferences(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
@@ -198,6 +201,7 @@ func TestApi_GetNotificationPreferences(t *testing.T) {
 }
 
 func TestApi_UpsertNotificationPreference(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)

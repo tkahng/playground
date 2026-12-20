@@ -23,6 +23,7 @@ import (
 )
 
 func TestApi_TeamTaskProjectList(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
@@ -179,6 +180,7 @@ func TestApi_TeamTaskProjectList(t *testing.T) {
 	})
 }
 func TestApi_TeamTaskProjectCreate(t *testing.T) {
+	t.Parallel()
 	// task
 	tests := []apis.ApiScenario{
 		{
@@ -281,6 +283,7 @@ func TestApi_TeamTaskProjectCreate(t *testing.T) {
 }
 
 func TestApi_TeamTaskProjectPermissions(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can update project with workflow status",
@@ -442,6 +445,7 @@ func TestApi_TeamTaskProjectPermissions(t *testing.T) {
 }
 
 func TestApi_TeamTaskProjectTasksCreateReferences(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: create task returns workflow status",

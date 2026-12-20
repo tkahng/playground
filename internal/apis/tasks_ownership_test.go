@@ -16,6 +16,7 @@ import (
 )
 
 func TestApi_TaskOwnership(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "member can PUT another member's task with edit permission",
