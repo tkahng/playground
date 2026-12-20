@@ -16,6 +16,7 @@ import (
 	"github.com/stripe/stripe-go/v87/subscription"
 	"github.com/stripe/stripe-go/v87/subscriptionitem"
 	"github.com/tkahng/playground/internal/conf"
+	"github.com/tkahng/playground/internal/models"
 )
 
 type StripeClient struct {
@@ -23,19 +24,28 @@ type StripeClient struct {
 }
 
 // UpdateItemQuantity implements services.PaymentClient.
-func (c *StripeClient) UpdateItemQuantity(itemId string, count int64) (*stripe.SubscriptionItem, error) {
-	return subscriptionitem.Update(itemId, itemQuantityParams(count))
+func (c *StripeClient) UpdateItemQuantity(itemId string, count int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
+	return subscriptionitem.Update(itemId, itemQuantityParams(count, status))
 }
 
 // itemQuantityParams invoices the prorated change at once. Stripe's default waits
 // for the next invoice, which can be months away on a yearly plan. A removed seat
 // becomes a credit for later invoices, not a refund. The price is left out because the
 // saved one can be older than the plan in Stripe, and sending it would undo a plan switch.
-func itemQuantityParams(count int64) *stripe.SubscriptionItemParams {
-	return &stripe.SubscriptionItemParams{
-		Quantity:          stripe.Int64(count),
-		ProrationBehavior: stripe.String("always_invoice"),
+func itemQuantityParams(count int64, status models.StripeSubscriptionStatus) *stripe.SubscriptionItemParams {
+	params := &stripe.SubscriptionItemParams{
+		Quantity: stripe.Int64(count),
 	}
+	switch status {
+	case models.StripeSubscriptionStatusPaused:
+		// Stripe rejects any proration setting on a paused plan, and charges nothing until it
+		// resumes.
+	case models.StripeSubscriptionStatusUnpaid:
+		params.ProrationBehavior = stripe.String("none")
+	default:
+		params.ProrationBehavior = stripe.String("always_invoice")
+	}
+	return params
 }
 
 func NewPaymentClient(bld conf.StripeConfig) *StripeClient {

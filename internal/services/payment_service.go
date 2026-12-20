@@ -91,7 +91,7 @@ type PaymentClient interface {
 	FindProductByStripeId(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error)
 	UpdateCustomer(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
-	UpdateItemQuantity(itemId string, count int64) (*stripe.SubscriptionItem, error)
+	UpdateItemQuantity(itemId string, count int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error)
 }
 
 type StripeService struct {
@@ -331,7 +331,7 @@ func (srv *StripeService) VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Co
 		if customer == nil {
 			return nil
 		}
-		sub, err := srv.adapter.Subscription().FindActiveSubscriptionByCustomerId(txCtx, customer.ID)
+		sub, err := srv.adapter.Subscription().FindUnendedSubscriptionByCustomerId(txCtx, customer.ID)
 		if err != nil {
 			return err
 		}
@@ -347,7 +347,7 @@ func (srv *StripeService) VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Co
 		}
 		// Always send the count. The saved quantity only changes when the webhook arrives, so
 		// it can match the count while Stripe bills a different one.
-		if _, err := srv.client.UpdateItemQuantity(sub.ItemID, count); err != nil {
+		if _, err := srv.client.UpdateItemQuantity(sub.ItemID, count, sub.Status); err != nil {
 			return fmt.Errorf("update seats of team %s to %d in stripe: %w", teamId, count, err)
 		}
 		return nil

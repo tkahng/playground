@@ -325,7 +325,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 			return customer, nil
 		}
 
-		adapter.SubscriptionFunc.FindActiveSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
+		adapter.SubscriptionFunc.FindUnendedSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
 			return sub, nil
 		}
 
@@ -351,7 +351,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
-		adapter.SubscriptionFunc.FindActiveSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
+		adapter.SubscriptionFunc.FindUnendedSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
 			return nil, nil
 		}
 		err := service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, teamId)
@@ -396,7 +396,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 			return customer, nil
 		}
 
-		adapter.SubscriptionFunc.FindActiveSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
+		adapter.SubscriptionFunc.FindUnendedSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
 			return sub, nil
 		}
 
@@ -418,14 +418,14 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 			return customer, nil
 		}
 
-		adapter.SubscriptionFunc.FindActiveSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
+		adapter.SubscriptionFunc.FindUnendedSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
 			return sub, nil
 		}
 
 		adapter.TeamMemberFunc.CountTeamMembersFunc = func(ctx context.Context, filter *stores.TeamMemberFilter) (int64, error) {
 			return int64(0), nil
 		}
-		client.UpdateItemQuantityFunc = func(itemID string, quantity int64) (*stripe.SubscriptionItem, error) {
+		client.UpdateItemQuantityFunc = func(itemID string, quantity int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
 			return nil, nil
 		}
 
@@ -442,14 +442,14 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
 		adapter.CustomerFunc.FindCustomerForUpdateFunc = func(ctx context.Context, filter *stores.StripeCustomerFilter) (*models.StripeCustomer, error) {
 			return customer, nil
 		}
-		adapter.SubscriptionFunc.FindActiveSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
+		adapter.SubscriptionFunc.FindUnendedSubscriptionByCustomerIdFunc = func(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
 			return sub, nil
 		}
 		adapter.TeamMemberFunc.CountTeamMembersFunc = func(ctx context.Context, filter *stores.TeamMemberFilter) (int64, error) {
 			return int64(3), nil
 		}
 
-		client.UpdateItemQuantityFunc = func(itemID string, quantity int64) (*stripe.SubscriptionItem, error) {
+		client.UpdateItemQuantityFunc = func(itemID string, quantity int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
 			return nil, errors.New("update error")
 		}
 		err := service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, teamId)
@@ -503,13 +503,43 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity_BeforeWebhook(t *
 		})
 	})
 
+	t.Run("sends the status of each plan", func(t *testing.T) {
+		for status, want := range map[models.StripeSubscriptionStatus]int{
+			models.StripeSubscriptionStatusActive:   1,
+			models.StripeSubscriptionStatusUnpaid:   1,
+			models.StripeSubscriptionStatusPaused:   1,
+			models.StripeSubscriptionStatusCanceled: 0,
+		} {
+			t.Run(string(status), func(t *testing.T) {
+				database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+					adpt := stores.NewDbAdapterDecorators(db)
+					client, service, team := setup(t, ctx, adpt)
+					_, err := database.Exec(ctx, db, "UPDATE billing.stripe_subscriptions SET status = $1", status)
+					require.NoError(t, err)
+					var sent []models.StripeSubscriptionStatus
+					client.UpdateItemQuantityFunc = func(_ string, _ int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
+						sent = append(sent, status)
+						return nil, nil
+					}
+
+					require.NoError(t, service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, team.ID))
+
+					require.Len(t, sent, want)
+					if want == 1 {
+						assert.Equal(t, status, sent[0])
+					}
+				})
+			})
+		}
+	})
+
 	t.Run("an update waits for the one before it", func(t *testing.T) {
 		database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client, service, team := setup(t, ctx, adpt)
 			var sent []int64
 			second := make(chan error, 1)
-			client.UpdateItemQuantityFunc = func(itemID string, quantity int64) (*stripe.SubscriptionItem, error) {
+			client.UpdateItemQuantityFunc = func(itemID string, quantity int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
 				if len(sent) == 0 {
 					// Another member joins while Stripe is still handling the first update.
 					addTeamMember(adpt, ctx, team, "fourth@example.com")
