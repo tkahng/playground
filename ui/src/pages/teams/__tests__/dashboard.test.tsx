@@ -1,51 +1,42 @@
 import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/test-utils";
 
-vi.mock("@/hooks/use-team", () => ({
-  useTeam: vi.fn(() => ({
-    team: { id: "team-1", name: "Acme", slug: "acme" },
-    setTeam: vi.fn(),
-  })),
-}));
+vi.mock("@/hooks/use-team", () => ({ useTeam: vi.fn() }));
 
 vi.mock("@/lib/task-queries", () => ({
   taskProjectList: vi.fn(),
   deleteTaskProject: vi.fn(),
-}));
-
-vi.mock("../projects/create-project-dialog", () => ({
-  CreateProjectDialog: () => <button>New Project</button>,
-}));
-
-vi.mock("../projects/create-project-ai-dialog", () => ({
-  CreateProjectAiDialog: () => <button>AI Project</button>,
-}));
-
-vi.mock("../projects/project-card", () => ({
-  ProjectCard: ({ project }: { project: { name: string; id: string } }) => (
-    <div data-testid="project-card">{project.name}</div>
-  ),
-}));
-
-vi.mock("@/components/data-table-pagination", () => ({
-  DataTablePagination: () => <div data-testid="pagination" />,
+  taskProjectCreate: vi.fn(),
+  taskProjectCreateWithAi: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
-import { taskProjectList } from "@/lib/task-queries";
+import { useTeam } from "@/hooks/use-team";
+import { deleteTaskProject, taskProjectList } from "@/lib/task-queries";
+import { TeamMemberRole } from "@/schema.types";
 import TeamDashboard from "../dashboard";
 
 function mockProjects(
   projects: { id: string; name: string; [key: string]: unknown }[] = [],
+  total = projects.length,
 ) {
   vi.mocked(taskProjectList).mockResolvedValue({
     data: projects,
-    meta: { total: projects.length, page: 0, per_page: 6 },
-  } as any);
+    meta: { total, page: 0, per_page: 6 },
+  } as never);
+}
+
+function setRole(role: TeamMemberRole | null) {
+  vi.mocked(useTeam).mockReturnValue({
+    team: { id: "team-1", name: "Acme", slug: "acme" },
+    teamMember: role && { id: "member-1", team_id: "team-1", role },
+    setTeam: vi.fn(),
+  } as unknown as ReturnType<typeof useTeam>);
 }
 
 function renderDashboard() {
@@ -57,6 +48,7 @@ function renderDashboard() {
 describe("TeamDashboard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    setRole("owner");
   });
 
   describe("empty state — no projects", () => {
@@ -88,7 +80,7 @@ describe("TeamDashboard", () => {
           screen.getAllByRole("button", { name: /new project/i }).length,
         ).toBeGreaterThan(0);
         expect(
-          screen.getAllByRole("button", { name: /ai project/i }).length,
+          screen.getAllByRole("button", { name: /create project with ai/i }).length,
         ).toBeGreaterThan(0);
       });
     });
@@ -97,7 +89,10 @@ describe("TeamDashboard", () => {
       mockProjects([]);
       renderDashboard();
       await waitFor(() => {
-        expect(screen.queryByTestId("project-card")).not.toBeInTheDocument();
+        expect(screen.getByText("No projects yet")).toBeInTheDocument();
+        expect(
+          screen.queryByRole("button", { name: "Open menu" }),
+        ).not.toBeInTheDocument();
       });
     });
   });
@@ -112,7 +107,7 @@ describe("TeamDashboard", () => {
       mockProjects(fakeProjects);
       renderDashboard();
       await waitFor(() => {
-        expect(screen.getAllByTestId("project-card")).toHaveLength(2);
+        expect(screen.getAllByRole("link")).toHaveLength(2);
       });
     });
 
@@ -134,10 +129,10 @@ describe("TeamDashboard", () => {
     });
 
     it("renders pagination", async () => {
-      mockProjects(fakeProjects);
+      mockProjects(fakeProjects, 12);
       renderDashboard();
       await waitFor(() => {
-        expect(screen.getByTestId("pagination")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
       });
     });
   });
@@ -149,6 +144,71 @@ describe("TeamDashboard", () => {
       await waitFor(() => {
         expect(screen.getByText("Acme")).toBeInTheDocument();
       });
+    });
+  });
+
+  describe("actions per role", () => {
+    const projects = [
+      { id: "p-1", name: "Apollo", status: "todo", created_at: "", updated_at: "" },
+    ];
+    const roles = [
+      { role: "owner", canEdit: true, canInvite: true },
+      { role: "member", canEdit: true, canInvite: false },
+      { role: "guest", canEdit: false, canInvite: false },
+      { role: null, canEdit: false, canInvite: false },
+    ] as const;
+
+    it.each(roles)(
+      "shows $role only what they can use on a list of projects",
+      async ({ role, canEdit, canInvite }) => {
+        setRole(role);
+        mockProjects(projects);
+        renderDashboard();
+
+        expect(await screen.findByText("Apollo")).toBeInTheDocument();
+        const count = (name: string) =>
+          screen.queryAllByRole("button", { name }).length;
+        expect(count("New Project")).toBe(canEdit ? 1 : 0);
+        expect(count("Create Project with AI")).toBe(canEdit ? 1 : 0);
+        expect(count("Open menu")).toBe(canEdit ? 1 : 0);
+        expect(count("Invite Member")).toBe(canInvite ? 1 : 0);
+      },
+    );
+
+    it.each(roles)(
+      "shows $role only what they can use without projects",
+      async ({ role, canEdit }) => {
+        setRole(role);
+        mockProjects([]);
+        renderDashboard();
+
+        expect(await screen.findByText("No projects yet")).toBeInTheDocument();
+        const count = (name: string) =>
+          screen.queryAllByRole("button", { name }).length;
+        expect(count("New Project")).toBe(canEdit ? 2 : 0);
+        expect(count("Create Project with AI")).toBe(canEdit ? 2 : 0);
+        expect(screen.queryAllByText(/create a project to start/i)).toHaveLength(
+          canEdit ? 1 : 0,
+        );
+      },
+    );
+
+    it("lets a member delete a project", async () => {
+      setRole("member");
+      mockProjects(projects);
+      const user = userEvent.setup();
+      renderDashboard();
+
+      await user.click(await screen.findByRole("button", { name: "Open menu" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+      await user.click(await screen.findByRole("button", { name: "Delete" }));
+
+      await waitFor(() =>
+        expect(deleteTaskProject).toHaveBeenCalledWith({
+          token: "test-access-token",
+          projectId: "p-1",
+        }),
+      );
     });
   });
 });

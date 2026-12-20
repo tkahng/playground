@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeam } from "@/hooks/use-team";
+import { useTeamPermission } from "@/hooks/use-team-permission";
 import { GetError } from "@/lib/error";
 import {
   deleteMember,
@@ -71,6 +72,7 @@ export function MemberRowDropdownMenuDialog({
     useState(false);
   const { user } = useAuthProvider();
   const { team, setTeam } = useTeam();
+  const canManageMembers = useTeamPermission("manageMembers");
   const enableReassign =
     member.role === "owner" && team?.member?.has_billing_access;
   const queryClient = useQueryClient();
@@ -165,6 +167,9 @@ export function MemberRowDropdownMenuDialog({
   };
   if (!team) {
     return <p>No team.</p>;
+  }
+  if (!canManageMembers) {
+    return null;
   }
   return (
     <>
