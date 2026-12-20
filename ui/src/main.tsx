@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Providers } from "./components/providers";
 import "./index.css";
+import "./lib/zod-messages";
 import { routeTree } from "./routeTree.gen";
 
 const router = createRouter({ routeTree });

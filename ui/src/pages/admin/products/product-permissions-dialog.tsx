@@ -35,7 +35,7 @@ const formSchema = z.object({
   // roleIds: z.string().uuid().array().min(1),
   permissions: z
     .object({
-      value: z.string().uuid(),
+      value: z.guid(),
       label: z.string(),
     })
     .array()

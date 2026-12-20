@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 const schema = z.object({
-  daily_ai_tokens: z.coerce.number().int().min(0),
+  daily_ai_tokens: z.coerce.number<number>().int().min(0),
 });
 
 type FormValues = z.infer<typeof schema>;
