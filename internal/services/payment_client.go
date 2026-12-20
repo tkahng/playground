@@ -25,8 +25,8 @@ type StripeClient struct {
 }
 
 // UpdateItemQuantity implements services.PaymentClient.
-func (c *StripeClient) UpdateItemQuantity(itemId string, count int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
-	return c.seatClient.V1SubscriptionItems.Update(context.Background(), itemId, itemQuantityParams(count, status))
+func (c *StripeClient) UpdateItemQuantity(ctx context.Context, itemId string, count int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
+	return c.seatClient.V1SubscriptionItems.Update(ctx, itemId, itemQuantityParams(count, status))
 }
 
 // itemQuantityParams invoices the prorated change at once, except on unpaid and paused

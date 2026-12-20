@@ -610,7 +610,7 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 				header := core.CreateTokenHeader(t, app, team1Owner1.User.Email)
 				scenario.Headers = append(scenario.Headers, header)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
-				paymentClient.UpdateItemQuantityFunc = func(itemId string, count int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
+				paymentClient.UpdateItemQuantityFunc = func(_ context.Context, itemId string, count int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
 					return nil, errors.New("unknown error")
 				}
 			},
@@ -776,7 +776,7 @@ func TestApi_LeaveTeam(t *testing.T) {
 				header := core.CreateTokenHeader(t, app, team1Member1.User.Email)
 				scenario.Headers = append(scenario.Headers, header)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
-				paymentClient.UpdateItemQuantityFunc = func(itemId string, count int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
+				paymentClient.UpdateItemQuantityFunc = func(_ context.Context, itemId string, count int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
 					return nil, errors.New("unknown error")
 				}
 			},

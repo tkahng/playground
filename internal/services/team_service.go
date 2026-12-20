@@ -29,7 +29,9 @@ type TeamService interface {
 	// team is left with nobody who can manage billing. It locks the member, so call it in the
 	// transaction that makes the change.
 	EnsureMemberIsNotBillingOwner(ctx context.Context, teamMemberID uuid.UUID) error
-	// EnsureUserIsNotBillingOwner is EnsureMemberIsNotBillingOwner for all of a user's teams.
+	// EnsureUserIsNotBillingOwner checks all of a user's teams. Unlike
+	// EnsureMemberIsNotBillingOwner it doesn't lock, so call LockUserAndTeamMembers first in
+	// the same transaction.
 	EnsureUserIsNotBillingOwner(ctx context.Context, userID uuid.UUID) error
 }
 

@@ -56,7 +56,7 @@ func TestApi_DeleteAccount_FreesTeamSeats(t *testing.T) {
 						}
 					}
 					sent := map[string]int64{}
-					core.ExtractTestPaymentClient(t, app).UpdateItemQuantityFunc = func(itemId string, count int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
+					core.ExtractTestPaymentClient(t, app).UpdateItemQuantityFunc = func(_ context.Context, itemId string, count int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
 						if stripeFails {
 							return nil, errors.New("stripe unavailable")
 						}

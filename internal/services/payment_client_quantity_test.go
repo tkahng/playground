@@ -2,8 +2,10 @@ package services
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -47,8 +49,27 @@ func TestStripeClient_UpdateItemQuantity_TriesOnce(t *testing.T) {
 		return nil, context.DeadlineExceeded
 	})
 
-	_, err := NewPaymentClient(conf.StripeConfig{ApiKey: "sk_test"}).UpdateItemQuantity("si_1", 2, models.StripeSubscriptionStatusActive)
+	_, err := NewPaymentClient(conf.StripeConfig{ApiKey: "sk_test"}).UpdateItemQuantity(t.Context(), "si_1", 2, models.StripeSubscriptionStatusActive)
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Equal(t, 1, requests)
+}
+
+func TestStripeClient_UpdateItemQuantity_StopsWithContext(t *testing.T) {
+	transport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = transport })
+	ctx, cancel := context.WithCancel(t.Context())
+	http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		cancel()
+		select {
+		case <-r.Context().Done():
+			return nil, r.Context().Err()
+		case <-time.After(time.Second):
+			return nil, errors.New("request kept running")
+		}
+	})
+
+	_, err := NewPaymentClient(conf.StripeConfig{ApiKey: "sk_test"}).UpdateItemQuantity(ctx, "si_1", 2, models.StripeSubscriptionStatusActive)
+
+	require.ErrorIs(t, err, context.Canceled)
 }
