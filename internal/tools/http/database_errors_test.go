@@ -1,8 +1,10 @@
 package http
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -38,6 +40,10 @@ func TestWithoutDatabaseErrors(t *testing.T) {
 }
 
 func TestWriteErr_HidesDatabaseErrors(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 
@@ -48,4 +54,6 @@ func TestWriteErr_HidesDatabaseErrors(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "try again")
 	assert.NotContains(t, w.Body.String(), "secret_table")
 	assert.NotContains(t, w.Body.String(), "SQLSTATE")
+	assert.Contains(t, logs.String(), "internal error hidden from response")
+	assert.Contains(t, logs.String(), "secret_table", "the log must keep the cause")
 }

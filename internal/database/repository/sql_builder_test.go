@@ -392,6 +392,13 @@ func TestSQLBuilder_Models_WhereError(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "a: error: nil value next to a good filter",
+			builder: ABuilder,
+			where:   &map[string]any{"id": map[string]any{"_eq": "x"}, "age": map[string]any{"_eq": nil}},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
 			name:    "a: error: bad filter next to a good one",
 			builder: ABuilder,
 			where:   &map[string]any{"id": map[string]any{"_eq": "x"}, "age": map[string]any{"eq": 1}},

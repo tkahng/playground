@@ -27,7 +27,7 @@ func init() {
 func hideDatabaseErrors(ctx context.Context, msg string, errs []error) []error {
 	public, hidden := appHttp.WithoutDatabaseErrors(errs)
 	if hidden {
-		slog.ErrorContext(ctx, "database error hidden from response", slog.String("detail", msg), slog.Any("error", errors.Join(errs...)))
+		slog.ErrorContext(ctx, "internal error hidden from response", slog.String("detail", msg), slog.Any("error", errors.Join(errs...)))
 	}
 	return public
 }

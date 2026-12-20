@@ -157,7 +157,7 @@ func NewError(status int, msg string, errs ...error) StatusError {
 func WriteErr(w http.ResponseWriter, r *http.Request, status int, msg string, errs ...error) {
 	public, hidden := WithoutDatabaseErrors(errs)
 	if hidden {
-		slog.ErrorContext(r.Context(), "database error hidden from response", slog.String("detail", msg), slog.Any("error", errors.Join(errs...)))
+		slog.ErrorContext(r.Context(), "internal error hidden from response", slog.String("detail", msg), slog.Any("error", errors.Join(errs...)))
 	}
 	var err = NewError(status, msg, public...)
 	if writeErr := render.Render(w, r, err); writeErr != nil {
