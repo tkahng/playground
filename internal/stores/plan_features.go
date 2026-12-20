@@ -2,6 +2,7 @@ package stores
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/Masterminds/squirrel"
@@ -60,7 +61,7 @@ func (s *DbPlanFeaturesStore) List(ctx context.Context, filter *PlanFeaturesFilt
 	q := squirrel.Select("billing.plan_features.*").From("billing.plan_features")
 	if filter != nil {
 		q = queryPagination(q, filter)
-		if filter.SortBy != "" && filter.SortOrder != "" {
+		if filter.SortOrder != "" && slices.Contains(repository.PlanFeaturesBuilder.FieldNames(), filter.SortBy) {
 			q = q.OrderBy("billing.plan_features." + filter.SortBy + " " + strings.ToUpper(filter.SortOrder))
 		}
 	}
