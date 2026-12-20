@@ -111,6 +111,9 @@ func (p *DbPoller) PollOnce(ctx context.Context) error {
 
 	var claimedJobs []*models.JobRow
 	err := p.Store.RunInTx(firstCancelCtx, func(js JobStore) error {
+		if err := js.ReleaseStuckJobs(firstCancelCtx); err != nil {
+			return fmt.Errorf("release stuck jobs: %w", err)
+		}
 		jobs, err := js.ClaimPendingJobs(firstCancelCtx, p.opts.Size)
 		if err != nil {
 			return fmt.Errorf("claim jobs: %w", err)
