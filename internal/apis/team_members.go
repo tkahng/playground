@@ -19,6 +19,7 @@ import (
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/types"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 type TeamMember struct {
@@ -401,11 +402,7 @@ func (api *Api) DeactivateTeamMemberBind(humaApi huma.API) {
 				if err != nil {
 					return err
 				}
-				err = api.App().Payment().VerifyAndUpdateTeamSubscriptionQuantity(txCtx, member.TeamID)
-				if err != nil {
-					return err
-				}
-				return nil
+				return api.App().JobService().EnqueueTeamSeatsJob(txCtx, &workers.TeamSeatsJobArgs{TeamID: member.TeamID})
 			})
 			if txErr != nil {
 				return nil, txErr
@@ -453,11 +450,7 @@ func (api *Api) LeaveTeam(humaApi huma.API) {
 				if err != nil {
 					return err
 				}
-				err = api.App().Payment().VerifyAndUpdateTeamSubscriptionQuantity(txCtx, teamInfo.Member.TeamID)
-				if err != nil {
-					return err
-				}
-				return nil
+				return api.App().JobService().EnqueueTeamSeatsJob(txCtx, &workers.TeamSeatsJobArgs{TeamID: teamInfo.Member.TeamID})
 			})
 			if txErr != nil {
 				return nil, txErr

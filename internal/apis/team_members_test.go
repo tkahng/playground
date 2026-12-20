@@ -592,10 +592,10 @@ func TestApi_UpdateTeamMember(t *testing.T) {
 func TestApi_DeactivateTeamMember(t *testing.T) {
 	tests := []apis.ApiScenario{
 		{
-			Name:           "fail: unknown error from payment client. rollback everything.",
+			Name:           "success: seats are updated later if stripe fails",
 			Method:         http.MethodDelete,
 			URL:            "/team-members/{team-member-id}",
-			ExpectedStatus: http.StatusInternalServerError,
+			ExpectedStatus: http.StatusNoContent,
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 				core.CreateProductsAndPrices(t, app)
 				team1Owner1 := CreateTeamAndOwner(t, app)
@@ -613,9 +613,6 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 					return nil, errors.New("unknown error")
 				}
 			},
-			ExpectedContent: []string{
-				"unknown error",
-			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				ctx := t.Context()
 				paymentClient := core.ExtractTestPaymentClient(t, app)
@@ -628,6 +625,14 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 					return false
 				})
 				assert.Nil(t, item)
+				runTeamSeatsJobs(t, app)
+				paymentClient.UpdateItemQuantityFunc = nil
+				runTeamSeatsJobs(t, app)
+				item = paymentClient.GetUpdateSubscriptionInput(func(si *stripe.SubscriptionItem) bool {
+					return si.ID == sub.ItemID
+				})
+				require.NotNil(t, item)
+				assert.Equal(t, int64(1), item.Quantity)
 				count := repository.MustCountAllCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"team_id": map[string]any{
 						"_eq": team1Member1.Team.ID,
@@ -636,14 +641,14 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 						"_eq": true,
 					},
 				})
-				assert.Equal(t, int64(2), count)
+				assert.Equal(t, int64(1), count)
 				member := repository.MustFindOneCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"id": map[string]any{
 						"_eq": team1Member1.Member.ID,
 					},
 				})
-				assert.Equal(t, true, member.Active)
-				assert.NotNil(t, member.UserID)
+				assert.Equal(t, false, member.Active)
+				assert.Nil(t, member.UserID)
 			},
 		},
 		{
@@ -666,6 +671,7 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				ctx := t.Context()
+				runTeamSeatsJobs(t, app)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
 				sub := scenario.Store.Get("subscription").(*models.StripeSubscription)
 				team1Member1 := scenario.Store.Get("team1Member1").(*models.TeamInfoModel)
@@ -752,10 +758,10 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 func TestApi_LeaveTeam(t *testing.T) {
 	tests := []apis.ApiScenario{
 		{
-			Name:           "fail: unknown error from payment client. rollback everything.",
+			Name:           "success: seats are updated later if stripe fails",
 			Method:         http.MethodDelete,
 			URL:            "/team/{team-id}/leave",
-			ExpectedStatus: http.StatusInternalServerError,
+			ExpectedStatus: http.StatusNoContent,
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 				core.CreateProductsAndPrices(t, app)
 				team1Owner1 := CreateTeamAndOwner(t, app)
@@ -773,9 +779,6 @@ func TestApi_LeaveTeam(t *testing.T) {
 					return nil, errors.New("unknown error")
 				}
 			},
-			ExpectedContent: []string{
-				"unknown error",
-			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				ctx := t.Context()
 				paymentClient := core.ExtractTestPaymentClient(t, app)
@@ -788,6 +791,14 @@ func TestApi_LeaveTeam(t *testing.T) {
 					return false
 				})
 				assert.Nil(t, item)
+				runTeamSeatsJobs(t, app)
+				paymentClient.UpdateItemQuantityFunc = nil
+				runTeamSeatsJobs(t, app)
+				item = paymentClient.GetUpdateSubscriptionInput(func(si *stripe.SubscriptionItem) bool {
+					return si.ID == sub.ItemID
+				})
+				require.NotNil(t, item)
+				assert.Equal(t, int64(1), item.Quantity)
 				count := repository.MustCountAllCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"team_id": map[string]any{
 						"_eq": team1Member1.Team.ID,
@@ -796,14 +807,14 @@ func TestApi_LeaveTeam(t *testing.T) {
 						"_eq": true,
 					},
 				})
-				assert.Equal(t, int64(2), count)
+				assert.Equal(t, int64(1), count)
 				member := repository.MustFindOneCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"id": map[string]any{
 						"_eq": team1Member1.Member.ID,
 					},
 				})
-				assert.Equal(t, true, member.Active)
-				assert.NotNil(t, member.UserID)
+				assert.Equal(t, false, member.Active)
+				assert.Nil(t, member.UserID)
 			},
 		},
 		{
@@ -826,6 +837,7 @@ func TestApi_LeaveTeam(t *testing.T) {
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				ctx := t.Context()
+				runTeamSeatsJobs(t, app)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
 				sub := scenario.Store.Get("subscription").(*models.StripeSubscription)
 				team1Member1 := scenario.Store.Get("team1Member1").(*models.TeamInfoModel)
@@ -1087,4 +1099,15 @@ func TestApi_ReassignBillingAccess_Success_AssignToOwner(t *testing.T) {
 		}
 		testScenario.Test(t)
 	})
+}
+
+// runTeamSeatsJobs runs each waiting seat job once, without its retry delay.
+func runTeamSeatsJobs(t testing.TB, app *core.BaseApp) {
+	t.Helper()
+	ctx := t.Context()
+	waiting, err := database.Exec(ctx, app.Db(), "UPDATE app.jobs SET run_after = 'epoch' WHERE kind = 'team_seats_job' AND status = 'pending'")
+	require.NoError(t, err)
+	for range waiting {
+		require.NoError(t, app.JobManager().PollOnce(ctx))
+	}
 }

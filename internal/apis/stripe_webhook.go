@@ -101,7 +101,7 @@ func (api *Api) StripeWebhook(ctx context.Context, input *StripeWebhookInput) (*
 			if cs.Subscription == nil {
 				return nil, huma.Error400BadRequest("subscription checkout session missing subscription")
 			}
-			err = payment.UpsertSubscriptionByIds(ctx, cs.Customer.ID, cs.Subscription.ID)
+			err = payment.SavePlanCheckout(ctx, cs.Customer.ID, cs.Subscription.ID)
 			if err != nil {
 				return nil, webhookError(ctx, &event, "failed to upsert checkout session complete", err)
 			}

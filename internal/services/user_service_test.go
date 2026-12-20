@@ -9,10 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/jobs"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/types"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
@@ -36,7 +38,8 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			payment := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-			service := services.NewUserService(adapter, services.NewTeamService(adapter), payment)
+			jobService := services.NewJobService(jobs.NewDbJobManager(db))
+			service := services.NewUserService(adapter, services.NewTeamService(adapter), jobService)
 			require.NoError(t, payment.UpsertPriceProductFromStripe(ctx))
 			owner := stores.CreateUserWithOptions(t, adapter)
 			team := stores.CreateTeamAndMemberWithOptions(t, adapter, &owner.User).Team
@@ -54,7 +57,7 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 
 			err := deleteDuring(t, ctx, adapter, service, user.ID, func(txCtx context.Context) error {
 				stores.CreateTeamMember(adapter, txCtx, &team, user, models.TeamMemberRoleMember, false)
-				return payment.VerifyAndUpdateTeamSubscriptionQuantity(txCtx, team.ID)
+				return jobService.EnqueueTeamSeatsJob(txCtx, &workers.TeamSeatsJobArgs{TeamID: team.ID})
 			})
 
 			require.NoError(t, err)
@@ -64,15 +67,18 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 			})
 			require.NoError(t, err)
 			assert.Equal(t, int64(1), active)
-			assert.Equal(t, []int64{2, 1}, sentQuantities(client))
+			var seatJobs int
+			require.NoError(t, db.QueryRow(ctx, "SELECT count(*) FROM app.jobs WHERE kind = 'team_seats_job'").Scan(&seatJobs))
+			assert.Equal(t, 2, seatJobs, "one for joining and one for the deletion")
+			require.NoError(t, payment.VerifyAndUpdateTeamSubscriptionQuantity(ctx, team.ID))
+			assert.Equal(t, []int64{1}, sentQuantities(client))
 		})
 	})
 
 	t.Run("a new billing owner is not deleted", func(t *testing.T) {
 		database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
-			payment := services.NewPaymentService(services.NewMockPaymentClient(), adapter, services.NewDbLedgerService(adapter))
-			service := services.NewUserService(adapter, services.NewTeamService(adapter), payment)
+			service := services.NewUserService(adapter, services.NewTeamService(adapter), services.NewJobService(jobs.NewDbJobManager(db)))
 			owner := stores.CreateUserWithOptions(t, adapter)
 			team := stores.CreateTeamAndMemberWithOptions(t, adapter, &owner.User).Team
 			user := stores.CreateUser(adapter, ctx, "new-owner@example.com")

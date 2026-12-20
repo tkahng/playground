@@ -63,6 +63,9 @@ type PaymentService interface {
 	FindSubscriptionWithPriceProductBySessionId(ctx context.Context, sessionId string) (*models.StripeSubscription, error)
 
 	UpsertSubscriptionByIds(ctx context.Context, cutomerId string, subscriptionId string) error
+	// SavePlanCheckout saves the subscription of a completed plan checkout and updates its
+	// seats, because members can change while the checkout is open.
+	SavePlanCheckout(ctx context.Context, customerID, subscriptionID string) error
 
 	VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, teamId uuid.UUID) error
 
@@ -315,54 +318,40 @@ func (srv *StripeService) TeamCanAddMembers(ctx context.Context, teamId uuid.UUI
 }
 
 // VerifyAndUpdateTeamSubscriptionQuantity implements PaymentService.
-// It must run in the same transaction as the member change.
 func (srv *StripeService) VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, teamId uuid.UUID) error {
-	// Lock the customer so changes to one team wait for each other. Otherwise each would
-	// count members without seeing the other's change.
-	customer, err := srv.adapter.Customer().FindCustomerForUpdate(ctx, &stores.StripeCustomerFilter{
-		TeamIds: []uuid.UUID{teamId},
-	})
-	if database.IsLockTimeoutErr(err) {
-		return apierrors.Conflict("Other member changes are still being saved. Try again in a moment.")
-	}
-	if err != nil {
-		return err
-	}
-	if customer == nil {
+	return srv.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// Lock the customer so updates for one team wait for each other. Otherwise an older
+		// count could reach Stripe last.
+		customer, err := srv.adapter.Customer().FindCustomerForUpdate(txCtx, &stores.StripeCustomerFilter{
+			TeamIds: []uuid.UUID{teamId},
+		})
+		if err != nil {
+			return err
+		}
+		if customer == nil {
+			return nil
+		}
+		sub, err := srv.adapter.Subscription().FindActiveSubscriptionByCustomerId(txCtx, customer.ID)
+		if err != nil {
+			return err
+		}
+		if sub == nil {
+			return nil
+		}
+		count, err := srv.adapter.TeamMember().CountTeamMembers(txCtx, &stores.TeamMemberFilter{
+			TeamIds: []uuid.UUID{teamId},
+			Active:  types.OptionalParam[bool]{IsSet: true, Value: true},
+		})
+		if err != nil {
+			return err
+		}
+		// Always send the count. The saved quantity only changes when the webhook arrives, so
+		// it can match the count while Stripe bills a different one.
+		if _, err := srv.client.UpdateItemQuantity(sub.ItemID, count); err != nil {
+			return fmt.Errorf("update seats of team %s to %d in stripe: %w", teamId, count, err)
+		}
 		return nil
-	}
-	sub, err := srv.adapter.Subscription().FindActiveSubscriptionByCustomerId(ctx, customer.ID)
-	if err != nil {
-		return err
-	}
-	if sub == nil {
-		slog.Debug(
-			"no active subscription found",
-		)
-		return nil
-	}
-
-	count, err := srv.adapter.TeamMember().CountTeamMembers(ctx, &stores.TeamMemberFilter{
-		TeamIds: []uuid.UUID{teamId},
-		Active:  types.OptionalParam[bool]{IsSet: true, Value: true},
 	})
-	if err != nil {
-		return err
-	}
-	// Always send the count. The saved quantity only changes when the webhook arrives, so
-	// it can match the count while Stripe bills a different one.
-	_, err = srv.client.UpdateItemQuantity(sub.ItemID, count)
-	if err != nil {
-		slog.Error(
-			"failed to update stripe subscription quantity",
-			slog.String("team_id", teamId.String()),
-			slog.Int64("count", count),
-			slog.Int64("quantity", sub.Quantity),
-			slog.Any("error", err),
-		)
-		return err
-	}
-	return nil
 }
 
 func (srv *StripeService) Client() PaymentClient {
@@ -733,6 +722,23 @@ func (srv *StripeService) UpsertSubscriptionByIds(ctx context.Context, cutomerId
 		return err
 	}
 	return nil
+}
+
+// SavePlanCheckout implements PaymentService.
+func (srv *StripeService) SavePlanCheckout(ctx context.Context, customerID, subscriptionID string) error {
+	if err := srv.UpsertSubscriptionByIds(ctx, customerID, subscriptionID); err != nil {
+		return err
+	}
+	customer, err := srv.adapter.Customer().FindCustomer(ctx, &stores.StripeCustomerFilter{
+		Ids: []string{customerID},
+	})
+	if err != nil {
+		return err
+	}
+	if customer == nil || customer.TeamID == nil {
+		return nil
+	}
+	return srv.VerifyAndUpdateTeamSubscriptionQuantity(ctx, *customer.TeamID)
 }
 
 func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCustomerId string, priceId string) (string, error) {

@@ -40,7 +40,7 @@ func itemQuantityParams(count int64) *stripe.SubscriptionItemParams {
 
 func NewPaymentClient(bld conf.StripeConfig) *StripeClient {
 	stripe.Key = bld.ApiKey
-	// Member changes call Stripe inside a database transaction. Stripe's default of 80
+	// Seat updates call Stripe inside a database transaction. Stripe's default of 80
 	// seconds would hold the connection for too long.
 	stripe.SetHTTPClient(&http.Client{Timeout: 10 * time.Second})
 	payment := &StripeClient{config: &bld}

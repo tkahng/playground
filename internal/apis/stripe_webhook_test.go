@@ -462,6 +462,31 @@ func TestStripeWebhook_SubscriptionMode_IgnoresPaymentStatus(t *testing.T) {
 	})
 }
 
+func TestStripeWebhook_PlanCheckout_UpdatesSeats(t *testing.T) {
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := setupWebhookTestApi(t, ctx, db)
+		core.CreateProductsAndPrices(t, testApi.App)
+		owner := CreateTeamAndOwner(t, testApi.App)
+		customer, err := testApi.App.Payment().FindCustomerByTeamId(ctx, owner.Team.ID)
+		require.NoError(t, err)
+		sub := stubSubscription(t, testApi, customer.ID, "price_pro_month_usd_5000", "prod_pro")
+		// Joins while the checkout for one seat is open.
+		CreateTeamMember(t, testApi.App, &owner.Team)
+
+		require.Equal(t, http.StatusNoContent, deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeCheckoutSessionCompleted, stripe.CheckoutSession{
+			ID:           "cs_test_plan",
+			Mode:         stripe.CheckoutSessionModeSubscription,
+			Customer:     &stripe.Customer{ID: customer.ID},
+			Subscription: &stripe.Subscription{ID: sub.ID},
+		})))
+
+		items := core.ExtractTestPaymentClient(t, testApi.App).SubscriptionItems
+		require.Len(t, items, 1)
+		assert.Equal(t, "si_1", items[0].ID)
+		assert.Equal(t, int64(2), items[0].Quantity)
+	})
+}
+
 func TestStripeWebhook_SubscriptionEvent_SavesMissingPriceAndProductFirst(t *testing.T) {
 	for _, productExists := range []bool{false, true} {
 		t.Run(fmt.Sprintf("product exists: %t", productExists), func(t *testing.T) {
