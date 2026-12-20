@@ -151,14 +151,21 @@ func TestDBGamingStore_FindExpiredPendingRpsRematches(t *testing.T) {
 		store := NewDBGamingStore(db)
 		game, host, guest := mustCreateCompletedGame(t, ctx, store)
 
-		// One already-expired pending request.
-		_, err := store.CreateRpsRematchRequest(ctx, &models.RpsRematchRequest{
+		// One already-expired pending request. Backdated by the database
+		// clock so the test does not depend on the app and database clocks
+		// agreeing (TRK-161).
+		expiredReq, err := store.CreateRpsRematchRequest(ctx, &models.RpsRematchRequest{
 			OriginalGameID:     game.ID,
 			RequestingPlayerID: host.ID,
 			InvitedPlayerID:    guest.ID,
 			Status:             models.RpsRematchStatusPending,
-			ExpiresAt:          time.Now().UTC().Add(-1 * time.Second),
+			ExpiresAt:          time.Now().UTC().Add(time.Hour),
 		})
+		require.NoError(t, err)
+		_, err = db.Exec(ctx,
+			"UPDATE gaming.rps_rematch_requests SET expires_at = clock_timestamp() - interval '5 seconds' WHERE id = $1",
+			expiredReq.ID,
+		)
 		require.NoError(t, err)
 
 		// One not-yet-expired pending request — needs a different game.
