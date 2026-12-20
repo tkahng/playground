@@ -21,6 +21,11 @@ export function AuthGuard() {
   }, [checkAuth, getOrRefreshToken, location, user]);
 
   if (!user) {
+    // This guard stays mounted until the sign-in page has loaded. Redirecting
+    // again from there would nest redirect_to forever.
+    if (pathname === "/signin" || pathname === "/signup") {
+      return null;
+    }
     const redirectTo = pathname + (location.searchStr || "");
     if (pathname.startsWith("/team-invitation")) {
       return (
