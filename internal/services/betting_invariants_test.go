@@ -186,20 +186,22 @@ func TestBettingInvariant_MultiGame_TotalSystemConservation(t *testing.T) {
 			}
 		}
 
-		// Game 5: expires (100 pt bet) — a negative DurationSeconds means already expired
+		// Game 5: expires (100 pt bet) — backdated in the database so the
+		// expiry is in the past by the database clock (TRK-161).
 		{
 			p := pairs[5]
-			_, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
+			expiring, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
 				RequestingPlayerID:   p.host.ID,
 				InvitedPlayerID:      p.guest.ID,
 				RequestingPlayerMove: models.RpsParticipantMoveRock,
-				DurationSeconds:      -60,
+				DurationSeconds:      GameDurationSeconds,
 				BetAmount:            betPtr(100),
 				HostUserID:           p.host.UserID,
 			})
 			if err != nil {
 				t.Fatalf("game5 RequestGame: %v", err)
 			}
+			expireGameInDb(t, ctx, db, expiring.RpsGame.ID)
 		}
 		if _, err := rpsService.ExpireGamesAndRefundBets(ctx); err != nil {
 			t.Fatalf("ExpireGamesAndRefundBets: %v", err)
@@ -350,17 +352,18 @@ func TestBettingInvariant_EscrowNetsZeroAfterEachGame(t *testing.T) {
 		// Game 3: expired — escrow must return to start after sweep.
 		{
 			h, g := makePlayerPair("ezg3")
-			_, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
+			expiring, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
 				RequestingPlayerID:   h.ID,
 				InvitedPlayerID:      g.ID,
 				RequestingPlayerMove: models.RpsParticipantMoveRock,
-				DurationSeconds:      -60,
+				DurationSeconds:      GameDurationSeconds,
 				BetAmount:            betPtr(100),
 				HostUserID:           h.UserID,
 			})
 			if err != nil {
 				t.Fatalf("game3 RequestGame: %v", err)
 			}
+			expireGameInDb(t, ctx, db, expiring.RpsGame.ID)
 			if n, err := rpsService.ExpireGamesAndRefundBets(ctx); err != nil {
 				t.Fatalf("game3 ExpireGamesAndRefundBets: %v", err)
 			} else if n != 1 {
@@ -451,17 +454,18 @@ func TestBettingInvariant_NoOrphanPendingAfterAllPaths(t *testing.T) {
 		// Path 3: expired.
 		{
 			h, g := makePlayerPair("orp3")
-			_, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
+			expiring, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
 				RequestingPlayerID:   h.ID,
 				InvitedPlayerID:      g.ID,
 				RequestingPlayerMove: models.RpsParticipantMoveRock,
-				DurationSeconds:      -60,
+				DurationSeconds:      GameDurationSeconds,
 				BetAmount:            betPtr(100),
 				HostUserID:           h.UserID,
 			})
 			if err != nil {
 				t.Fatalf("path3 RequestGame: %v", err)
 			}
+			expireGameInDb(t, ctx, db, expiring.RpsGame.ID)
 			if n, err := rpsService.ExpireGamesAndRefundBets(ctx); err != nil {
 				t.Fatalf("path3 ExpireGamesAndRefundBets: %v", err)
 			} else if n != 1 {

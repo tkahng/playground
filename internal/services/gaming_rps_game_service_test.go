@@ -12,6 +12,21 @@ import (
 	"github.com/tkahng/playground/internal/testdb"
 )
 
+// expireGameInDb sets a game's expiry a few seconds in the past, according to
+// the database clock. Tests that need an already-expired game use this instead
+// of DurationSeconds: 0, because a game expiring "now" by the app clock is not
+// yet expired when the database clock is slightly behind (TRK-161).
+func expireGameInDb(t *testing.T, ctx context.Context, db database.Dbx, gameID uuid.UUID) {
+	t.Helper()
+	_, err := db.Exec(ctx,
+		"UPDATE gaming.rps_games SET expires_at = clock_timestamp() - interval '5 seconds' WHERE id = $1",
+		gameID,
+	)
+	if err != nil {
+		t.Fatalf("expireGameInDb: %v", err)
+	}
+}
+
 func TestDbRpsGameService_RequestGame_Success(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
@@ -199,12 +214,13 @@ func TestDbRpsGameService_RespondToGameRequest_Fail_Expired(t *testing.T) {
 			RequestingPlayerID:   player1.ID,
 			InvitedPlayerID:      player2.ID,
 			RequestingPlayerMove: models.RpsParticipantMovePaper,
-			DurationSeconds:      -60,
+			DurationSeconds:      GameDurationSeconds,
 		}
 		game, err := rpsService.RequestGame(ctx, requestInput)
 		if err != nil {
 			t.Fatalf("RequestGame() error = %v", err)
 		}
+		expireGameInDb(t, ctx, db, game.RpsGame.ID)
 		respondInput := &GameRequestResponse{
 			InvitedPlayerID: player2.ID,
 			GameID:          game.RpsGame.ID,
@@ -389,15 +405,16 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_IgnoresNoBetGames(t *testing.
 		player2 := stores.MustCreatePlayer(t, ctx, adapter.Gaming(), stores.WithPlayerEmail("nobet_p2@example.com"))
 
 		// Game with no bet, expired.
-		_, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
+		noBetGame, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
 			RequestingPlayerID:   player1.ID,
 			InvitedPlayerID:      player2.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      -60,
+			DurationSeconds:      GameDurationSeconds,
 		})
 		if err != nil {
 			t.Fatalf("RequestGame() error = %v", err)
 		}
+		expireGameInDb(t, ctx, db, noBetGame.RpsGame.ID)
 
 		processed, err := rpsService.ExpireGamesAndRefundBets(ctx)
 		if err != nil {
@@ -435,13 +452,14 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_RefundsBothEscrows(t *testing
 			RequestingPlayerID:   host.ID,
 			InvitedPlayerID:      guest.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      -60,
+			DurationSeconds:      GameDurationSeconds,
 			BetAmount:            &betAmount,
 			HostUserID:           host.UserID,
 		})
 		if err != nil {
 			t.Fatalf("RequestGame() error = %v", err)
 		}
+		expireGameInDb(t, ctx, db, game.RpsGame.ID)
 
 		// Manually create a guest pending escrow (normally impossible on a pending game)
 		// and inject it onto the game row to simulate the edge-case state.
@@ -472,6 +490,8 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_RefundsBothEscrows(t *testing
 		if _, err := adapter.Gaming().UpdateRpsGame(ctx, game.RpsGame); err != nil {
 			t.Fatalf("UpdateRpsGame() inject guest transfer error = %v", err)
 		}
+		// Backdate after the update: saving the row may overwrite expires_at.
+		expireGameInDb(t, ctx, db, game.RpsGame.ID)
 
 		// Confirm both escrows are held.
 		hostAvail, _ := ledger.GetUserAvailableBalance(ctx, *host.UserID)
@@ -544,25 +564,27 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_ContinuesOnPerGameError(t *te
 			RequestingPlayerID:   hostA.ID,
 			InvitedPlayerID:      guestA.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      -60,
+			DurationSeconds:      GameDurationSeconds,
 			BetAmount:            &betAmount,
 			HostUserID:           hostA.UserID,
 		})
 		if err != nil {
 			t.Fatalf("RequestGame A error = %v", err)
 		}
+		expireGameInDb(t, ctx, db, gameA.RpsGame.ID)
 
 		gameB, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
 			RequestingPlayerID:   hostB.ID,
 			InvitedPlayerID:      guestB.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      -60,
+			DurationSeconds:      GameDurationSeconds,
 			BetAmount:            &betAmount,
 			HostUserID:           hostB.UserID,
 		})
 		if err != nil {
 			t.Fatalf("RequestGame B error = %v", err)
 		}
+		expireGameInDb(t, ctx, db, gameB.RpsGame.ID)
 
 		// Pre-void game A's escrow to force a per-game sweep failure.
 		if err := betting.RefundHostBet(ctx, *gameA.RpsGame.HostBetTransferID); err != nil {
