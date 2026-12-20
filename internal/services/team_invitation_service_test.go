@@ -78,7 +78,8 @@ func TestInvitationService_CheckValidInvitation_ExpiredInvitation(t *testing.T) 
 }
 
 func TestInvitationService_AcceptInvitation_FailedSaveLeavesNoSeatJob(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	// Separate connections, so a job saved outside the transaction would stay.
+	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		jobService := services.NewJobServiceDecorator(jobs.NewDbJobManager(db))
 		service := services.NewInvitationService(adapter, conf.EnvConfig{}, jobService)
