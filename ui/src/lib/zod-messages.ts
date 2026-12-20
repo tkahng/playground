@@ -18,11 +18,15 @@ z.config({
         if (issue.origin === "array")
           return `Array must contain at least ${issue.minimum} element(s)`;
         if (issue.origin === "number" || issue.origin === "int")
-          return `Number must be greater than or equal to ${issue.minimum}`;
+          return `Number must be greater than ${issue.inclusive ? "or equal to " : ""}${issue.minimum}`;
         return undefined;
       case "too_big":
         if (issue.origin === "string")
           return `String must contain at most ${issue.maximum} character(s)`;
+        if (issue.origin === "array")
+          return `Array must contain at most ${issue.maximum} element(s)`;
+        if (issue.origin === "number" || issue.origin === "int")
+          return `Number must be less than ${issue.inclusive ? "or equal to " : ""}${issue.maximum}`;
         return undefined;
       default:
         return undefined;
