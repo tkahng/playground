@@ -139,7 +139,7 @@ func TestFilesystem_DeleteObject(t *testing.T) {
 
 func TestFilesystem_ServedContentType(t *testing.T) {
 	skipIfShort(t)
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		const binary = "application/octet-stream"
 		html := []byte("<!DOCTYPE html><html><script>alert(1)</script></html>")
 		svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)
@@ -225,7 +225,7 @@ func TestFilesystem_PutNewFileFromURL_Name(t *testing.T) {
 	}))
 	defer source.Close()
 
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		for path, want := range map[string]string{
 			"/a/photo.png?w=200": "photo.png",
 			"/":                  "download",
