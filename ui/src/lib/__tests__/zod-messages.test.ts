@@ -8,6 +8,7 @@ const message = (schema: z.ZodType, value: unknown) =>
 describe("default form messages", () => {
   it.each([
     [z.string(), undefined, "Required"],
+    [z.enum(["todo", "done"]), undefined, "Required"],
     [z.string().min(1), "", "String must contain at least 1 character(s)"],
     [z.string().max(3), "abcd", "String must contain at most 3 character(s)"],
     [z.array(z.string()).min(1), [], "Array must contain at least 1 element(s)"],

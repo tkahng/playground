@@ -10,6 +10,8 @@ z.config({
         if (issue.expected === "int") return "Must be a whole number";
         if (issue.expected === "number") return "Must be a number";
         return undefined;
+      case "invalid_value":
+        return issue.input === undefined ? "Required" : undefined;
       case "too_small":
         if (issue.origin === "string")
           return `String must contain at least ${issue.minimum} character(s)`;
