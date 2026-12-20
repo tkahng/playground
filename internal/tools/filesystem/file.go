@@ -6,7 +6,7 @@ type FileDto struct {
 	ID           uuid.UUID
 	StorageKey   string // full bucket path, e.g. "media/uuid.jpg"
 	PublicURL    string // stable public URL stored at upload time
-	MimeType     string
+	MimeType     string // type the file is served as, not always the detected type
 	Size         int64
 	OriginalName string
 	Extension    string
