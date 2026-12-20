@@ -279,6 +279,7 @@ func (api *Api) TeamTaskProjectCreateWithAiBind(humaApi huma.API) {
 			}},
 			Middlewares: humamiddleware.HumaChiMiddlewares(
 				middleware.RequireTeamInfo(),
+				middleware.RequireTeamPermission(api.App(), shared.TeamPermissionProjectsCreate),
 			),
 		},
 		func(ctx context.Context, input *TaskProjectCreateWithAiInput) (*struct {

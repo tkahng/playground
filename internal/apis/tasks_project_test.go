@@ -393,11 +393,10 @@ func TestApi_TeamTaskProjectPermissions(t *testing.T) {
 			},
 		},
 		{
-			Name:            "fail: member cannot update project",
-			Method:          http.MethodPut,
-			URL:             "/task-projects/{task-project-id}",
-			ExpectedStatus:  http.StatusForbidden,
-			ExpectedContent: []string{"Forbidden"},
+			Name:           "success: member can update project",
+			Method:         http.MethodPut,
+			URL:            "/task-projects/{task-project-id}",
+			ExpectedStatus: http.StatusNoContent,
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 				owner := core.CreateUserWithOptions(t, app, core.UserWithVerifiedNow())
 				team1 := core.CreateTeamAndMemberWithOptions(t, app, &owner.User)
@@ -415,11 +414,10 @@ func TestApi_TeamTaskProjectPermissions(t *testing.T) {
 			},
 		},
 		{
-			Name:            "fail: member cannot delete project",
-			Method:          http.MethodDelete,
-			URL:             "/task-projects/{task-project-id}",
-			ExpectedStatus:  http.StatusForbidden,
-			ExpectedContent: []string{"Forbidden"},
+			Name:           "success: member can delete project",
+			Method:         http.MethodDelete,
+			URL:            "/task-projects/{task-project-id}",
+			ExpectedStatus: http.StatusNoContent,
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 				owner := core.CreateUserWithOptions(t, app, core.UserWithVerifiedNow())
 				team1 := core.CreateTeamAndMemberWithOptions(t, app, &owner.User)

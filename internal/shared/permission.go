@@ -50,6 +50,8 @@ var (
 		},
 		string(models.TeamMemberRoleMember): {
 			TeamPermissionProjectsCreate,
+			TeamPermissionProjectsManage,
+			TeamPermissionProjectsDelete,
 			TeamPermissionTasksCreate,
 			TeamPermissionTasksEdit,
 			TeamPermissionTasksAssign,

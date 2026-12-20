@@ -3,16 +3,20 @@ package apis_test
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
 )
 
@@ -106,6 +110,91 @@ func TestApi_TeamRoles_ViewProjects(t *testing.T) {
 					res := f.do(t, user, http.MethodGet, path, nil)
 					assert.Equal(t, http.StatusForbidden, res.Code, path)
 				}
+			})
+		}
+	})
+}
+
+func TestApi_TeamRoles_EditAndDeleteProjects(t *testing.T) {
+	withTeamRoles(t, func(ctx context.Context, db database.Dbx, f *teamRoleFixture) {
+		tasks := f.api.App.Adapter().Task()
+		update := stores.UpdateTaskProjectBaseDTO{Name: "Renamed", Status: models.TaskProjectStatusInProgress}
+
+		allowed := []struct {
+			name    string
+			user    *models.TeamInfoModel
+			creator *models.TeamInfoModel
+		}{
+			{"owner with a project of a member", f.owner, f.member},
+			{"member with a project of the owner", f.member, f.owner},
+			{"member with their own project", f.member, f.member},
+		}
+		for _, tt := range allowed {
+			t.Run(tt.name, func(t *testing.T) {
+				project, _ := f.createProject(t, ctx, tt.creator)
+				path := fmt.Sprintf("/task-projects/%s", project.ID)
+
+				res := f.do(t, tt.user, http.MethodPut, path, update)
+				require.Equal(t, http.StatusNoContent, res.Code, res.Body.String())
+				found, err := tasks.FindTaskProjectByID(ctx, project.ID)
+				require.NoError(t, err)
+				require.NotNil(t, found)
+				assert.Equal(t, "Renamed", found.Name)
+				assert.Equal(t, models.TaskProjectStatusInProgress, found.Status)
+
+				res = f.do(t, tt.user, http.MethodDelete, path, nil)
+				require.Equal(t, http.StatusNoContent, res.Code, res.Body.String())
+				found, err = tasks.FindTaskProjectByID(ctx, project.ID)
+				require.NoError(t, err)
+				assert.Nil(t, found)
+			})
+		}
+
+		refused := map[string]*models.TeamInfoModel{"guest": f.guest, "outsider": f.outsider, "former member": f.formerMember}
+		for name, user := range refused {
+			t.Run(name+" is refused", func(t *testing.T) {
+				path := fmt.Sprintf("/task-projects/%s", f.project.ID)
+				assert.Equal(t, http.StatusForbidden, f.do(t, user, http.MethodPut, path, update).Code)
+				assert.Equal(t, http.StatusForbidden, f.do(t, user, http.MethodDelete, path, nil).Code)
+
+				found, err := tasks.FindTaskProjectByID(ctx, f.project.ID)
+				require.NoError(t, err)
+				require.NotNil(t, found)
+				assert.Equal(t, f.project.Name, found.Name)
+			})
+		}
+	})
+}
+
+// The daily token count is stubbed to be used up, so no request gets as far as the AI service.
+func TestApi_TeamRoles_CreateProjectWithAi(t *testing.T) {
+	withTeamRoles(t, func(ctx context.Context, db database.Dbx, f *teamRoleFixture) {
+		adapter, ok := f.api.App.Adapter().(*stores.StorageAdapterDecorator)
+		require.True(t, ok)
+		quotaChecks := 0
+		adapter.AiUsageFunc.GetDailyTokensByTeamFunc = func(context.Context, uuid.UUID, time.Time) (int64, error) {
+			quotaChecks++
+			return math.MaxInt64, nil
+		}
+
+		tests := []struct {
+			name        string
+			user        *models.TeamInfoModel
+			status      int
+			quotaChecks int
+		}{
+			{"owner reaches the quota check", f.owner, http.StatusTooManyRequests, 1},
+			{"member reaches the quota check", f.member, http.StatusTooManyRequests, 1},
+			{"guest is refused before the quota check", f.guest, http.StatusForbidden, 0},
+			{"outsider is refused before the quota check", f.outsider, http.StatusForbidden, 0},
+			{"former member is refused before the quota check", f.formerMember, http.StatusForbidden, 0},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				quotaChecks = 0
+				res := f.do(t, tt.user, http.MethodPost, fmt.Sprintf("/teams/%s/task-projects/ai", f.owner.Team.ID), apis.TaskProjectCreateWithAiDto{Input: "plan a trip"})
+				assert.Equal(t, tt.status, res.Code, res.Body.String())
+				assert.Equal(t, tt.quotaChecks, quotaChecks)
 			})
 		}
 	})
