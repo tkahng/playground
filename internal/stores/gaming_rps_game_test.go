@@ -17,6 +17,7 @@ import (
 )
 
 func TestDBGamingStore_BetTransferIDs_MustBeUnique(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		ledgerStore := NewDBLedgerStore(db)
@@ -70,6 +71,7 @@ func TestDBGamingStore_BetTransferIDs_MustBeUnique(t *testing.T) {
 }
 
 func TestDBGamingStore_CreateRpsGame(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		statusSelector := test.NewRandomeSelector(models.RpsGameStatusPending, models.RpsGameStatusCancelled, models.RpsGameStatusCompleted)
@@ -100,6 +102,7 @@ func TestDBGamingStore_CreateRpsGame(t *testing.T) {
 }
 
 func TestDBGamingStore_UpdateRpsGame(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		statusSelector := test.NewRandomeSelector(models.RpsGameStatusPending, models.RpsGameStatusCancelled, models.RpsGameStatusCompleted)
@@ -149,6 +152,7 @@ func TestDBGamingStore_UpdateRpsGame(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsGame_ByIds(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		games := []*models.RpsGame{
@@ -261,6 +265,7 @@ func TestDBGamingStore_FindRpsGame_ByIds(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsGame_ByStatus(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		games := []*models.RpsGame{
@@ -373,6 +378,7 @@ func TestDBGamingStore_FindRpsGame_ByStatus(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsGame_ByCompletedAt(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		now := time.Now().UTC()
 		gameStore := NewDBGamingStore(db)
@@ -531,6 +537,7 @@ func TestDBGamingStore_FindRpsGame_ByCompletedAt(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsGame_ByExpiresAt(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		now := time.Now().UTC()
 		gameStore := NewDBGamingStore(db)

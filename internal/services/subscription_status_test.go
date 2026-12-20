@@ -29,6 +29,7 @@ func upsertSubscription(t *testing.T, adapter stores.StorageAdapterInterface, cu
 }
 
 func TestSubscriptionStatusRules(t *testing.T) {
+	t.Parallel()
 	const proLimit = int64(77_000)
 	past, future := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
 	tests := []struct {

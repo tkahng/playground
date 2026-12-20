@@ -13,6 +13,7 @@ import (
 )
 
 func TestFindPendingGamesExpiringWithin(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		now := time.Now().UTC()

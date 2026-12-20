@@ -13,6 +13,7 @@ import (
 )
 
 func TestTxManagerImpl_RunInTxCtx(t *testing.T) {
+	t.Parallel()
 	t.Run("test transaction manager succeed in creating user and account", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			store := stores.NewTxManager(db)

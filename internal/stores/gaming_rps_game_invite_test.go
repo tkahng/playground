@@ -14,6 +14,7 @@ import (
 )
 
 func TestDBGamingStore_CreateRpsGameInvitation(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		game, err := gameStore.CreateRpsGame(ctx, &models.RpsGame{
@@ -62,6 +63,7 @@ func TestDBGamingStore_CreateRpsGameInvitation(t *testing.T) {
 }
 
 func TestDBGamingStore_UpdateRpsGameInvitation(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		game, err := gameStore.CreateRpsGame(ctx, &models.RpsGame{
@@ -117,6 +119,7 @@ func TestDBGamingStore_UpdateRpsGameInvitation(t *testing.T) {
 }
 
 func TestDBGamingStore_DeleteRpsGameInvitation(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		game, err := gameStore.CreateRpsGame(ctx, &models.RpsGame{
@@ -177,6 +180,7 @@ func TestDBGamingStore_DeleteRpsGameInvitation(t *testing.T) {
 }
 
 func TestRpsGameInvitesSort(t *testing.T) {
+	t.Parallel()
 	tests := []struct{ sortBy, sortOrder, want string }{
 		{"expires_at", "asc", "SELECT * FROM gaming.rps_game_invites ORDER BY expires_at ASC"},
 		{"email", "asc", "SELECT * FROM gaming.rps_game_invites"},

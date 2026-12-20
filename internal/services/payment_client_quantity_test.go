@@ -15,6 +15,7 @@ import (
 )
 
 func TestItemQuantityParams(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		status models.StripeSubscriptionStatus
 		want   *string
@@ -41,6 +42,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 // The seat job retries by itself. Retries inside one attempt would use up the job's time limit.
 func TestStripeClient_UpdateItemQuantity_TriesOnce(t *testing.T) {
+	t.Parallel()
 	transport := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = transport })
 	requests := 0
@@ -56,6 +58,7 @@ func TestStripeClient_UpdateItemQuantity_TriesOnce(t *testing.T) {
 }
 
 func TestStripeClient_UpdateItemQuantity_StopsWithContext(t *testing.T) {
+	t.Parallel()
 	transport := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = transport })
 	ctx, cancel := context.WithCancel(t.Context())

@@ -19,6 +19,7 @@ import (
 )
 
 func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
+	t.Parallel()
 	// deleteDuring starts the deletion while change is done but not committed yet.
 	deleteDuring := func(t *testing.T, ctx context.Context, adapter *stores.StorageAdapterDecorator, service services.UserService, userID uuid.UUID, change func(txCtx context.Context) error) error {
 		deleted := make(chan error, 1)

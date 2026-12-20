@@ -12,6 +12,7 @@ import (
 )
 
 func TestIsHouseEnabled_DefaultsToTrue(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		metadata []byte
@@ -33,6 +34,7 @@ func TestIsHouseEnabled_DefaultsToTrue(t *testing.T) {
 }
 
 func TestSetHouseEnabled_RoundTrip(t *testing.T) {
+	t.Parallel()
 	meta := []byte("{}")
 
 	disabled, err := SetHouseEnabled(meta, false)
@@ -53,6 +55,7 @@ func TestSetHouseEnabled_RoundTrip(t *testing.T) {
 }
 
 func TestChallengeHouse_Forbidden_WhenDisabled(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
@@ -77,6 +80,7 @@ func TestChallengeHouse_Forbidden_WhenDisabled(t *testing.T) {
 }
 
 func TestGetHousePlayerStats_ErrorWhenNotSeeded(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -93,6 +97,7 @@ func TestGetHousePlayerStats_ErrorWhenNotSeeded(t *testing.T) {
 }
 
 func TestGetHousePlayerStats_Empty(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		if err := SeedHousePlayer(ctx, adapter); err != nil {
@@ -113,6 +118,7 @@ func TestGetHousePlayerStats_Empty(t *testing.T) {
 }
 
 func TestGetHousePlayerStats_AfterGames(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
@@ -154,6 +160,7 @@ func TestGetHousePlayerStats_AfterGames(t *testing.T) {
 }
 
 func TestGetHousePlayerStats_WithBets(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)

@@ -12,6 +12,7 @@ import (
 )
 
 func TestBettingService_PotConservation_HostWins(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -87,6 +88,7 @@ func TestBettingService_PotConservation_HostWins(t *testing.T) {
 }
 
 func TestBettingService_PotConservation_GuestWins(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -162,6 +164,7 @@ func TestBettingService_PotConservation_GuestWins(t *testing.T) {
 }
 
 func TestBettingService_PotConservation_Tie(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -237,6 +240,7 @@ func TestBettingService_PotConservation_Tie(t *testing.T) {
 }
 
 func TestBettingService_PotConservation_BothVoided(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -335,6 +339,7 @@ func TestBettingService_PotConservation_BothVoided(t *testing.T) {
 }
 
 func TestBettingService_EnsureGuestCanAffordBet_UsesAvailableBalance(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -375,6 +380,7 @@ func TestBettingService_EnsureGuestCanAffordBet_UsesAvailableBalance(t *testing.
 }
 
 func TestBettingService_PlaceGuestAndSettle_RejectsDoubleSettlement(t *testing.T) {
+	t.Parallel()
 
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)

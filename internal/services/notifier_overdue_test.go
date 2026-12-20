@@ -22,6 +22,7 @@ func newTestNotifier(adapter stores.StorageAdapterInterface) services.Notifier {
 }
 
 func TestNotifyTaskOverdue_SkipsCompletedTask(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)
@@ -61,6 +62,7 @@ func TestNotifyTaskOverdue_SkipsCompletedTask(t *testing.T) {
 }
 
 func TestNotifyTaskOverdue_SkipsNotYetOverdue(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)
@@ -100,6 +102,7 @@ func TestNotifyTaskOverdue_SkipsNotYetOverdue(t *testing.T) {
 }
 
 func TestNotifyTaskOverdue_NotifiesAssigneeReporterCreator(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)

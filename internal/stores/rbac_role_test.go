@@ -98,6 +98,7 @@ func TestListRoles(t *testing.T) {
 }
 
 func TestCountRoles(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, tx database.Dbx) {
 		rbacstore := stores.NewDbRBACStore(tx)
@@ -171,6 +172,7 @@ func TestCountRoles(t *testing.T) {
 }
 
 func TestLoadRolePermissions(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		rbacStore := stores.NewDbRBACStore(dbxx)

@@ -61,6 +61,7 @@ func makeJob() *jobs.Job[RpsGameExpiryJobArgs] {
 // --- RpsGameExpiryWorker.Work ---
 
 func TestRpsGameExpiryWorker_Work_Success_ReEnqueues(t *testing.T) {
+	t.Parallel()
 	svc := &mockRpsGameService{processed: 3}
 	enq := &mockEnqueuer{}
 	worker := NewRpsGameExpiryWorker(svc, enq)
@@ -104,6 +105,7 @@ func TestRpsGameExpiryWorker_Work_Success_ReEnqueues(t *testing.T) {
 }
 
 func TestRpsGameExpiryWorker_Work_ZeroProcessed_StillReEnqueues(t *testing.T) {
+	t.Parallel()
 	svc := &mockRpsGameService{processed: 0}
 	enq := &mockEnqueuer{}
 	worker := NewRpsGameExpiryWorker(svc, enq)
@@ -119,6 +121,7 @@ func TestRpsGameExpiryWorker_Work_ZeroProcessed_StillReEnqueues(t *testing.T) {
 }
 
 func TestRpsGameExpiryWorker_Work_ServiceError_DoesNotReEnqueue(t *testing.T) {
+	t.Parallel()
 	svc := &mockRpsGameService{err: errors.New("db down")}
 	enq := &mockEnqueuer{}
 	worker := NewRpsGameExpiryWorker(svc, enq)
@@ -138,6 +141,7 @@ func TestRpsGameExpiryWorker_Work_ServiceError_DoesNotReEnqueue(t *testing.T) {
 }
 
 func TestRpsGameExpiryWorker_Work_EnqueueError_DoesNotSurfaceError(t *testing.T) {
+	t.Parallel()
 	// If re-enqueue fails, Work should still return nil — the current sweep succeeded.
 	// The seed on next startup will recover the schedule.
 	svc := &mockRpsGameService{processed: 1}
@@ -152,6 +156,7 @@ func TestRpsGameExpiryWorker_Work_EnqueueError_DoesNotSurfaceError(t *testing.T)
 // --- SeedRpsGameExpiryJob ---
 
 func TestSeedRpsGameExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		manager := jobs.NewDbJobManager(db)
 
@@ -181,6 +186,7 @@ func TestSeedRpsGameExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
 }
 
 func TestSeedRpsGameExpiryJob_Idempotent(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		manager := jobs.NewDbJobManager(db)
 

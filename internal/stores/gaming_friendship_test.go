@@ -15,6 +15,7 @@ import (
 )
 
 func TestDBGamingStore_CreateUpdateFindCount(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		// init
 		gamingStore := NewDBGamingStore(db)
@@ -252,6 +253,7 @@ func TestDBGamingStore_CreateUpdateFindCount(t *testing.T) {
 }
 
 func TestFriendshipFilter_PlayerPair(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gs := NewDBGamingStore(db)
 		a := MustCreatePlayer(t, ctx, gs, WithPlayerEmail("pair_a@example.com"))
@@ -309,6 +311,7 @@ func TestFriendshipFilter_PlayerPair(t *testing.T) {
 }
 
 func TestFriendshipFilter_CreatedAfter(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gs := NewDBGamingStore(db)
 		a := MustCreatePlayer(t, ctx, gs, WithPlayerEmail("ca_a@example.com"))

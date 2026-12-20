@@ -16,6 +16,7 @@ import (
 )
 
 func TestPoller_Run(t *testing.T) {
+	t.Parallel()
 	testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 		t.Run("Poller.Run", func(t *testing.T) {
 			wg := &sync.WaitGroup{}
@@ -63,6 +64,7 @@ func (removedJobArgs) Kind() string { return "removed_job" }
 
 // A job kind can be removed while jobs of that kind are still queued.
 func TestPoller_JobWithoutWorkerDoesNotStopOthers(t *testing.T) {
+	t.Parallel()
 	testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 		testJobs := setupJobs(dbx)
 		worked := false
@@ -98,6 +100,7 @@ func TestPoller_JobWithoutWorkerDoesNotStopOthers(t *testing.T) {
 
 // A job that uses up its time limit still has to save its result, or it stays stuck.
 func TestPoller_TimedOutJobIsRetried(t *testing.T) {
+	t.Parallel()
 	testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 		testJobs := setupJobs(dbx)
 		testJobs.Worker.WorkFunc = func(ctx context.Context, job *Job[EmailJobArgs]) error {
@@ -117,6 +120,7 @@ func TestPoller_TimedOutJobIsRetried(t *testing.T) {
 }
 
 func TestPoller_RunsStuckJob(t *testing.T) {
+	t.Parallel()
 	testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 		testJobs := setupJobs(dbx)
 		worked := false

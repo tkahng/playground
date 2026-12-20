@@ -14,6 +14,7 @@ import (
 )
 
 func TestNotificationStore_CreateNotification(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := stores.NewDbNotificationStore(db)
 
@@ -32,6 +33,7 @@ func TestNotificationStore_CreateNotification(t *testing.T) {
 }
 
 func TestNotificationStore_CreateManyNotifications(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := stores.NewDbNotificationStore(db)
 

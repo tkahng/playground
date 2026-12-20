@@ -9,6 +9,7 @@ import (
 )
 
 func TestRanksForMove(t *testing.T) {
+	t.Parallel()
 	moved, a, b, c := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	column := func(ranks ...float64) []*models.Task {
 		tasks := []*models.Task{}

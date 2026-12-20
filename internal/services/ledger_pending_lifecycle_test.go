@@ -42,6 +42,7 @@ func setupPendingTransfer(t *testing.T, ctx context.Context, adapter stores.Stor
 }
 
 func TestLedgerService_PostPendingTransfer_AlreadyPosted_ReturnsError(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -78,6 +79,7 @@ func TestLedgerService_PostPendingTransfer_AlreadyPosted_ReturnsError(t *testing
 }
 
 func TestLedgerService_PostPendingTransfer_AlreadyVoided_ReturnsError(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -114,6 +116,7 @@ func TestLedgerService_PostPendingTransfer_AlreadyVoided_ReturnsError(t *testing
 }
 
 func TestLedgerService_VoidPendingTransfer_AlreadyVoided_ReturnsError(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -150,6 +153,7 @@ func TestLedgerService_VoidPendingTransfer_AlreadyVoided_ReturnsError(t *testing
 }
 
 func TestLedgerService_VoidPendingTransfer_AlreadyPosted_ReturnsError(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)

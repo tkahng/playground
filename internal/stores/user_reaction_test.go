@@ -43,6 +43,7 @@ func TestDbUserReactionStore_CountUserReactions(t *testing.T) {
 }
 
 func TestNewDbUserReactionStore(t *testing.T) {
+	t.Parallel()
 	type args struct {
 		db database.Dbx
 	}

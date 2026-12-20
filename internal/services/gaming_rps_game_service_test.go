@@ -199,7 +199,7 @@ func TestDbRpsGameService_RespondToGameRequest_Fail_Expired(t *testing.T) {
 			RequestingPlayerID:   player1.ID,
 			InvitedPlayerID:      player2.ID,
 			RequestingPlayerMove: models.RpsParticipantMovePaper,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 		}
 		game, err := rpsService.RequestGame(ctx, requestInput)
 		if err != nil {
@@ -393,7 +393,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_IgnoresNoBetGames(t *testing.
 			RequestingPlayerID:   player1.ID,
 			InvitedPlayerID:      player2.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 		})
 		if err != nil {
 			t.Fatalf("RequestGame() error = %v", err)
@@ -435,7 +435,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_RefundsBothEscrows(t *testing
 			RequestingPlayerID:   host.ID,
 			InvitedPlayerID:      guest.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 			BetAmount:            &betAmount,
 			HostUserID:           host.UserID,
 		})
@@ -544,7 +544,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_ContinuesOnPerGameError(t *te
 			RequestingPlayerID:   hostA.ID,
 			InvitedPlayerID:      guestA.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 			BetAmount:            &betAmount,
 			HostUserID:           hostA.UserID,
 		})
@@ -556,7 +556,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_ContinuesOnPerGameError(t *te
 			RequestingPlayerID:   hostB.ID,
 			InvitedPlayerID:      guestB.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 			BetAmount:            &betAmount,
 			HostUserID:           hostB.UserID,
 		})

@@ -186,14 +186,14 @@ func TestBettingInvariant_MultiGame_TotalSystemConservation(t *testing.T) {
 			}
 		}
 
-		// Game 5: expires (100 pt bet) — DurationSeconds:0 means expires immediately
+		// Game 5: expires (100 pt bet) — a negative DurationSeconds means already expired
 		{
 			p := pairs[5]
 			_, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
 				RequestingPlayerID:   p.host.ID,
 				InvitedPlayerID:      p.guest.ID,
 				RequestingPlayerMove: models.RpsParticipantMoveRock,
-				DurationSeconds:      0,
+				DurationSeconds:      -60,
 				BetAmount:            betPtr(100),
 				HostUserID:           p.host.UserID,
 			})
@@ -354,7 +354,7 @@ func TestBettingInvariant_EscrowNetsZeroAfterEachGame(t *testing.T) {
 				RequestingPlayerID:   h.ID,
 				InvitedPlayerID:      g.ID,
 				RequestingPlayerMove: models.RpsParticipantMoveRock,
-				DurationSeconds:      0,
+				DurationSeconds:      -60,
 				BetAmount:            betPtr(100),
 				HostUserID:           h.UserID,
 			})
@@ -455,7 +455,7 @@ func TestBettingInvariant_NoOrphanPendingAfterAllPaths(t *testing.T) {
 				RequestingPlayerID:   h.ID,
 				InvitedPlayerID:      g.ID,
 				RequestingPlayerMove: models.RpsParticipantMoveRock,
-				DurationSeconds:      0,
+				DurationSeconds:      -60,
 				BetAmount:            betPtr(100),
 				HostUserID:           h.UserID,
 			})

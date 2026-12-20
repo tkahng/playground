@@ -15,6 +15,7 @@ import (
 )
 
 func TestTokenStore_CRUD(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		userStore := stores.NewDbUserStore(dbxx)

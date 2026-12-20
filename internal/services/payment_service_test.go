@@ -21,6 +21,7 @@ import (
 )
 
 func TestStripeService_CreateTeamCustomer(t *testing.T) {
+	t.Parallel()
 	t.Run("success", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			// init
@@ -77,6 +78,7 @@ func TestStripeService_CreateTeamCustomer(t *testing.T) {
 }
 
 func TestStripeService_CreateUserCustomer(t *testing.T) {
+	t.Parallel()
 	// ctx := context.Background()
 	// user := &models.User{ID: uuid.New(), Email: "user@example.com", Name: types.Pointer("User Name")}
 	// customer := &stripe.Customer{ID: "cus_456", Email: user.Email}
@@ -130,6 +132,7 @@ func TestStripeService_CreateUserCustomer(t *testing.T) {
 }
 
 func TestStripeService_FindOrCreateUserCustomer(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
@@ -151,6 +154,7 @@ func TestStripeService_FindOrCreateUserCustomer(t *testing.T) {
 }
 
 func TestStripeService_CreateCheckoutSession_RejectsUserCustomer(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
@@ -174,6 +178,7 @@ func TestStripeService_CreateCheckoutSession_RejectsUserCustomer(t *testing.T) {
 }
 
 func TestStripeService_FindCustomerByTeam(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
@@ -207,6 +212,7 @@ func TestStripeService_FindCustomerByTeam(t *testing.T) {
 }
 
 func TestStripeService_FindCustomerByUser(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
@@ -237,6 +243,7 @@ func TestStripeService_FindCustomerByUser(t *testing.T) {
 }
 
 func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
+	t.Parallel()
 	t.Run("uses the billing owner of the given team", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
@@ -298,6 +305,7 @@ func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
 }
 
 func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	teamId := uuid.New()
 	customer := &models.StripeCustomer{
@@ -463,6 +471,7 @@ func runWithoutTx(ctx context.Context, fn func(txCtx context.Context) error) err
 }
 
 func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity_BeforeWebhook(t *testing.T) {
+	t.Parallel()
 	// setup creates a team of two that pays for two seats. No webhook arrives in these
 	// tests, so the saved quantity stays at two.
 	setup := func(t *testing.T, ctx context.Context, adpt *stores.StorageAdapterDecorator) (*services.MockPaymentClient, services.PaymentService, *models.Team) {
@@ -580,6 +589,7 @@ func sentQuantities(client *services.MockPaymentClient) []int64 {
 }
 
 func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name           string
 		previousStatus models.StripeSubscriptionStatus
@@ -646,6 +656,7 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 }
 
 func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
+	t.Parallel()
 	t.Run("succeeds with valid points price", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
@@ -698,6 +709,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 }
 
 func TestStripeService_CreateCheckoutSession_CountsActiveMembersOnly(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()

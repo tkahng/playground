@@ -15,6 +15,7 @@ import (
 )
 
 func TestPopulateTask(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		team := repository.MustCreateOneCtx(t, ctx, repository.Team, db, &models.Team{
 			Name: "team1",
@@ -90,6 +91,7 @@ func TestPopulateTask(t *testing.T) {
 	})
 }
 func TestPopulateMember(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		team := repository.MustCreateOneCtx(t, ctx, repository.Team, db, &models.Team{
 			Name: "team1",
@@ -157,6 +159,7 @@ func TestPopulateMember(t *testing.T) {
 	})
 }
 func TestPopulateMember_Users_Loaded(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		team := repository.MustCreateOneCtx(t, ctx, repository.Team, db, &models.Team{
 			Name: "team1",

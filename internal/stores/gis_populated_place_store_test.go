@@ -12,6 +12,7 @@ import (
 )
 
 func TestFindPopulatedPlaceByPoint(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gisStore := NewGisStore(db)
 

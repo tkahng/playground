@@ -18,6 +18,7 @@ import (
 )
 
 func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
+	t.Parallel()
 	t.Run("syncs products and prices from stripe client", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)

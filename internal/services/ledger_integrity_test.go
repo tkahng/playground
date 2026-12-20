@@ -12,6 +12,7 @@ import (
 )
 
 func TestLedgerService_AvailableBalance_DecreasesWithPendingHold(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -54,6 +55,7 @@ func TestLedgerService_AvailableBalance_DecreasesWithPendingHold(t *testing.T) {
 }
 
 func TestLedgerService_AvailableBalance_RestoresAfterVoid(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
@@ -99,6 +101,7 @@ func TestLedgerService_AvailableBalance_RestoresAfterVoid(t *testing.T) {
 }
 
 func TestLedgerService_AvailableBalance_DecreasesAfterPendingPost(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)

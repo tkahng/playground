@@ -18,6 +18,7 @@ import (
 )
 
 func TestDBGamingStore_CreateRpsParticipant(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		rpsGameStatusSelector := test.NewRandomeSelector(models.RpsGameStatusPending, models.RpsGameStatusCancelled, models.RpsGameStatusCompleted)
@@ -79,6 +80,7 @@ func TestDBGamingStore_CreateRpsParticipant(t *testing.T) {
 	})
 }
 func TestDBGamingStore_CreateRpsParticipants(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		rpsGameStatusSelector := test.NewRandomeSelector(models.RpsGameStatusPending, models.RpsGameStatusCancelled, models.RpsGameStatusCompleted)
@@ -157,6 +159,7 @@ func TestDBGamingStore_CreateRpsParticipants(t *testing.T) {
 }
 
 func TestDBGamingStore_CreateRpsParticipant_ParticipantTypeConstraint(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		rpsGameStatusSelector := test.NewRandomeSelector(models.RpsGameStatusPending, models.RpsGameStatusCancelled, models.RpsGameStatusCompleted)
@@ -234,6 +237,7 @@ func TestDBGamingStore_CreateRpsParticipant_ParticipantTypeConstraint(t *testing
 	})
 }
 func TestDBGamingStore_CreateRpsParticipant_ParticipantPlayerIDConstraint(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		rpsGameStatusSelector := test.NewRandomeSelector(models.RpsGameStatusPending, models.RpsGameStatusCancelled, models.RpsGameStatusCompleted)
@@ -289,6 +293,7 @@ func TestDBGamingStore_CreateRpsParticipant_ParticipantPlayerIDConstraint(t *tes
 }
 
 func TestDBGamingStore_UpdateRpsParticipant(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		rpsGameStatusSelector := test.NewRandomeSelector(models.RpsGameStatusPending, models.RpsGameStatusCancelled, models.RpsGameStatusCompleted)
@@ -382,6 +387,7 @@ func TestDBGamingStore_UpdateRpsParticipant(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsParticipant(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		now := time.Now().UTC()
 		gameStore := NewDBGamingStore(db)
@@ -486,6 +492,7 @@ func TestDBGamingStore_FindRpsParticipant(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsParticipant_Single(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 
@@ -541,6 +548,7 @@ func TestDBGamingStore_FindRpsParticipant_Single(t *testing.T) {
 }
 
 func TestDBGamingStore_CountRpsParticipants(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 
@@ -597,6 +605,7 @@ func TestDBGamingStore_CountRpsParticipants(t *testing.T) {
 }
 
 func TestRpsParticipantsSort(t *testing.T) {
+	t.Parallel()
 	tests := []struct{ sortBy, sortOrder, want string }{
 		{"move", "desc", "SELECT * FROM gaming.rps_participants ORDER BY move DESC"},
 		{"bet_amount", "asc", "SELECT * FROM gaming.rps_participants"},

@@ -82,6 +82,7 @@ func setupAssignNotifyFixture(t *testing.T, ctx context.Context, db database.Dbx
 // stored with the correct JSON keys after the typo rename
 // (AssignedByMemeberID → AssignedByMemberID).
 func TestEnqueueAssignedToTaskJob_FieldNamesRoundtrip(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		_, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
 
@@ -113,6 +114,7 @@ func TestEnqueueAssignedToTaskJob_FieldNamesRoundtrip(t *testing.T) {
 // TestNotifyAssignedToTask_SendsNotificationToAssignee verifies that exactly
 // one notification row is persisted for the assignee's member ID.
 func TestNotifyAssignedToTask_SendsNotificationToAssignee(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
 
@@ -132,6 +134,7 @@ func TestNotifyAssignedToTask_SendsNotificationToAssignee(t *testing.T) {
 // payload has assigned_by_member_id, assignee_member_id, and task_id all set —
 // catching any field dropped or misnamed during the typo rename.
 func TestNotifyAssignedToTask_PayloadContainsAllFields(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
 
@@ -162,6 +165,7 @@ func TestNotifyAssignedToTask_PayloadContainsAllFields(t *testing.T) {
 // TaskID from the job args and passes them to NotifyAssignedToTask in the right
 // positions — catching any field-to-arg positional mismatch.
 func TestAssignedToTaskWorker_RoutesArgsToNotifier(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
 

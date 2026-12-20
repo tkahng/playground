@@ -15,6 +15,7 @@ import (
 )
 
 func TestFindTasksDueToday(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
@@ -80,6 +81,7 @@ func TestFindTasksDueToday(t *testing.T) {
 }
 
 func TestFindTasksOverdue(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)

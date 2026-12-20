@@ -17,6 +17,7 @@ import (
 )
 
 func TestAiUsageService_RecordAndCheckQuota(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := services.NewAiUsageService(adapter)
@@ -63,6 +64,7 @@ func TestAiUsageService_RecordAndCheckQuota(t *testing.T) {
 }
 
 func TestAiUsageService_GetDailyLimit_FreeTier(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := services.NewAiUsageService(adapter)
@@ -90,6 +92,7 @@ func TestAiUsageService_GetDailyLimit_FreeTier(t *testing.T) {
 }
 
 func TestAiUsageService_GetDailyLimit_PlanFeaturesRow(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := services.NewAiUsageService(adapter)
@@ -176,6 +179,7 @@ func TestAiUsageService_GetDailyLimit_PlanFeaturesRow(t *testing.T) {
 }
 
 func TestAiUsageService_CheckQuota_ExhaustedLimit(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -199,6 +203,7 @@ func TestAiUsageService_CheckQuota_ExhaustedLimit(t *testing.T) {
 }
 
 func TestSyncPlanFeatures_SeedsFreeRow(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -236,6 +241,7 @@ func TestSyncPlanFeatures_SeedsFreeRow(t *testing.T) {
 }
 
 func TestSyncPlanFeatures_DoesNotOverwriteFreeRow(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -264,6 +270,7 @@ func TestSyncPlanFeatures_DoesNotOverwriteFreeRow(t *testing.T) {
 }
 
 func TestSyncPlanFeatures_SeedsSubscriptionProducts(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -315,6 +322,7 @@ func TestSyncPlanFeatures_SeedsSubscriptionProducts(t *testing.T) {
 }
 
 func TestGetDailyLimit_ReadsFreeRow(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := services.NewAiUsageService(adapter)

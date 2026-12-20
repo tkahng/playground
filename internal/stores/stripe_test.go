@@ -502,6 +502,7 @@ func TestStripeStore_IsFirstSubscription(t *testing.T) {
 }
 
 func TestSelectStripePriceColumns(t *testing.T) {
+	t.Parallel()
 	type args struct {
 		tablePrefix string
 		prefix      string
@@ -596,6 +597,7 @@ func TestSelectStripePriceColumns(t *testing.T) {
 }
 
 func TestSelectStripeProductColumns(t *testing.T) {
+	t.Parallel()
 	type args struct {
 		tablePrefix string
 		prefix      string
@@ -675,6 +677,7 @@ func TestSelectStripeProductColumns(t *testing.T) {
 }
 
 func TestSelectStripeSubscriptionColumns(t *testing.T) {
+	t.Parallel()
 	type args struct {
 		tablePrefix string
 		prefix      string

@@ -17,6 +17,7 @@ import (
 )
 
 func TestTaskNotificationScheduler_EnqueuesDueTodayJobs(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
@@ -75,6 +76,7 @@ func TestTaskNotificationScheduler_EnqueuesDueTodayJobs(t *testing.T) {
 }
 
 func TestTaskNotificationScheduler_EnqueuesOverdueJobs(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
@@ -132,6 +134,7 @@ func TestTaskNotificationScheduler_EnqueuesOverdueJobs(t *testing.T) {
 }
 
 func TestTaskNotificationScheduler_DeduplicatesJobs(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 

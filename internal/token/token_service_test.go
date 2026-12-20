@@ -15,6 +15,7 @@ import (
 )
 
 func TestTokenServiceImpl_GenerateToken(t *testing.T) {
+	t.Parallel()
 	t.Run("Test success generate and validate token", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			cfg := conf.ZeroEnvConfig()

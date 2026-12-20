@@ -106,7 +106,7 @@ func TestBetting_NoPendingTransfers_AfterExpiry(t *testing.T) {
 			RequestingPlayerID:   host.ID,
 			InvitedPlayerID:      guest.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 			BetAmount:            &betAmount,
 			HostUserID:           host.UserID,
 		})

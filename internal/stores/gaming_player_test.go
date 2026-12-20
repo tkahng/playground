@@ -16,6 +16,7 @@ import (
 )
 
 func TestDBGamingStore_CreateUpdateCountPlayer(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gamingStore := NewDBGamingStore(db)
 		for i := range 10 {
@@ -79,6 +80,7 @@ func TestDBGamingStore_CreateUpdateCountPlayer(t *testing.T) {
 }
 
 func TestDBGamingStore_CountPlayer(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gamingStore := NewDBGamingStore(db)
 		players := []*models.Player{}
@@ -128,6 +130,7 @@ func TestDBGamingStore_CountPlayer(t *testing.T) {
 }
 
 func TestDBGamingStore_FindPlayers_Registered(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := NewStorageAdapter(db)
 		user := CreateUserWithOptions(t, adapter, UserWithEmail("testing@gmail.com"))
@@ -166,6 +169,7 @@ func TestDBGamingStore_FindPlayers_Registered(t *testing.T) {
 	})
 }
 func TestDBGamingStore_FindPlayers_NotRegistered(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := NewStorageAdapter(db)
 		user := CreateUserWithOptions(t, adapter, UserWithEmail("testing@gmail.com"))
@@ -204,6 +208,7 @@ func TestDBGamingStore_FindPlayers_NotRegistered(t *testing.T) {
 	})
 }
 func TestDBGamingStore_DeletePlayers_Registered(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := NewStorageAdapter(db)
 		user := CreateUserWithOptions(t, adapter, UserWithEmail("testing@gmail.com"))
@@ -244,6 +249,7 @@ func TestDBGamingStore_DeletePlayers_Registered(t *testing.T) {
 }
 
 func TestDBGamingStore_UpdatePlayerLastSeen(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		player, err := store.CreatePlayer(ctx, &models.Player{Email: "lastseen@test.example"})
@@ -263,6 +269,7 @@ func TestDBGamingStore_UpdatePlayerLastSeen(t *testing.T) {
 }
 
 func TestDBGamingStore_UpdatePlayerLastSeen_IdempotentOnRepeatCalls(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		player, err := store.CreatePlayer(ctx, &models.Player{Email: "lastseen2@test.example"})

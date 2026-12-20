@@ -11,6 +11,7 @@ import (
 )
 
 func TestSeedHousePlayer_CreatesOnFirstRun(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -41,6 +42,7 @@ func TestSeedHousePlayer_CreatesOnFirstRun(t *testing.T) {
 }
 
 func TestSeedHousePlayer_IdempotentOnRepeatRuns(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -64,6 +66,7 @@ func TestSeedHousePlayer_IdempotentOnRepeatRuns(t *testing.T) {
 }
 
 func TestGetHousePlayer_ReturnsHouseAfterSeed(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -85,6 +88,7 @@ func TestGetHousePlayer_ReturnsHouseAfterSeed(t *testing.T) {
 }
 
 func TestGetHousePlayer_ErrorWhenNotSeeded(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -101,6 +105,7 @@ func TestGetHousePlayer_ErrorWhenNotSeeded(t *testing.T) {
 }
 
 func TestIsHousePlayer(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
@@ -127,6 +132,7 @@ func TestIsHousePlayer(t *testing.T) {
 }
 
 func TestExcludeHousePlayers_FilterHidesHouse(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 

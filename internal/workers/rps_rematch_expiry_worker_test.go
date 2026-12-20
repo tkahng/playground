@@ -37,6 +37,7 @@ func makeRematchJob() *jobs.Job[RpsRematchExpiryJobArgs] {
 }
 
 func TestRpsRematchExpiryWorker_Work_Success_ReEnqueues(t *testing.T) {
+	t.Parallel()
 	svc := &mockRematchSvc{processed: 2}
 	enq := &mockEnqueuer{}
 	worker := NewRpsRematchExpiryWorker(svc, enq)
@@ -72,6 +73,7 @@ func TestRpsRematchExpiryWorker_Work_Success_ReEnqueues(t *testing.T) {
 }
 
 func TestRpsRematchExpiryWorker_Work_ZeroExpired_StillReEnqueues(t *testing.T) {
+	t.Parallel()
 	svc := &mockRematchSvc{processed: 0}
 	enq := &mockEnqueuer{}
 	worker := NewRpsRematchExpiryWorker(svc, enq)
@@ -85,6 +87,7 @@ func TestRpsRematchExpiryWorker_Work_ZeroExpired_StillReEnqueues(t *testing.T) {
 }
 
 func TestRpsRematchExpiryWorker_Work_ServiceError_DoesNotReEnqueue(t *testing.T) {
+	t.Parallel()
 	svc := &mockRematchSvc{err: errors.New("db failure")}
 	enq := &mockEnqueuer{}
 	worker := NewRpsRematchExpiryWorker(svc, enq)
@@ -99,6 +102,7 @@ func TestRpsRematchExpiryWorker_Work_ServiceError_DoesNotReEnqueue(t *testing.T)
 }
 
 func TestRpsRematchExpiryWorker_Work_EnqueueError_DoesNotSurfaceError(t *testing.T) {
+	t.Parallel()
 	svc := &mockRematchSvc{processed: 1}
 	enq := &mockEnqueuer{err: errors.New("enqueue failed")}
 	worker := NewRpsRematchExpiryWorker(svc, enq)
@@ -109,6 +113,7 @@ func TestRpsRematchExpiryWorker_Work_EnqueueError_DoesNotSurfaceError(t *testing
 }
 
 func TestSeedRpsRematchExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		manager := jobs.NewDbJobManager(db)
 
@@ -135,6 +140,7 @@ func TestSeedRpsRematchExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
 }
 
 func TestSeedRpsRematchExpiryJob_Idempotent(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		manager := jobs.NewDbJobManager(db)
 		for range 3 {

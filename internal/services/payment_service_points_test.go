@@ -16,6 +16,7 @@ import (
 )
 
 func TestStripeService_FulfillPointsCheckout(t *testing.T) {
+	t.Parallel()
 	userID := uuid.New()
 	paid := stripe.CheckoutSessionPaymentStatusPaid
 	tests := []struct {

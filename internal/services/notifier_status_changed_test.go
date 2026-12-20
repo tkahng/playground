@@ -15,6 +15,7 @@ import (
 )
 
 func TestNotifyTaskStatusChanged_NotifiesRelevantMembers(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)
@@ -87,6 +88,7 @@ func TestNotifyTaskStatusChanged_NotifiesRelevantMembers(t *testing.T) {
 }
 
 func TestNotifyTaskStatusChanged_NoMembersNoError(t *testing.T) {
+	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)
