@@ -9,7 +9,7 @@ import (
 
 type TokenOption struct {
 	Type     models.TokenTypes `form:"type" json:"type" enum:"authentication_token,password_reset_token,verification_token,refresh_token,state_token"`
-	Secret   string            `form:"secret" json:"secret,omitempty"`
+	Secret   string            `form:"secret" json:"-"`
 	Duration int64             `form:"duration" json:"duration"`
 }
 
