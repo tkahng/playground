@@ -9,140 +9,155 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as PublicRouteImport } from './routes/_public'
-import { Route as LandingRouteImport } from './routes/_landing'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
-import { Route as LandingIndexRouteImport } from './routes/_landing/index'
-import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
-import { Route as PublicTeamInvitationRouteImport } from './routes/_public/team-invitation'
-import { Route as PublicSignupRouteImport } from './routes/_public/signup'
-import { Route as PublicSigninRouteImport } from './routes/_public/signin'
-import { Route as PublicPasswordResetRouteImport } from './routes/_public/password-reset'
-import { Route as PublicNotAuthorizedRouteImport } from './routes/_public/not-authorized'
-import { Route as PublicForgotPasswordRouteImport } from './routes/_public/forgot-password'
-import { Route as PublicConfirmVerificationRouteImport } from './routes/_public/confirm-verification'
-import { Route as LandingSayHelloRouteImport } from './routes/_landing/say-hello'
-import { Route as LandingRockPaperScissorsRouteImport } from './routes/_landing/rock-paper-scissors'
-import { Route as LandingPricingRouteImport } from './routes/_landing/pricing'
-import { Route as LandingHomeRouteImport } from './routes/_landing/home'
-import { Route as LandingFeaturesRouteImport } from './routes/_landing/features'
-import { Route as LandingContactRouteImport } from './routes/_landing/contact'
-import { Route as LandingBlogRouteImport } from './routes/_landing/blog'
-import { Route as LandingAboutRouteImport } from './routes/_landing/about'
-import { Route as AuthenticatedVerifyEmailRouteImport } from './routes/_authenticated/verify-email'
-import { Route as AuthenticatedTeamsRouteImport } from './routes/_authenticated/teams'
-import { Route as AuthenticatedProtectedRouteImport } from './routes/_authenticated/protected'
-import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as LandingRouteImport } from './routes/_landing'
+import { Route as PublicRouteImport } from './routes/_public'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
-import { Route as LandingBlogIndexRouteImport } from './routes/_landing/blog.index'
-import { Route as AuthenticatedTeamsIndexRouteImport } from './routes/_authenticated/teams/index'
-import { Route as LandingBlogSlugRouteImport } from './routes/_landing/blog.$slug'
-import { Route as AuthenticatedProtectedProtectedLayoutRouteImport } from './routes/_authenticated/protected/_protectedLayout'
-import { Route as AuthenticatedPaymentSuccessRouteImport } from './routes/_authenticated/payment/success'
-import { Route as AuthenticatedPaymentPointsSuccessRouteImport } from './routes/_authenticated/payment/points-success'
-import { Route as AuthenticatedAdminAdminLayoutRouteImport } from './routes/_authenticated/admin/_adminLayout'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedProtectedRouteImport } from './routes/_authenticated/protected'
+import { Route as AuthenticatedTeamsRouteImport } from './routes/_authenticated/teams'
+import { Route as AuthenticatedVerifyEmailRouteImport } from './routes/_authenticated/verify-email'
+import { Route as LandingIndexRouteImport } from './routes/_landing/index'
+import { Route as LandingAboutRouteImport } from './routes/_landing/about'
+import { Route as LandingBlogRouteImport } from './routes/_landing/blog'
+import { Route as LandingContactRouteImport } from './routes/_landing/contact'
+import { Route as LandingFeaturesRouteImport } from './routes/_landing/features'
+import { Route as LandingHomeRouteImport } from './routes/_landing/home'
+import { Route as LandingPricingRouteImport } from './routes/_landing/pricing'
+import { Route as LandingRockPaperScissorsRouteImport } from './routes/_landing/rock-paper-scissors'
+import { Route as LandingSayHelloRouteImport } from './routes/_landing/say-hello'
+import { Route as PublicConfirmVerificationRouteImport } from './routes/_public/confirm-verification'
+import { Route as PublicForgotPasswordRouteImport } from './routes/_public/forgot-password'
+import { Route as PublicNotAuthorizedRouteImport } from './routes/_public/not-authorized'
+import { Route as PublicPasswordResetRouteImport } from './routes/_public/password-reset'
+import { Route as PublicSigninRouteImport } from './routes/_public/signin'
+import { Route as PublicSignupRouteImport } from './routes/_public/signup'
+import { Route as PublicTeamInvitationRouteImport } from './routes/_public/team-invitation'
+import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AuthenticatedAccountAccountLayoutRouteImport } from './routes/_authenticated/account/_accountLayout'
-import { Route as AuthenticatedProtectedProtectedLayoutIndexRouteImport } from './routes/_authenticated/protected/_protectedLayout/index'
-import { Route as AuthenticatedAdminAdminLayoutIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/index'
-import { Route as AuthenticatedTeamsSettingsBillingRouteImport } from './routes/_authenticated/teams/settings/billing'
-import { Route as AuthenticatedTeamsTeamSlugTeamLayoutRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout'
-import { Route as AuthenticatedProtectedProtectedLayoutPermissionRouteImport } from './routes/_authenticated/protected/_protectedLayout/$permission'
-import { Route as AuthenticatedAccountAccountLayoutTeamsInvitationsRouteImport } from './routes/_authenticated/account/_accountLayout/teams-invitations'
-import { Route as AuthenticatedAccountAccountLayoutTeamsRouteImport } from './routes/_authenticated/account/_accountLayout/teams'
-import { Route as AuthenticatedAccountAccountLayoutRockPaperScissorsRouteImport } from './routes/_authenticated/account/_accountLayout/rock-paper-scissors'
-import { Route as AuthenticatedAccountAccountLayoutFriendsRouteImport } from './routes/_authenticated/account/_accountLayout/friends'
+import { Route as AuthenticatedAdminAdminLayoutRouteImport } from './routes/_authenticated/admin/_adminLayout'
+import { Route as AuthenticatedPaymentPointsSuccessRouteImport } from './routes/_authenticated/payment/points-success'
+import { Route as AuthenticatedPaymentSuccessRouteImport } from './routes/_authenticated/payment/success'
+import { Route as AuthenticatedProtectedProtectedLayoutRouteImport } from './routes/_authenticated/protected/_protectedLayout'
+import { Route as AuthenticatedTeamsIndexRouteImport } from './routes/_authenticated/teams/index'
+import { Route as LandingBlogIndexRouteImport } from './routes/_landing/blog.index'
+import { Route as LandingBlogSlugRouteImport } from './routes/_landing/blog.$slug'
 import { Route as AuthenticatedAccountAccountLayoutDashboardRouteImport } from './routes/_authenticated/account/_accountLayout/dashboard'
-import { Route as AuthenticatedAdminAdminLayoutUsersIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/users/index'
-import { Route as AuthenticatedAdminAdminLayoutSubscriptionsIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/subscriptions/index'
-import { Route as AuthenticatedAdminAdminLayoutRolesIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/roles/index'
-import { Route as AuthenticatedAdminAdminLayoutProductsIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/products/index'
-import { Route as AuthenticatedAdminAdminLayoutPlanFeaturesIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/plan-features/index'
-import { Route as AuthenticatedAdminAdminLayoutPermissionsIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/permissions/index'
-import { Route as AuthenticatedAdminAdminLayoutMediaIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/media/index'
-import { Route as AuthenticatedAdminAdminLayoutJobsIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/jobs/index'
-import { Route as AuthenticatedAdminAdminLayoutBlogIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/blog/index'
-import { Route as AuthenticatedAdminAdminLayoutAiUsageIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/ai-usage/index'
+import { Route as AuthenticatedAccountAccountLayoutFriendsRouteImport } from './routes/_authenticated/account/_accountLayout/friends'
+import { Route as AuthenticatedAccountAccountLayoutRockPaperScissorsRouteImport } from './routes/_authenticated/account/_accountLayout/rock-paper-scissors'
+import { Route as AuthenticatedAccountAccountLayoutTeamsRouteImport } from './routes/_authenticated/account/_accountLayout/teams'
+import { Route as AuthenticatedAccountAccountLayoutTeamsInvitationsRouteImport } from './routes/_authenticated/account/_accountLayout/teams-invitations'
+import { Route as AuthenticatedAdminAdminLayoutIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/index'
+import { Route as AuthenticatedProtectedProtectedLayoutIndexRouteImport } from './routes/_authenticated/protected/_protectedLayout/index'
+import { Route as AuthenticatedProtectedProtectedLayoutPermissionRouteImport } from './routes/_authenticated/protected/_protectedLayout/$permission'
+import { Route as AuthenticatedTeamsTeamSlugTeamLayoutRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout'
+import { Route as AuthenticatedTeamsSettingsBillingRouteImport } from './routes/_authenticated/teams/settings/billing'
 import { Route as AuthenticatedAccountAccountLayoutSettingsIndexRouteImport } from './routes/_authenticated/account/_accountLayout/settings/index'
-import { Route as AuthenticatedTeamsTeamSlugTeamLayoutDashboardRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/dashboard'
-import { Route as AuthenticatedAdminAdminLayoutUsersUserIdRouteImport } from './routes/_authenticated/admin/_adminLayout/users/$userId'
-import { Route as AuthenticatedAdminAdminLayoutRolesRoleIdRouteImport } from './routes/_authenticated/admin/_adminLayout/roles/$roleId'
-import { Route as AuthenticatedAdminAdminLayoutProductsProductIdRouteImport } from './routes/_authenticated/admin/_adminLayout/products/$productId'
-import { Route as AuthenticatedAdminAdminLayoutPlanFeaturesProductIdRouteImport } from './routes/_authenticated/admin/_adminLayout/plan-features/$productId'
-import { Route as AuthenticatedAdminAdminLayoutPermissionsPermissionIdRouteImport } from './routes/_authenticated/admin/_adminLayout/permissions/$permissionId'
-import { Route as AuthenticatedAdminAdminLayoutJobsJobIdRouteImport } from './routes/_authenticated/admin/_adminLayout/jobs/$jobId'
-import { Route as AuthenticatedAdminAdminLayoutBlogNewRouteImport } from './routes/_authenticated/admin/_adminLayout/blog/new'
-import { Route as AuthenticatedAccountAccountLayoutSettingsPointsRouteImport } from './routes/_authenticated/account/_accountLayout/settings/points'
 import { Route as AuthenticatedAccountAccountLayoutSettingsBillingRouteImport } from './routes/_authenticated/account/_accountLayout/settings/billing'
-import { Route as AuthenticatedTeamsTeamSlugTeamLayoutSettingsIndexRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/settings/index'
-import { Route as AuthenticatedTeamsTeamSlugTeamLayoutNotificationsIndexRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/notifications/index'
-import { Route as AuthenticatedTeamsTeamSlugTeamLayoutSettingsMembersRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/settings/members'
-import { Route as AuthenticatedTeamsTeamSlugTeamLayoutSettingsBillingRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/settings/billing'
+import { Route as AuthenticatedAccountAccountLayoutSettingsPointsRouteImport } from './routes/_authenticated/account/_accountLayout/settings/points'
+import { Route as AuthenticatedAdminAdminLayoutAiUsageIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/ai-usage/index'
+import { Route as AuthenticatedAdminAdminLayoutBlogIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/blog/index'
+import { Route as AuthenticatedAdminAdminLayoutBlogNewRouteImport } from './routes/_authenticated/admin/_adminLayout/blog/new'
+import { Route as AuthenticatedAdminAdminLayoutJobsIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/jobs/index'
+import { Route as AuthenticatedAdminAdminLayoutJobsJobIdRouteImport } from './routes/_authenticated/admin/_adminLayout/jobs/$jobId'
+import { Route as AuthenticatedAdminAdminLayoutMediaIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/media/index'
+import { Route as AuthenticatedAdminAdminLayoutPermissionsIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/permissions/index'
+import { Route as AuthenticatedAdminAdminLayoutPermissionsPermissionIdRouteImport } from './routes/_authenticated/admin/_adminLayout/permissions/$permissionId'
+import { Route as AuthenticatedAdminAdminLayoutPlanFeaturesIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/plan-features/index'
+import { Route as AuthenticatedAdminAdminLayoutPlanFeaturesProductIdRouteImport } from './routes/_authenticated/admin/_adminLayout/plan-features/$productId'
+import { Route as AuthenticatedAdminAdminLayoutProductsIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/products/index'
+import { Route as AuthenticatedAdminAdminLayoutProductsProductIdRouteImport } from './routes/_authenticated/admin/_adminLayout/products/$productId'
+import { Route as AuthenticatedAdminAdminLayoutRolesIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/roles/index'
+import { Route as AuthenticatedAdminAdminLayoutRolesRoleIdRouteImport } from './routes/_authenticated/admin/_adminLayout/roles/$roleId'
+import { Route as AuthenticatedAdminAdminLayoutSubscriptionsIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/subscriptions/index'
+import { Route as AuthenticatedAdminAdminLayoutUsersIndexRouteImport } from './routes/_authenticated/admin/_adminLayout/users/index'
+import { Route as AuthenticatedAdminAdminLayoutUsersUserIdRouteImport } from './routes/_authenticated/admin/_adminLayout/users/$userId'
+import { Route as AuthenticatedTeamsTeamSlugTeamLayoutDashboardRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/dashboard'
 import { Route as AuthenticatedAdminAdminLayoutBlogPostIdEditRouteImport } from './routes/_authenticated/admin/_adminLayout/blog/$postId.edit'
+import { Route as AuthenticatedTeamsTeamSlugTeamLayoutNotificationsIndexRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/notifications/index'
+import { Route as AuthenticatedTeamsTeamSlugTeamLayoutSettingsIndexRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/settings/index'
+import { Route as AuthenticatedTeamsTeamSlugTeamLayoutSettingsBillingRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/settings/billing'
+import { Route as AuthenticatedTeamsTeamSlugTeamLayoutSettingsMembersRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/settings/members'
 import { Route as AuthenticatedTeamsTeamSlugTeamLayoutProjectsProjectIdIndexRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/projects/$projectId/index'
 import { Route as AuthenticatedTeamsTeamSlugTeamLayoutProjectsProjectIdTasksTaskIdRouteImport } from './routes/_authenticated/teams/$teamSlug/_teamLayout/projects/$projectId/tasks/$taskId'
 
-const PublicRoute = PublicRouteImport.update({
-  id: '/_public',
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LandingRoute = LandingRouteImport.update({
   id: '/_landing',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
+const PublicRoute = PublicRouteImport.update({
+  id: '/_public',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedProtectedRoute = AuthenticatedProtectedRouteImport.update({
+  id: '/protected',
+  path: '/protected',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedTeamsRoute = AuthenticatedTeamsRouteImport.update({
+  id: '/teams',
+  path: '/teams',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedVerifyEmailRoute =
+  AuthenticatedVerifyEmailRouteImport.update({
+    id: '/verify-email',
+    path: '/verify-email',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const LandingIndexRoute = LandingIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => LandingRoute,
 } as any)
-const AuthCallbackRoute = AuthCallbackRouteImport.update({
-  id: '/auth/callback',
-  path: '/auth/callback',
-  getParentRoute: () => rootRouteImport,
+const LandingAboutRoute = LandingAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => LandingRoute,
 } as any)
-const PublicTeamInvitationRoute = PublicTeamInvitationRouteImport.update({
-  id: '/team-invitation',
-  path: '/team-invitation',
-  getParentRoute: () => PublicRoute,
+const LandingBlogRoute = LandingBlogRouteImport.update({
+  id: '/blog',
+  path: '/blog',
+  getParentRoute: () => LandingRoute,
 } as any)
-const PublicSignupRoute = PublicSignupRouteImport.update({
-  id: '/signup',
-  path: '/signup',
-  getParentRoute: () => PublicRoute,
+const LandingContactRoute = LandingContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
+  getParentRoute: () => LandingRoute,
 } as any)
-const PublicSigninRoute = PublicSigninRouteImport.update({
-  id: '/signin',
-  path: '/signin',
-  getParentRoute: () => PublicRoute,
+const LandingFeaturesRoute = LandingFeaturesRouteImport.update({
+  id: '/features',
+  path: '/features',
+  getParentRoute: () => LandingRoute,
 } as any)
-const PublicPasswordResetRoute = PublicPasswordResetRouteImport.update({
-  id: '/password-reset',
-  path: '/password-reset',
-  getParentRoute: () => PublicRoute,
+const LandingHomeRoute = LandingHomeRouteImport.update({
+  id: '/home',
+  path: '/home',
+  getParentRoute: () => LandingRoute,
 } as any)
-const PublicNotAuthorizedRoute = PublicNotAuthorizedRouteImport.update({
-  id: '/not-authorized',
-  path: '/not-authorized',
-  getParentRoute: () => PublicRoute,
-} as any)
-const PublicForgotPasswordRoute = PublicForgotPasswordRouteImport.update({
-  id: '/forgot-password',
-  path: '/forgot-password',
-  getParentRoute: () => PublicRoute,
-} as any)
-const PublicConfirmVerificationRoute =
-  PublicConfirmVerificationRouteImport.update({
-    id: '/confirm-verification',
-    path: '/confirm-verification',
-    getParentRoute: () => PublicRoute,
-  } as any)
-const LandingSayHelloRoute = LandingSayHelloRouteImport.update({
-  id: '/say-hello',
-  path: '/say-hello',
+const LandingPricingRoute = LandingPricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => LandingRoute,
 } as any)
 const LandingRockPaperScissorsRoute =
@@ -151,92 +166,61 @@ const LandingRockPaperScissorsRoute =
     path: '/rock-paper-scissors',
     getParentRoute: () => LandingRoute,
   } as any)
-const LandingPricingRoute = LandingPricingRouteImport.update({
-  id: '/pricing',
-  path: '/pricing',
+const LandingSayHelloRoute = LandingSayHelloRouteImport.update({
+  id: '/say-hello',
+  path: '/say-hello',
   getParentRoute: () => LandingRoute,
 } as any)
-const LandingHomeRoute = LandingHomeRouteImport.update({
-  id: '/home',
-  path: '/home',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingFeaturesRoute = LandingFeaturesRouteImport.update({
-  id: '/features',
-  path: '/features',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingContactRoute = LandingContactRouteImport.update({
-  id: '/contact',
-  path: '/contact',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingBlogRoute = LandingBlogRouteImport.update({
-  id: '/blog',
-  path: '/blog',
-  getParentRoute: () => LandingRoute,
-} as any)
-const LandingAboutRoute = LandingAboutRouteImport.update({
-  id: '/about',
-  path: '/about',
-  getParentRoute: () => LandingRoute,
-} as any)
-const AuthenticatedVerifyEmailRoute =
-  AuthenticatedVerifyEmailRouteImport.update({
-    id: '/verify-email',
-    path: '/verify-email',
-    getParentRoute: () => AuthenticatedRoute,
+const PublicConfirmVerificationRoute =
+  PublicConfirmVerificationRouteImport.update({
+    id: '/confirm-verification',
+    path: '/confirm-verification',
+    getParentRoute: () => PublicRoute,
   } as any)
-const AuthenticatedTeamsRoute = AuthenticatedTeamsRouteImport.update({
-  id: '/teams',
-  path: '/teams',
-  getParentRoute: () => AuthenticatedRoute,
+const PublicForgotPasswordRoute = PublicForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => PublicRoute,
 } as any)
-const AuthenticatedProtectedRoute = AuthenticatedProtectedRouteImport.update({
-  id: '/protected',
-  path: '/protected',
-  getParentRoute: () => AuthenticatedRoute,
+const PublicNotAuthorizedRoute = PublicNotAuthorizedRouteImport.update({
+  id: '/not-authorized',
+  path: '/not-authorized',
+  getParentRoute: () => PublicRoute,
 } as any)
-const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AuthenticatedRoute,
+const PublicPasswordResetRoute = PublicPasswordResetRouteImport.update({
+  id: '/password-reset',
+  path: '/password-reset',
+  getParentRoute: () => PublicRoute,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => AuthenticatedRoute,
+const PublicSigninRoute = PublicSigninRouteImport.update({
+  id: '/signin',
+  path: '/signin',
+  getParentRoute: () => PublicRoute,
 } as any)
-const AuthenticatedAccountRoute = AuthenticatedAccountRouteImport.update({
-  id: '/account',
-  path: '/account',
-  getParentRoute: () => AuthenticatedRoute,
+const PublicSignupRoute = PublicSignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => PublicRoute,
 } as any)
-const LandingBlogIndexRoute = LandingBlogIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => LandingBlogRoute,
+const PublicTeamInvitationRoute = PublicTeamInvitationRouteImport.update({
+  id: '/team-invitation',
+  path: '/team-invitation',
+  getParentRoute: () => PublicRoute,
 } as any)
-const AuthenticatedTeamsIndexRoute = AuthenticatedTeamsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AuthenticatedTeamsRoute,
+const AuthCallbackRoute = AuthCallbackRouteImport.update({
+  id: '/auth/callback',
+  path: '/auth/callback',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const LandingBlogSlugRoute = LandingBlogSlugRouteImport.update({
-  id: '/$slug',
-  path: '/$slug',
-  getParentRoute: () => LandingBlogRoute,
-} as any)
-const AuthenticatedProtectedProtectedLayoutRoute =
-  AuthenticatedProtectedProtectedLayoutRouteImport.update({
-    id: '/_protectedLayout',
-    getParentRoute: () => AuthenticatedProtectedRoute,
+const AuthenticatedAccountAccountLayoutRoute =
+  AuthenticatedAccountAccountLayoutRouteImport.update({
+    id: '/_accountLayout',
+    getParentRoute: () => AuthenticatedAccountRoute,
   } as any)
-const AuthenticatedPaymentSuccessRoute =
-  AuthenticatedPaymentSuccessRouteImport.update({
-    id: '/payment/success',
-    path: '/payment/success',
-    getParentRoute: () => AuthenticatedRoute,
+const AuthenticatedAdminAdminLayoutRoute =
+  AuthenticatedAdminAdminLayoutRouteImport.update({
+    id: '/_adminLayout',
+    getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
 const AuthenticatedPaymentPointsSuccessRoute =
   AuthenticatedPaymentPointsSuccessRouteImport.update({
@@ -244,62 +228,36 @@ const AuthenticatedPaymentPointsSuccessRoute =
     path: '/payment/points-success',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedAdminAdminLayoutRoute =
-  AuthenticatedAdminAdminLayoutRouteImport.update({
-    id: '/_adminLayout',
-    getParentRoute: () => AuthenticatedAdminRoute,
+const AuthenticatedPaymentSuccessRoute =
+  AuthenticatedPaymentSuccessRouteImport.update({
+    id: '/payment/success',
+    path: '/payment/success',
+    getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedAccountAccountLayoutRoute =
-  AuthenticatedAccountAccountLayoutRouteImport.update({
-    id: '/_accountLayout',
-    getParentRoute: () => AuthenticatedAccountRoute,
+const AuthenticatedProtectedProtectedLayoutRoute =
+  AuthenticatedProtectedProtectedLayoutRouteImport.update({
+    id: '/_protectedLayout',
+    getParentRoute: () => AuthenticatedProtectedRoute,
   } as any)
-const AuthenticatedProtectedProtectedLayoutIndexRoute =
-  AuthenticatedProtectedProtectedLayoutIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedProtectedProtectedLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutIndexRoute =
-  AuthenticatedAdminAdminLayoutIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedTeamsSettingsBillingRoute =
-  AuthenticatedTeamsSettingsBillingRouteImport.update({
-    id: '/settings/billing',
-    path: '/settings/billing',
-    getParentRoute: () => AuthenticatedTeamsRoute,
-  } as any)
-const AuthenticatedTeamsTeamSlugTeamLayoutRoute =
-  AuthenticatedTeamsTeamSlugTeamLayoutRouteImport.update({
-    id: '/$teamSlug/_teamLayout',
-    path: '/$teamSlug',
-    getParentRoute: () => AuthenticatedTeamsRoute,
-  } as any)
-const AuthenticatedProtectedProtectedLayoutPermissionRoute =
-  AuthenticatedProtectedProtectedLayoutPermissionRouteImport.update({
-    id: '/$permission',
-    path: '/$permission',
-    getParentRoute: () => AuthenticatedProtectedProtectedLayoutRoute,
-  } as any)
-const AuthenticatedAccountAccountLayoutTeamsInvitationsRoute =
-  AuthenticatedAccountAccountLayoutTeamsInvitationsRouteImport.update({
-    id: '/teams-invitations',
-    path: '/teams-invitations',
-    getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
-  } as any)
-const AuthenticatedAccountAccountLayoutTeamsRoute =
-  AuthenticatedAccountAccountLayoutTeamsRouteImport.update({
-    id: '/teams',
-    path: '/teams',
-    getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
-  } as any)
-const AuthenticatedAccountAccountLayoutRockPaperScissorsRoute =
-  AuthenticatedAccountAccountLayoutRockPaperScissorsRouteImport.update({
-    id: '/rock-paper-scissors',
-    path: '/rock-paper-scissors',
+const AuthenticatedTeamsIndexRoute = AuthenticatedTeamsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthenticatedTeamsRoute,
+} as any)
+const LandingBlogIndexRoute = LandingBlogIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => LandingBlogRoute,
+} as any)
+const LandingBlogSlugRoute = LandingBlogSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
+  getParentRoute: () => LandingBlogRoute,
+} as any)
+const AuthenticatedAccountAccountLayoutDashboardRoute =
+  AuthenticatedAccountAccountLayoutDashboardRouteImport.update({
+    id: '/dashboard',
+    path: '/dashboard',
     getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
   } as any)
 const AuthenticatedAccountAccountLayoutFriendsRoute =
@@ -308,130 +266,58 @@ const AuthenticatedAccountAccountLayoutFriendsRoute =
     path: '/friends',
     getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
   } as any)
-const AuthenticatedAccountAccountLayoutDashboardRoute =
-  AuthenticatedAccountAccountLayoutDashboardRouteImport.update({
-    id: '/dashboard',
-    path: '/dashboard',
+const AuthenticatedAccountAccountLayoutRockPaperScissorsRoute =
+  AuthenticatedAccountAccountLayoutRockPaperScissorsRouteImport.update({
+    id: '/rock-paper-scissors',
+    path: '/rock-paper-scissors',
     getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
   } as any)
-const AuthenticatedAdminAdminLayoutUsersIndexRoute =
-  AuthenticatedAdminAdminLayoutUsersIndexRouteImport.update({
-    id: '/users/',
-    path: '/users/',
+const AuthenticatedAccountAccountLayoutTeamsRoute =
+  AuthenticatedAccountAccountLayoutTeamsRouteImport.update({
+    id: '/teams',
+    path: '/teams',
+    getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
+  } as any)
+const AuthenticatedAccountAccountLayoutTeamsInvitationsRoute =
+  AuthenticatedAccountAccountLayoutTeamsInvitationsRouteImport.update({
+    id: '/teams-invitations',
+    path: '/teams-invitations',
+    getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutIndexRoute =
+  AuthenticatedAdminAdminLayoutIndexRouteImport.update({
+    id: '/',
+    path: '/',
     getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
   } as any)
-const AuthenticatedAdminAdminLayoutSubscriptionsIndexRoute =
-  AuthenticatedAdminAdminLayoutSubscriptionsIndexRouteImport.update({
-    id: '/subscriptions/',
-    path: '/subscriptions/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+const AuthenticatedProtectedProtectedLayoutIndexRoute =
+  AuthenticatedProtectedProtectedLayoutIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedProtectedProtectedLayoutRoute,
   } as any)
-const AuthenticatedAdminAdminLayoutRolesIndexRoute =
-  AuthenticatedAdminAdminLayoutRolesIndexRouteImport.update({
-    id: '/roles/',
-    path: '/roles/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+const AuthenticatedProtectedProtectedLayoutPermissionRoute =
+  AuthenticatedProtectedProtectedLayoutPermissionRouteImport.update({
+    id: '/$permission',
+    path: '/$permission',
+    getParentRoute: () => AuthenticatedProtectedProtectedLayoutRoute,
   } as any)
-const AuthenticatedAdminAdminLayoutProductsIndexRoute =
-  AuthenticatedAdminAdminLayoutProductsIndexRouteImport.update({
-    id: '/products/',
-    path: '/products/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+const AuthenticatedTeamsTeamSlugTeamLayoutRoute =
+  AuthenticatedTeamsTeamSlugTeamLayoutRouteImport.update({
+    id: '/$teamSlug/_teamLayout',
+    path: '/$teamSlug',
+    getParentRoute: () => AuthenticatedTeamsRoute,
   } as any)
-const AuthenticatedAdminAdminLayoutPlanFeaturesIndexRoute =
-  AuthenticatedAdminAdminLayoutPlanFeaturesIndexRouteImport.update({
-    id: '/plan-features/',
-    path: '/plan-features/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutPermissionsIndexRoute =
-  AuthenticatedAdminAdminLayoutPermissionsIndexRouteImport.update({
-    id: '/permissions/',
-    path: '/permissions/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutMediaIndexRoute =
-  AuthenticatedAdminAdminLayoutMediaIndexRouteImport.update({
-    id: '/media/',
-    path: '/media/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutJobsIndexRoute =
-  AuthenticatedAdminAdminLayoutJobsIndexRouteImport.update({
-    id: '/jobs/',
-    path: '/jobs/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutBlogIndexRoute =
-  AuthenticatedAdminAdminLayoutBlogIndexRouteImport.update({
-    id: '/blog/',
-    path: '/blog/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutAiUsageIndexRoute =
-  AuthenticatedAdminAdminLayoutAiUsageIndexRouteImport.update({
-    id: '/ai-usage/',
-    path: '/ai-usage/',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+const AuthenticatedTeamsSettingsBillingRoute =
+  AuthenticatedTeamsSettingsBillingRouteImport.update({
+    id: '/settings/billing',
+    path: '/settings/billing',
+    getParentRoute: () => AuthenticatedTeamsRoute,
   } as any)
 const AuthenticatedAccountAccountLayoutSettingsIndexRoute =
   AuthenticatedAccountAccountLayoutSettingsIndexRouteImport.update({
     id: '/settings/',
     path: '/settings/',
-    getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
-  } as any)
-const AuthenticatedTeamsTeamSlugTeamLayoutDashboardRoute =
-  AuthenticatedTeamsTeamSlugTeamLayoutDashboardRouteImport.update({
-    id: '/dashboard',
-    path: '/dashboard',
-    getParentRoute: () => AuthenticatedTeamsTeamSlugTeamLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutUsersUserIdRoute =
-  AuthenticatedAdminAdminLayoutUsersUserIdRouteImport.update({
-    id: '/users/$userId',
-    path: '/users/$userId',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutRolesRoleIdRoute =
-  AuthenticatedAdminAdminLayoutRolesRoleIdRouteImport.update({
-    id: '/roles/$roleId',
-    path: '/roles/$roleId',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutProductsProductIdRoute =
-  AuthenticatedAdminAdminLayoutProductsProductIdRouteImport.update({
-    id: '/products/$productId',
-    path: '/products/$productId',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutPlanFeaturesProductIdRoute =
-  AuthenticatedAdminAdminLayoutPlanFeaturesProductIdRouteImport.update({
-    id: '/plan-features/$productId',
-    path: '/plan-features/$productId',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutPermissionsPermissionIdRoute =
-  AuthenticatedAdminAdminLayoutPermissionsPermissionIdRouteImport.update({
-    id: '/permissions/$permissionId',
-    path: '/permissions/$permissionId',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutJobsJobIdRoute =
-  AuthenticatedAdminAdminLayoutJobsJobIdRouteImport.update({
-    id: '/jobs/$jobId',
-    path: '/jobs/$jobId',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAdminAdminLayoutBlogNewRoute =
-  AuthenticatedAdminAdminLayoutBlogNewRouteImport.update({
-    id: '/blog/new',
-    path: '/blog/new',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
-  } as any)
-const AuthenticatedAccountAccountLayoutSettingsPointsRoute =
-  AuthenticatedAccountAccountLayoutSettingsPointsRouteImport.update({
-    id: '/settings/points',
-    path: '/settings/points',
     getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
   } as any)
 const AuthenticatedAccountAccountLayoutSettingsBillingRoute =
@@ -440,11 +326,125 @@ const AuthenticatedAccountAccountLayoutSettingsBillingRoute =
     path: '/settings/billing',
     getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
   } as any)
-const AuthenticatedTeamsTeamSlugTeamLayoutSettingsIndexRoute =
-  AuthenticatedTeamsTeamSlugTeamLayoutSettingsIndexRouteImport.update({
-    id: '/settings/',
-    path: '/settings/',
+const AuthenticatedAccountAccountLayoutSettingsPointsRoute =
+  AuthenticatedAccountAccountLayoutSettingsPointsRouteImport.update({
+    id: '/settings/points',
+    path: '/settings/points',
+    getParentRoute: () => AuthenticatedAccountAccountLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutAiUsageIndexRoute =
+  AuthenticatedAdminAdminLayoutAiUsageIndexRouteImport.update({
+    id: '/ai-usage/',
+    path: '/ai-usage/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutBlogIndexRoute =
+  AuthenticatedAdminAdminLayoutBlogIndexRouteImport.update({
+    id: '/blog/',
+    path: '/blog/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutBlogNewRoute =
+  AuthenticatedAdminAdminLayoutBlogNewRouteImport.update({
+    id: '/blog/new',
+    path: '/blog/new',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutJobsIndexRoute =
+  AuthenticatedAdminAdminLayoutJobsIndexRouteImport.update({
+    id: '/jobs/',
+    path: '/jobs/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutJobsJobIdRoute =
+  AuthenticatedAdminAdminLayoutJobsJobIdRouteImport.update({
+    id: '/jobs/$jobId',
+    path: '/jobs/$jobId',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutMediaIndexRoute =
+  AuthenticatedAdminAdminLayoutMediaIndexRouteImport.update({
+    id: '/media/',
+    path: '/media/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutPermissionsIndexRoute =
+  AuthenticatedAdminAdminLayoutPermissionsIndexRouteImport.update({
+    id: '/permissions/',
+    path: '/permissions/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutPermissionsPermissionIdRoute =
+  AuthenticatedAdminAdminLayoutPermissionsPermissionIdRouteImport.update({
+    id: '/permissions/$permissionId',
+    path: '/permissions/$permissionId',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutPlanFeaturesIndexRoute =
+  AuthenticatedAdminAdminLayoutPlanFeaturesIndexRouteImport.update({
+    id: '/plan-features/',
+    path: '/plan-features/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutPlanFeaturesProductIdRoute =
+  AuthenticatedAdminAdminLayoutPlanFeaturesProductIdRouteImport.update({
+    id: '/plan-features/$productId',
+    path: '/plan-features/$productId',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutProductsIndexRoute =
+  AuthenticatedAdminAdminLayoutProductsIndexRouteImport.update({
+    id: '/products/',
+    path: '/products/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutProductsProductIdRoute =
+  AuthenticatedAdminAdminLayoutProductsProductIdRouteImport.update({
+    id: '/products/$productId',
+    path: '/products/$productId',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutRolesIndexRoute =
+  AuthenticatedAdminAdminLayoutRolesIndexRouteImport.update({
+    id: '/roles/',
+    path: '/roles/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutRolesRoleIdRoute =
+  AuthenticatedAdminAdminLayoutRolesRoleIdRouteImport.update({
+    id: '/roles/$roleId',
+    path: '/roles/$roleId',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutSubscriptionsIndexRoute =
+  AuthenticatedAdminAdminLayoutSubscriptionsIndexRouteImport.update({
+    id: '/subscriptions/',
+    path: '/subscriptions/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutUsersIndexRoute =
+  AuthenticatedAdminAdminLayoutUsersIndexRouteImport.update({
+    id: '/users/',
+    path: '/users/',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutUsersUserIdRoute =
+  AuthenticatedAdminAdminLayoutUsersUserIdRouteImport.update({
+    id: '/users/$userId',
+    path: '/users/$userId',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+  } as any)
+const AuthenticatedTeamsTeamSlugTeamLayoutDashboardRoute =
+  AuthenticatedTeamsTeamSlugTeamLayoutDashboardRouteImport.update({
+    id: '/dashboard',
+    path: '/dashboard',
     getParentRoute: () => AuthenticatedTeamsTeamSlugTeamLayoutRoute,
+  } as any)
+const AuthenticatedAdminAdminLayoutBlogPostIdEditRoute =
+  AuthenticatedAdminAdminLayoutBlogPostIdEditRouteImport.update({
+    id: '/blog/$postId/edit',
+    path: '/blog/$postId/edit',
+    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
   } as any)
 const AuthenticatedTeamsTeamSlugTeamLayoutNotificationsIndexRoute =
   AuthenticatedTeamsTeamSlugTeamLayoutNotificationsIndexRouteImport.update({
@@ -452,10 +452,10 @@ const AuthenticatedTeamsTeamSlugTeamLayoutNotificationsIndexRoute =
     path: '/notifications/',
     getParentRoute: () => AuthenticatedTeamsTeamSlugTeamLayoutRoute,
   } as any)
-const AuthenticatedTeamsTeamSlugTeamLayoutSettingsMembersRoute =
-  AuthenticatedTeamsTeamSlugTeamLayoutSettingsMembersRouteImport.update({
-    id: '/settings/members',
-    path: '/settings/members',
+const AuthenticatedTeamsTeamSlugTeamLayoutSettingsIndexRoute =
+  AuthenticatedTeamsTeamSlugTeamLayoutSettingsIndexRouteImport.update({
+    id: '/settings/',
+    path: '/settings/',
     getParentRoute: () => AuthenticatedTeamsTeamSlugTeamLayoutRoute,
   } as any)
 const AuthenticatedTeamsTeamSlugTeamLayoutSettingsBillingRoute =
@@ -464,11 +464,11 @@ const AuthenticatedTeamsTeamSlugTeamLayoutSettingsBillingRoute =
     path: '/settings/billing',
     getParentRoute: () => AuthenticatedTeamsTeamSlugTeamLayoutRoute,
   } as any)
-const AuthenticatedAdminAdminLayoutBlogPostIdEditRoute =
-  AuthenticatedAdminAdminLayoutBlogPostIdEditRouteImport.update({
-    id: '/blog/$postId/edit',
-    path: '/blog/$postId/edit',
-    getParentRoute: () => AuthenticatedAdminAdminLayoutRoute,
+const AuthenticatedTeamsTeamSlugTeamLayoutSettingsMembersRoute =
+  AuthenticatedTeamsTeamSlugTeamLayoutSettingsMembersRouteImport.update({
+    id: '/settings/members',
+    path: '/settings/members',
+    getParentRoute: () => AuthenticatedTeamsTeamSlugTeamLayoutRoute,
   } as any)
 const AuthenticatedTeamsTeamSlugTeamLayoutProjectsProjectIdIndexRoute =
   AuthenticatedTeamsTeamSlugTeamLayoutProjectsProjectIdIndexRouteImport.update({
@@ -487,10 +487,10 @@ const AuthenticatedTeamsTeamSlugTeamLayoutProjectsProjectIdTasksTaskIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof LandingIndexRoute
-  '/account': typeof AuthenticatedAccountAccountLayoutRouteWithChildren
-  '/admin': typeof AuthenticatedAdminAdminLayoutRouteWithChildren
+  '/account': typeof AuthenticatedAccountRouteWithChildren
+  '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/protected': typeof AuthenticatedProtectedProtectedLayoutRouteWithChildren
+  '/protected': typeof AuthenticatedProtectedRouteWithChildren
   '/teams': typeof AuthenticatedTeamsRouteWithChildren
   '/verify-email': typeof AuthenticatedVerifyEmailRoute
   '/about': typeof LandingAboutRoute
@@ -555,7 +555,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof LandingIndexRoute
-  '/account': typeof AuthenticatedAccountAccountLayoutRouteWithChildren
+  '/account': typeof AuthenticatedAccountRouteWithChildren
   '/admin': typeof AuthenticatedAdminAdminLayoutIndexRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/protected': typeof AuthenticatedProtectedProtectedLayoutIndexRoute
@@ -910,11 +910,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/_public': {
-      id: '/_public'
+    '/_authenticated': {
+      id: '/_authenticated'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof PublicRouteImport
+      preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_landing': {
@@ -924,158 +924,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LandingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated': {
-      id: '/_authenticated'
+    '/_public': {
+      id: '/_public'
       path: ''
       fullPath: '/'
-      preLoaderRoute: typeof AuthenticatedRouteImport
+      preLoaderRoute: typeof PublicRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_landing/': {
-      id: '/_landing/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof LandingIndexRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/auth/callback': {
-      id: '/auth/callback'
-      path: '/auth/callback'
-      fullPath: '/auth/callback'
-      preLoaderRoute: typeof AuthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_public/team-invitation': {
-      id: '/_public/team-invitation'
-      path: '/team-invitation'
-      fullPath: '/team-invitation'
-      preLoaderRoute: typeof PublicTeamInvitationRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/signup': {
-      id: '/_public/signup'
-      path: '/signup'
-      fullPath: '/signup'
-      preLoaderRoute: typeof PublicSignupRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/signin': {
-      id: '/_public/signin'
-      path: '/signin'
-      fullPath: '/signin'
-      preLoaderRoute: typeof PublicSigninRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/password-reset': {
-      id: '/_public/password-reset'
-      path: '/password-reset'
-      fullPath: '/password-reset'
-      preLoaderRoute: typeof PublicPasswordResetRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/not-authorized': {
-      id: '/_public/not-authorized'
-      path: '/not-authorized'
-      fullPath: '/not-authorized'
-      preLoaderRoute: typeof PublicNotAuthorizedRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/forgot-password': {
-      id: '/_public/forgot-password'
-      path: '/forgot-password'
-      fullPath: '/forgot-password'
-      preLoaderRoute: typeof PublicForgotPasswordRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_public/confirm-verification': {
-      id: '/_public/confirm-verification'
-      path: '/confirm-verification'
-      fullPath: '/confirm-verification'
-      preLoaderRoute: typeof PublicConfirmVerificationRouteImport
-      parentRoute: typeof PublicRoute
-    }
-    '/_landing/say-hello': {
-      id: '/_landing/say-hello'
-      path: '/say-hello'
-      fullPath: '/say-hello'
-      preLoaderRoute: typeof LandingSayHelloRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/rock-paper-scissors': {
-      id: '/_landing/rock-paper-scissors'
-      path: '/rock-paper-scissors'
-      fullPath: '/rock-paper-scissors'
-      preLoaderRoute: typeof LandingRockPaperScissorsRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/pricing': {
-      id: '/_landing/pricing'
-      path: '/pricing'
-      fullPath: '/pricing'
-      preLoaderRoute: typeof LandingPricingRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/home': {
-      id: '/_landing/home'
-      path: '/home'
-      fullPath: '/home'
-      preLoaderRoute: typeof LandingHomeRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/features': {
-      id: '/_landing/features'
-      path: '/features'
-      fullPath: '/features'
-      preLoaderRoute: typeof LandingFeaturesRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/contact': {
-      id: '/_landing/contact'
-      path: '/contact'
-      fullPath: '/contact'
-      preLoaderRoute: typeof LandingContactRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/blog': {
-      id: '/_landing/blog'
-      path: '/blog'
-      fullPath: '/blog'
-      preLoaderRoute: typeof LandingBlogRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_landing/about': {
-      id: '/_landing/about'
-      path: '/about'
-      fullPath: '/about'
-      preLoaderRoute: typeof LandingAboutRouteImport
-      parentRoute: typeof LandingRoute
-    }
-    '/_authenticated/verify-email': {
-      id: '/_authenticated/verify-email'
-      path: '/verify-email'
-      fullPath: '/verify-email'
-      preLoaderRoute: typeof AuthenticatedVerifyEmailRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/teams': {
-      id: '/_authenticated/teams'
-      path: '/teams'
-      fullPath: '/teams'
-      preLoaderRoute: typeof AuthenticatedTeamsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/protected': {
-      id: '/_authenticated/protected'
-      path: '/protected'
-      fullPath: '/protected'
-      preLoaderRoute: typeof AuthenticatedProtectedRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/dashboard': {
-      id: '/_authenticated/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+    '/_authenticated/account': {
+      id: '/_authenticated/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthenticatedAccountRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/admin': {
@@ -1085,61 +945,152 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/account': {
-      id: '/_authenticated/account'
-      path: '/account'
-      fullPath: '/account'
-      preLoaderRoute: typeof AuthenticatedAccountRouteImport
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_landing/blog/': {
-      id: '/_landing/blog/'
-      path: '/'
-      fullPath: '/blog/'
-      preLoaderRoute: typeof LandingBlogIndexRouteImport
-      parentRoute: typeof LandingBlogRoute
-    }
-    '/_authenticated/teams/': {
-      id: '/_authenticated/teams/'
-      path: '/'
-      fullPath: '/teams/'
-      preLoaderRoute: typeof AuthenticatedTeamsIndexRouteImport
-      parentRoute: typeof AuthenticatedTeamsRoute
-    }
-    '/_landing/blog/$slug': {
-      id: '/_landing/blog/$slug'
-      path: '/$slug'
-      fullPath: '/blog/$slug'
-      preLoaderRoute: typeof LandingBlogSlugRouteImport
-      parentRoute: typeof LandingBlogRoute
-    }
-    '/_authenticated/protected/_protectedLayout': {
-      id: '/_authenticated/protected/_protectedLayout'
-      path: ''
+    '/_authenticated/protected': {
+      id: '/_authenticated/protected'
+      path: '/protected'
       fullPath: '/protected'
-      preLoaderRoute: typeof AuthenticatedProtectedProtectedLayoutRouteImport
-      parentRoute: typeof AuthenticatedProtectedRoute
-    }
-    '/_authenticated/payment/success': {
-      id: '/_authenticated/payment/success'
-      path: '/payment/success'
-      fullPath: '/payment/success'
-      preLoaderRoute: typeof AuthenticatedPaymentSuccessRouteImport
+      preLoaderRoute: typeof AuthenticatedProtectedRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/payment/points-success': {
-      id: '/_authenticated/payment/points-success'
-      path: '/payment/points-success'
-      fullPath: '/payment/points-success'
-      preLoaderRoute: typeof AuthenticatedPaymentPointsSuccessRouteImport
+    '/_authenticated/teams': {
+      id: '/_authenticated/teams'
+      path: '/teams'
+      fullPath: '/teams'
+      preLoaderRoute: typeof AuthenticatedTeamsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/admin/_adminLayout': {
-      id: '/_authenticated/admin/_adminLayout'
-      path: ''
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutRouteImport
-      parentRoute: typeof AuthenticatedAdminRoute
+    '/_authenticated/verify-email': {
+      id: '/_authenticated/verify-email'
+      path: '/verify-email'
+      fullPath: '/verify-email'
+      preLoaderRoute: typeof AuthenticatedVerifyEmailRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_landing/': {
+      id: '/_landing/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof LandingIndexRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/about': {
+      id: '/_landing/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof LandingAboutRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/blog': {
+      id: '/_landing/blog'
+      path: '/blog'
+      fullPath: '/blog'
+      preLoaderRoute: typeof LandingBlogRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/contact': {
+      id: '/_landing/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof LandingContactRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/features': {
+      id: '/_landing/features'
+      path: '/features'
+      fullPath: '/features'
+      preLoaderRoute: typeof LandingFeaturesRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/home': {
+      id: '/_landing/home'
+      path: '/home'
+      fullPath: '/home'
+      preLoaderRoute: typeof LandingHomeRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/pricing': {
+      id: '/_landing/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof LandingPricingRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/rock-paper-scissors': {
+      id: '/_landing/rock-paper-scissors'
+      path: '/rock-paper-scissors'
+      fullPath: '/rock-paper-scissors'
+      preLoaderRoute: typeof LandingRockPaperScissorsRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_landing/say-hello': {
+      id: '/_landing/say-hello'
+      path: '/say-hello'
+      fullPath: '/say-hello'
+      preLoaderRoute: typeof LandingSayHelloRouteImport
+      parentRoute: typeof LandingRoute
+    }
+    '/_public/confirm-verification': {
+      id: '/_public/confirm-verification'
+      path: '/confirm-verification'
+      fullPath: '/confirm-verification'
+      preLoaderRoute: typeof PublicConfirmVerificationRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/forgot-password': {
+      id: '/_public/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof PublicForgotPasswordRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/not-authorized': {
+      id: '/_public/not-authorized'
+      path: '/not-authorized'
+      fullPath: '/not-authorized'
+      preLoaderRoute: typeof PublicNotAuthorizedRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/password-reset': {
+      id: '/_public/password-reset'
+      path: '/password-reset'
+      fullPath: '/password-reset'
+      preLoaderRoute: typeof PublicPasswordResetRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/signin': {
+      id: '/_public/signin'
+      path: '/signin'
+      fullPath: '/signin'
+      preLoaderRoute: typeof PublicSigninRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/signup': {
+      id: '/_public/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof PublicSignupRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/_public/team-invitation': {
+      id: '/_public/team-invitation'
+      path: '/team-invitation'
+      fullPath: '/team-invitation'
+      preLoaderRoute: typeof PublicTeamInvitationRouteImport
+      parentRoute: typeof PublicRoute
+    }
+    '/auth/callback': {
+      id: '/auth/callback'
+      path: '/auth/callback'
+      fullPath: '/auth/callback'
+      preLoaderRoute: typeof AuthCallbackRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/account/_accountLayout': {
       id: '/_authenticated/account/_accountLayout'
@@ -1148,60 +1099,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountAccountLayoutRouteImport
       parentRoute: typeof AuthenticatedAccountRoute
     }
-    '/_authenticated/protected/_protectedLayout/': {
-      id: '/_authenticated/protected/_protectedLayout/'
-      path: '/'
-      fullPath: '/protected/'
-      preLoaderRoute: typeof AuthenticatedProtectedProtectedLayoutIndexRouteImport
-      parentRoute: typeof AuthenticatedProtectedProtectedLayoutRoute
+    '/_authenticated/admin/_adminLayout': {
+      id: '/_authenticated/admin/_adminLayout'
+      path: ''
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
     }
-    '/_authenticated/admin/_adminLayout/': {
-      id: '/_authenticated/admin/_adminLayout/'
-      path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    '/_authenticated/payment/points-success': {
+      id: '/_authenticated/payment/points-success'
+      path: '/payment/points-success'
+      fullPath: '/payment/points-success'
+      preLoaderRoute: typeof AuthenticatedPaymentPointsSuccessRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/teams/settings/billing': {
-      id: '/_authenticated/teams/settings/billing'
-      path: '/settings/billing'
-      fullPath: '/teams/settings/billing'
-      preLoaderRoute: typeof AuthenticatedTeamsSettingsBillingRouteImport
+    '/_authenticated/payment/success': {
+      id: '/_authenticated/payment/success'
+      path: '/payment/success'
+      fullPath: '/payment/success'
+      preLoaderRoute: typeof AuthenticatedPaymentSuccessRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/protected/_protectedLayout': {
+      id: '/_authenticated/protected/_protectedLayout'
+      path: ''
+      fullPath: '/protected'
+      preLoaderRoute: typeof AuthenticatedProtectedProtectedLayoutRouteImport
+      parentRoute: typeof AuthenticatedProtectedRoute
+    }
+    '/_authenticated/teams/': {
+      id: '/_authenticated/teams/'
+      path: '/'
+      fullPath: '/teams/'
+      preLoaderRoute: typeof AuthenticatedTeamsIndexRouteImport
       parentRoute: typeof AuthenticatedTeamsRoute
     }
-    '/_authenticated/teams/$teamSlug/_teamLayout': {
-      id: '/_authenticated/teams/$teamSlug/_teamLayout'
-      path: '/$teamSlug'
-      fullPath: '/teams/$teamSlug'
-      preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutRouteImport
-      parentRoute: typeof AuthenticatedTeamsRoute
+    '/_landing/blog/': {
+      id: '/_landing/blog/'
+      path: '/'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof LandingBlogIndexRouteImport
+      parentRoute: typeof LandingBlogRoute
     }
-    '/_authenticated/protected/_protectedLayout/$permission': {
-      id: '/_authenticated/protected/_protectedLayout/$permission'
-      path: '/$permission'
-      fullPath: '/protected/$permission'
-      preLoaderRoute: typeof AuthenticatedProtectedProtectedLayoutPermissionRouteImport
-      parentRoute: typeof AuthenticatedProtectedProtectedLayoutRoute
+    '/_landing/blog/$slug': {
+      id: '/_landing/blog/$slug'
+      path: '/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof LandingBlogSlugRouteImport
+      parentRoute: typeof LandingBlogRoute
     }
-    '/_authenticated/account/_accountLayout/teams-invitations': {
-      id: '/_authenticated/account/_accountLayout/teams-invitations'
-      path: '/teams-invitations'
-      fullPath: '/account/teams-invitations'
-      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutTeamsInvitationsRouteImport
-      parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
-    }
-    '/_authenticated/account/_accountLayout/teams': {
-      id: '/_authenticated/account/_accountLayout/teams'
-      path: '/teams'
-      fullPath: '/account/teams'
-      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutTeamsRouteImport
-      parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
-    }
-    '/_authenticated/account/_accountLayout/rock-paper-scissors': {
-      id: '/_authenticated/account/_accountLayout/rock-paper-scissors'
-      path: '/rock-paper-scissors'
-      fullPath: '/account/rock-paper-scissors'
-      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutRockPaperScissorsRouteImport
+    '/_authenticated/account/_accountLayout/dashboard': {
+      id: '/_authenticated/account/_accountLayout/dashboard'
+      path: '/dashboard'
+      fullPath: '/account/dashboard'
+      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutDashboardRouteImport
       parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
     }
     '/_authenticated/account/_accountLayout/friends': {
@@ -1211,151 +1162,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountAccountLayoutFriendsRouteImport
       parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
     }
-    '/_authenticated/account/_accountLayout/dashboard': {
-      id: '/_authenticated/account/_accountLayout/dashboard'
-      path: '/dashboard'
-      fullPath: '/account/dashboard'
-      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutDashboardRouteImport
+    '/_authenticated/account/_accountLayout/rock-paper-scissors': {
+      id: '/_authenticated/account/_accountLayout/rock-paper-scissors'
+      path: '/rock-paper-scissors'
+      fullPath: '/account/rock-paper-scissors'
+      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutRockPaperScissorsRouteImport
       parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
     }
-    '/_authenticated/admin/_adminLayout/users/': {
-      id: '/_authenticated/admin/_adminLayout/users/'
-      path: '/users'
-      fullPath: '/admin/users/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutUsersIndexRouteImport
+    '/_authenticated/account/_accountLayout/teams': {
+      id: '/_authenticated/account/_accountLayout/teams'
+      path: '/teams'
+      fullPath: '/account/teams'
+      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutTeamsRouteImport
+      parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
+    }
+    '/_authenticated/account/_accountLayout/teams-invitations': {
+      id: '/_authenticated/account/_accountLayout/teams-invitations'
+      path: '/teams-invitations'
+      fullPath: '/account/teams-invitations'
+      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutTeamsInvitationsRouteImport
+      parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/': {
+      id: '/_authenticated/admin/_adminLayout/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutIndexRouteImport
       parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
     }
-    '/_authenticated/admin/_adminLayout/subscriptions/': {
-      id: '/_authenticated/admin/_adminLayout/subscriptions/'
-      path: '/subscriptions'
-      fullPath: '/admin/subscriptions/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutSubscriptionsIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    '/_authenticated/protected/_protectedLayout/': {
+      id: '/_authenticated/protected/_protectedLayout/'
+      path: '/'
+      fullPath: '/protected/'
+      preLoaderRoute: typeof AuthenticatedProtectedProtectedLayoutIndexRouteImport
+      parentRoute: typeof AuthenticatedProtectedProtectedLayoutRoute
     }
-    '/_authenticated/admin/_adminLayout/roles/': {
-      id: '/_authenticated/admin/_adminLayout/roles/'
-      path: '/roles'
-      fullPath: '/admin/roles/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutRolesIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    '/_authenticated/protected/_protectedLayout/$permission': {
+      id: '/_authenticated/protected/_protectedLayout/$permission'
+      path: '/$permission'
+      fullPath: '/protected/$permission'
+      preLoaderRoute: typeof AuthenticatedProtectedProtectedLayoutPermissionRouteImport
+      parentRoute: typeof AuthenticatedProtectedProtectedLayoutRoute
     }
-    '/_authenticated/admin/_adminLayout/products/': {
-      id: '/_authenticated/admin/_adminLayout/products/'
-      path: '/products'
-      fullPath: '/admin/products/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutProductsIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    '/_authenticated/teams/$teamSlug/_teamLayout': {
+      id: '/_authenticated/teams/$teamSlug/_teamLayout'
+      path: '/$teamSlug'
+      fullPath: '/teams/$teamSlug'
+      preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutRouteImport
+      parentRoute: typeof AuthenticatedTeamsRoute
     }
-    '/_authenticated/admin/_adminLayout/plan-features/': {
-      id: '/_authenticated/admin/_adminLayout/plan-features/'
-      path: '/plan-features'
-      fullPath: '/admin/plan-features/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutPlanFeaturesIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/permissions/': {
-      id: '/_authenticated/admin/_adminLayout/permissions/'
-      path: '/permissions'
-      fullPath: '/admin/permissions/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutPermissionsIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/media/': {
-      id: '/_authenticated/admin/_adminLayout/media/'
-      path: '/media'
-      fullPath: '/admin/media/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutMediaIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/jobs/': {
-      id: '/_authenticated/admin/_adminLayout/jobs/'
-      path: '/jobs'
-      fullPath: '/admin/jobs/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutJobsIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/blog/': {
-      id: '/_authenticated/admin/_adminLayout/blog/'
-      path: '/blog'
-      fullPath: '/admin/blog/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutBlogIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/ai-usage/': {
-      id: '/_authenticated/admin/_adminLayout/ai-usage/'
-      path: '/ai-usage'
-      fullPath: '/admin/ai-usage/'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutAiUsageIndexRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    '/_authenticated/teams/settings/billing': {
+      id: '/_authenticated/teams/settings/billing'
+      path: '/settings/billing'
+      fullPath: '/teams/settings/billing'
+      preLoaderRoute: typeof AuthenticatedTeamsSettingsBillingRouteImport
+      parentRoute: typeof AuthenticatedTeamsRoute
     }
     '/_authenticated/account/_accountLayout/settings/': {
       id: '/_authenticated/account/_accountLayout/settings/'
       path: '/settings'
       fullPath: '/account/settings/'
       preLoaderRoute: typeof AuthenticatedAccountAccountLayoutSettingsIndexRouteImport
-      parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
-    }
-    '/_authenticated/teams/$teamSlug/_teamLayout/dashboard': {
-      id: '/_authenticated/teams/$teamSlug/_teamLayout/dashboard'
-      path: '/dashboard'
-      fullPath: '/teams/$teamSlug/dashboard'
-      preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutDashboardRouteImport
-      parentRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/users/$userId': {
-      id: '/_authenticated/admin/_adminLayout/users/$userId'
-      path: '/users/$userId'
-      fullPath: '/admin/users/$userId'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutUsersUserIdRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/roles/$roleId': {
-      id: '/_authenticated/admin/_adminLayout/roles/$roleId'
-      path: '/roles/$roleId'
-      fullPath: '/admin/roles/$roleId'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutRolesRoleIdRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/products/$productId': {
-      id: '/_authenticated/admin/_adminLayout/products/$productId'
-      path: '/products/$productId'
-      fullPath: '/admin/products/$productId'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutProductsProductIdRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/plan-features/$productId': {
-      id: '/_authenticated/admin/_adminLayout/plan-features/$productId'
-      path: '/plan-features/$productId'
-      fullPath: '/admin/plan-features/$productId'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutPlanFeaturesProductIdRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/permissions/$permissionId': {
-      id: '/_authenticated/admin/_adminLayout/permissions/$permissionId'
-      path: '/permissions/$permissionId'
-      fullPath: '/admin/permissions/$permissionId'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutPermissionsPermissionIdRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/jobs/$jobId': {
-      id: '/_authenticated/admin/_adminLayout/jobs/$jobId'
-      path: '/jobs/$jobId'
-      fullPath: '/admin/jobs/$jobId'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutJobsJobIdRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/admin/_adminLayout/blog/new': {
-      id: '/_authenticated/admin/_adminLayout/blog/new'
-      path: '/blog/new'
-      fullPath: '/admin/blog/new'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutBlogNewRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
-    }
-    '/_authenticated/account/_accountLayout/settings/points': {
-      id: '/_authenticated/account/_accountLayout/settings/points'
-      path: '/settings/points'
-      fullPath: '/account/settings/points'
-      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutSettingsPointsRouteImport
       parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
     }
     '/_authenticated/account/_accountLayout/settings/billing': {
@@ -1365,12 +1232,145 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountAccountLayoutSettingsBillingRouteImport
       parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
     }
-    '/_authenticated/teams/$teamSlug/_teamLayout/settings/': {
-      id: '/_authenticated/teams/$teamSlug/_teamLayout/settings/'
-      path: '/settings'
-      fullPath: '/teams/$teamSlug/settings/'
-      preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutSettingsIndexRouteImport
+    '/_authenticated/account/_accountLayout/settings/points': {
+      id: '/_authenticated/account/_accountLayout/settings/points'
+      path: '/settings/points'
+      fullPath: '/account/settings/points'
+      preLoaderRoute: typeof AuthenticatedAccountAccountLayoutSettingsPointsRouteImport
+      parentRoute: typeof AuthenticatedAccountAccountLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/ai-usage/': {
+      id: '/_authenticated/admin/_adminLayout/ai-usage/'
+      path: '/ai-usage'
+      fullPath: '/admin/ai-usage/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutAiUsageIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/blog/': {
+      id: '/_authenticated/admin/_adminLayout/blog/'
+      path: '/blog'
+      fullPath: '/admin/blog/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutBlogIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/blog/new': {
+      id: '/_authenticated/admin/_adminLayout/blog/new'
+      path: '/blog/new'
+      fullPath: '/admin/blog/new'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutBlogNewRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/jobs/': {
+      id: '/_authenticated/admin/_adminLayout/jobs/'
+      path: '/jobs'
+      fullPath: '/admin/jobs/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutJobsIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/jobs/$jobId': {
+      id: '/_authenticated/admin/_adminLayout/jobs/$jobId'
+      path: '/jobs/$jobId'
+      fullPath: '/admin/jobs/$jobId'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutJobsJobIdRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/media/': {
+      id: '/_authenticated/admin/_adminLayout/media/'
+      path: '/media'
+      fullPath: '/admin/media/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutMediaIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/permissions/': {
+      id: '/_authenticated/admin/_adminLayout/permissions/'
+      path: '/permissions'
+      fullPath: '/admin/permissions/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutPermissionsIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/permissions/$permissionId': {
+      id: '/_authenticated/admin/_adminLayout/permissions/$permissionId'
+      path: '/permissions/$permissionId'
+      fullPath: '/admin/permissions/$permissionId'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutPermissionsPermissionIdRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/plan-features/': {
+      id: '/_authenticated/admin/_adminLayout/plan-features/'
+      path: '/plan-features'
+      fullPath: '/admin/plan-features/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutPlanFeaturesIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/plan-features/$productId': {
+      id: '/_authenticated/admin/_adminLayout/plan-features/$productId'
+      path: '/plan-features/$productId'
+      fullPath: '/admin/plan-features/$productId'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutPlanFeaturesProductIdRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/products/': {
+      id: '/_authenticated/admin/_adminLayout/products/'
+      path: '/products'
+      fullPath: '/admin/products/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutProductsIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/products/$productId': {
+      id: '/_authenticated/admin/_adminLayout/products/$productId'
+      path: '/products/$productId'
+      fullPath: '/admin/products/$productId'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutProductsProductIdRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/roles/': {
+      id: '/_authenticated/admin/_adminLayout/roles/'
+      path: '/roles'
+      fullPath: '/admin/roles/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutRolesIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/roles/$roleId': {
+      id: '/_authenticated/admin/_adminLayout/roles/$roleId'
+      path: '/roles/$roleId'
+      fullPath: '/admin/roles/$roleId'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutRolesRoleIdRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/subscriptions/': {
+      id: '/_authenticated/admin/_adminLayout/subscriptions/'
+      path: '/subscriptions'
+      fullPath: '/admin/subscriptions/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutSubscriptionsIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/users/': {
+      id: '/_authenticated/admin/_adminLayout/users/'
+      path: '/users'
+      fullPath: '/admin/users/'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutUsersIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/users/$userId': {
+      id: '/_authenticated/admin/_adminLayout/users/$userId'
+      path: '/users/$userId'
+      fullPath: '/admin/users/$userId'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutUsersUserIdRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    }
+    '/_authenticated/teams/$teamSlug/_teamLayout/dashboard': {
+      id: '/_authenticated/teams/$teamSlug/_teamLayout/dashboard'
+      path: '/dashboard'
+      fullPath: '/teams/$teamSlug/dashboard'
+      preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutDashboardRouteImport
       parentRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutRoute
+    }
+    '/_authenticated/admin/_adminLayout/blog/$postId/edit': {
+      id: '/_authenticated/admin/_adminLayout/blog/$postId/edit'
+      path: '/blog/$postId/edit'
+      fullPath: '/admin/blog/$postId/edit'
+      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutBlogPostIdEditRouteImport
+      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
     }
     '/_authenticated/teams/$teamSlug/_teamLayout/notifications/': {
       id: '/_authenticated/teams/$teamSlug/_teamLayout/notifications/'
@@ -1379,11 +1379,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutNotificationsIndexRouteImport
       parentRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutRoute
     }
-    '/_authenticated/teams/$teamSlug/_teamLayout/settings/members': {
-      id: '/_authenticated/teams/$teamSlug/_teamLayout/settings/members'
-      path: '/settings/members'
-      fullPath: '/teams/$teamSlug/settings/members'
-      preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutSettingsMembersRouteImport
+    '/_authenticated/teams/$teamSlug/_teamLayout/settings/': {
+      id: '/_authenticated/teams/$teamSlug/_teamLayout/settings/'
+      path: '/settings'
+      fullPath: '/teams/$teamSlug/settings/'
+      preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutRoute
     }
     '/_authenticated/teams/$teamSlug/_teamLayout/settings/billing': {
@@ -1393,12 +1393,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutSettingsBillingRouteImport
       parentRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutRoute
     }
-    '/_authenticated/admin/_adminLayout/blog/$postId/edit': {
-      id: '/_authenticated/admin/_adminLayout/blog/$postId/edit'
-      path: '/blog/$postId/edit'
-      fullPath: '/admin/blog/$postId/edit'
-      preLoaderRoute: typeof AuthenticatedAdminAdminLayoutBlogPostIdEditRouteImport
-      parentRoute: typeof AuthenticatedAdminAdminLayoutRoute
+    '/_authenticated/teams/$teamSlug/_teamLayout/settings/members': {
+      id: '/_authenticated/teams/$teamSlug/_teamLayout/settings/members'
+      path: '/settings/members'
+      fullPath: '/teams/$teamSlug/settings/members'
+      preLoaderRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutSettingsMembersRouteImport
+      parentRoute: typeof AuthenticatedTeamsTeamSlugTeamLayoutRoute
     }
     '/_authenticated/teams/$teamSlug/_teamLayout/projects/$projectId/': {
       id: '/_authenticated/teams/$teamSlug/_teamLayout/projects/$projectId/'
