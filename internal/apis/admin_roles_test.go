@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
@@ -178,6 +180,40 @@ func TestApi_AdminRolesList(t *testing.T) {
 		}
 		for _, tt := range tests {
 			tt.Test(t)
+		}
+	})
+}
+
+func TestApi_AdminUserRolesDelete(t *testing.T) {
+	test.SkipIfShort(t)
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		repository.CreateRolesAndPermissions(t, ctx, db, shared.KnownRoleNamesPermissionsMap)
+		testApi := apis.SetupApi(t, ctx, db)
+		rbac := testApi.App.Adapter().Rbac()
+		admin := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("boss@example.com"), core.UserWithRoles(shared.PermissionNameAdmin, shared.PermissionNamePro)).User
+		other := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("other@example.com"), core.UserWithRoles(shared.PermissionNameAdmin)).User
+		header := core.CreateTokenHeader(t, testApi.App, admin.Email)
+
+		tests := []struct {
+			name, role string
+			user       models.User
+			status     int
+			left       int
+		}{
+			{"own superuser role is kept", shared.PermissionNameAdmin, admin, http.StatusBadRequest, 2},
+			{"another role of their own is removed", shared.PermissionNamePro, admin, http.StatusNoContent, 1},
+			{"superuser role of someone else is removed", shared.PermissionNameAdmin, other, http.StatusNoContent, 0},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				role, err := rbac.FindRoleByName(ctx, tt.role)
+				require.NoError(t, err)
+				resp := testApi.TestApi.Delete("/admin/users/"+tt.user.ID.String()+"/roles/"+role.ID.String(), header)
+				assert.Equal(t, tt.status, resp.Code, resp.Body.String())
+				roles, err := rbac.GetUserRoles(ctx, tt.user.ID)
+				require.NoError(t, err)
+				assert.Len(t, roles[0], tt.left)
+			})
 		}
 	})
 }

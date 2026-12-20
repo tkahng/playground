@@ -936,6 +936,9 @@ func NewDbTaskStore(db database.Dbx) *DbTaskStore {
 }
 
 func (s *DbTaskStore) LoadTaskProjectsTasks(ctx context.Context, projectIds ...uuid.UUID) ([][]*models.Task, error) {
+	if len(projectIds) == 0 {
+		return [][]*models.Task{}, nil
+	}
 	tasks, err := repository.Task.Get(
 		ctx,
 		s.db,

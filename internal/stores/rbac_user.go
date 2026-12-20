@@ -399,7 +399,7 @@ FROM combined_permissions
 }
 
 func (p *DbRbacStore) DeleteUserRole(ctx context.Context, userId, roleId uuid.UUID) error {
-	_, err := repository.RolePermission.Delete(
+	_, err := repository.UserRole.Delete(
 		ctx,
 		p.db,
 		&map[string]any{

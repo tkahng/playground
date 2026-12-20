@@ -11,7 +11,6 @@ import (
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/jobs"
 	"github.com/tkahng/playground/internal/models"
-	"github.com/tkahng/playground/internal/tools/types"
 )
 
 // --- mocks ---
@@ -174,7 +173,7 @@ func TestSeedRpsGameExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
 		}
 
 		rows, err := repository.Job.Get(ctx, db, &map[string]any{
-			"kind": RpsGameExpirySweepKind,
+			"kind": map[string]any{"_eq": RpsGameExpirySweepKind},
 		}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("get job rows: %v", err)
@@ -206,7 +205,7 @@ func TestSeedRpsGameExpiryJob_Idempotent(t *testing.T) {
 		}
 
 		rows, err := repository.Job.Get(ctx, db, &map[string]any{
-			"kind": RpsGameExpirySweepKind,
+			"kind": map[string]any{"_eq": RpsGameExpirySweepKind},
 		}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("get job rows: %v", err)
@@ -217,14 +216,13 @@ func TestSeedRpsGameExpiryJob_Idempotent(t *testing.T) {
 	})
 }
 
-
 // --- Integration: seed → poller executes → re-enqueue appears in DB ---
 
 func TestRpsGameExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 	ctx := context.Background()
 	db := newTestDb(t)
 	t.Cleanup(func() {
-		repository.Job.Delete(ctx, db, &map[string]any{"kind": RpsGameExpirySweepKind}) //nolint:errcheck
+		repository.Job.Delete(ctx, db, &map[string]any{"kind": map[string]any{"_eq": RpsGameExpirySweepKind}}) //nolint:errcheck
 	})
 
 	svc := &mockRpsGameService{processed: 2}
@@ -254,8 +252,8 @@ func TestRpsGameExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 
 	// A new pending job should have been re-enqueued by the worker.
 	rows, err := repository.Job.Get(ctx, db, &map[string]any{
-		"kind":       RpsGameExpirySweepKind,
-		"unique_key": types.Pointer(RpsGameExpirySweepKind),
+		"kind":       map[string]any{"_eq": RpsGameExpirySweepKind},
+		"unique_key": map[string]any{"_eq": RpsGameExpirySweepKind},
 	}, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("find re-enqueued job: %v", err)

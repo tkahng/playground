@@ -8,10 +8,14 @@ import (
 	"time"
 
 	"github.com/Masterminds/squirrel"
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
@@ -782,4 +786,69 @@ func TestSelectStripeSubscriptionColumns(t *testing.T) {
 // containsSQLColumn checks if the column string is present in the SELECT SQL.
 func containsSQLColumn(sql, col string) bool {
 	return strings.Contains(sql, col)
+}
+
+func TestListSubscriptions_ByOwner(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter := stores.NewStorageAdapter(db)
+		require.NoError(t, adapter.Product().UpsertProduct(ctx, &models.StripeProduct{
+			ID: "prod_owner", Active: true, Name: "Product", Metadata: map[string]string{},
+		}))
+		require.NoError(t, adapter.Price().UpsertPrice(ctx, &models.StripePrice{
+			ID: "price_owner", ProductID: "prod_owner", Active: true, UnitAmount: types.Pointer(int64(2000)),
+			Currency: "usd", Type: models.StripePricingTypeRecurring, Metadata: map[string]string{},
+		}))
+		subscribe := func(name string, customer *models.StripeCustomer) {
+			customer.ID, customer.Email = "cus_"+name, name+"@example.com"
+			_, err := adapter.Customer().CreateCustomer(ctx, customer)
+			require.NoError(t, err)
+			require.NoError(t, adapter.Subscription().UpsertSubscription(ctx, &models.StripeSubscription{
+				ID:                 name,
+				StripeCustomerID:   customer.ID,
+				Status:             models.StripeSubscriptionStatusActive,
+				Metadata:           map[string]string{},
+				ItemID:             "item_" + name,
+				PriceID:            "price_owner",
+				Quantity:           1,
+				Created:            time.Now(),
+				CurrentPeriodStart: time.Now(),
+				CurrentPeriodEnd:   time.Now().Add(time.Hour),
+			}))
+		}
+		teamA := stores.CreateTeam(adapter, ctx, "owner-a")
+		teamB := stores.CreateTeam(adapter, ctx, "owner-b")
+		user := stores.CreateUser(adapter, ctx, "owner@example.com")
+		subscribe("team-a", &models.StripeCustomer{CustomerType: models.StripeCustomerTypeTeam, TeamID: &teamA.ID})
+		subscribe("team-b", &models.StripeCustomer{CustomerType: models.StripeCustomerTypeTeam, TeamID: &teamB.ID})
+		subscribe("user", &models.StripeCustomer{CustomerType: models.StripeCustomerTypeUser, UserID: &user.ID})
+
+		tests := []struct {
+			name   string
+			filter stores.StripeSubscriptionListFilter
+			want   []string
+		}{
+			{"two teams", stores.StripeSubscriptionListFilter{TeamIDs: []uuid.UUID{teamA.ID, teamB.ID}}, []string{"team-a", "team-b"}},
+			{"one user", stores.StripeSubscriptionListFilter{UserIDs: []uuid.UUID{user.ID}}, []string{"user"}},
+			{"a customer cannot be both", stores.StripeSubscriptionListFilter{TeamIDs: []uuid.UUID{teamA.ID}, UserIDs: []uuid.UUID{user.ID}}, []string{}},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				// a savepoint, so that a failing query does not break the next case
+				err := db.RunInTx(ctx, func(tx database.Dbx) error {
+					store := stores.NewStorageAdapter(tx).Subscription()
+					rows, err := store.ListSubscriptions(ctx, &tt.filter)
+					if err != nil {
+						return err
+					}
+					count, err := store.CountSubscriptions(ctx, &tt.filter)
+					assert.ElementsMatch(t, tt.want, mapper.Map(rows, func(s *models.StripeSubscription) string { return s.ID }))
+					assert.Equal(t, int64(len(tt.want)), count)
+					return err
+				})
+				require.NoError(t, err)
+			})
+		}
+	})
 }

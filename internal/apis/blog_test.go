@@ -93,6 +93,38 @@ func TestApi_BlogPostList(t *testing.T) {
 				TestAppFactory:  func(t testing.TB) *apis.TestApi { return testApi },
 			},
 			{
+				Name:           "anon search never returns drafts",
+				Method:         http.MethodGet,
+				URL:            "/blog/posts?q=Post",
+				ExpectedStatus: http.StatusOK,
+				TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
+				AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
+					var body apis.ApiPaginatedResponse[*apis.BlogPost]
+					require.NoError(t, json.Unmarshal(res.Body.Bytes(), &body))
+					require.Len(t, body.Data, 1)
+					assert.Equal(t, int64(1), body.Meta.Total)
+					assert.Equal(t, "Published Post", body.Data[0].Title)
+				},
+			},
+			{
+				Name:           "admin search keeps the status filter",
+				Method:         http.MethodGet,
+				URL:            "/blog/posts?q=Post&status=draft",
+				ExpectedStatus: http.StatusOK,
+				TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
+				BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
+					header, _ := core.CreateAccessHeaderAndRefreshToken(t, app, admin.User.Email)
+					scenario.Headers = []string{header}
+				},
+				AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
+					var body apis.ApiPaginatedResponse[*apis.BlogPost]
+					require.NoError(t, json.Unmarshal(res.Body.Bytes(), &body))
+					require.Len(t, body.Data, 1)
+					assert.Equal(t, int64(1), body.Meta.Total)
+					assert.Equal(t, "Draft Post", body.Data[0].Title)
+				},
+			},
+			{
 				Name:           "anon search with no match returns empty",
 				Method:         http.MethodGet,
 				URL:            "/blog/posts?q=zzznomatch",
