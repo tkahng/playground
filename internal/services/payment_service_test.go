@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -554,12 +553,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity_BeforeWebhook(t *
 					// Another member joins while Stripe is still handling the first update.
 					addTeamMember(adpt, ctx, team, "fourth@example.com")
 					go func() { second <- service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, team.ID) }()
-					select {
-					case err := <-second:
-						t.Errorf("second update did not wait, error: %v", err)
-						second <- err
-					case <-time.After(300 * time.Millisecond):
-					}
+					testdb.WaitUntilBlocked(t, db, 1)
 				}
 				sent = append(sent, quantity)
 				return nil, nil

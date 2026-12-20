@@ -9,6 +9,8 @@ package services_test
 import (
 	"context"
 	"encoding/json"
+	"testing"
+
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -21,7 +23,6 @@ import (
 	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/sse"
 	"github.com/tkahng/playground/internal/workers"
-	"testing"
 )
 
 // noopSSE satisfies sse.Manager without sending anything.

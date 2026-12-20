@@ -381,11 +381,7 @@ func deliverConcurrently(t *testing.T, ctx context.Context, db database.Dbx, tes
 			codes[i] = deliverWebhook(t, testApi, payload)
 		})
 	}
-	bothBlocked := assert.Eventually(t, func() bool {
-		var waiting int
-		err := db.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").Scan(&waiting)
-		return err == nil && waiting == 2
-	}, 10*time.Second, 10*time.Millisecond, "both deliveries should be blocked")
+	bothBlocked := testdb.WaitUntilBlocked(t, db, 2)
 	require.NoError(t, gate.Rollback(ctx))
 	wg.Wait()
 	require.True(t, bothBlocked)

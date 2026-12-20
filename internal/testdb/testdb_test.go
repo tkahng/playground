@@ -123,3 +123,25 @@ func TestFailInserts(t *testing.T) {
 		assert.NoError(t, insertUser(ctx, db, "works@example.com"))
 	})
 }
+
+func TestWaitUntilBlocked(t *testing.T) {
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		const lock = "select pg_advisory_xact_lock(1)"
+		first, err := db.BeginTx(ctx)
+		require.NoError(t, err)
+		defer first.Rollback(ctx) //nolint:errcheck
+		_, err = first.Exec(ctx, lock)
+		require.NoError(t, err)
+
+		second := make(chan error, 1)
+		go func() {
+			_, err := db.Exec(ctx, lock)
+			second <- err
+		}()
+		assert.True(t, testdb.WaitUntilBlocked(t, db, 1))
+		assert.Empty(t, second, "the second lock must still be waiting")
+
+		require.NoError(t, first.Rollback(ctx))
+		assert.NoError(t, <-second)
+	})
+}

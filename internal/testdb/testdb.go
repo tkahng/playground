@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	_ "github.com/amacneil/dbmate/v2/pkg/driver/postgres"
 	"github.com/jackc/pgx/v5"
@@ -108,6 +109,29 @@ func FailInserts(t testing.TB, db database.Dbx, table string) {
 	if _, err := db.Exec(ctx, "create trigger fail_insert before insert on "+name+
 		" for each statement execute function public.fail_insert()"); err != nil {
 		t.Fatalf("make inserts into %s fail: %v", table, err)
+	}
+}
+
+// WaitUntilBlocked waits until n connections to db's database are waiting for a lock. It
+// reports whether that happened, and fails the test if it didn't.
+func WaitUntilBlocked(t testing.TB, db database.Dbx, n int) bool {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var blocked int
+		if err := db.QueryRow(context.Background(), `select count(*) from pg_stat_activity
+			where datname = current_database() and wait_event_type = 'Lock'`).Scan(&blocked); err != nil {
+			t.Errorf("count blocked connections: %v", err)
+			return false
+		}
+		if blocked >= n {
+			return true
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("%d connections are waiting for a lock, want %d", blocked, n)
+			return false
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

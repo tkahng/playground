@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -1279,12 +1278,7 @@ func TestApi_BillingReassignment_DuringMemberChange(t *testing.T) {
 				// Runs near the end of the handover, before it commits.
 				core.ExtractTestPaymentClient(t, app).UpdateCustomerFunc = func(string, *stripe.CustomerParams) (*stripe.Customer, error) {
 					go func() { second <- tt.call(t, testApi, from, to, other) }()
-					select {
-					case resp := <-second:
-						t.Errorf("second request did not wait: %d %s", resp.Code, resp.Body.String())
-						second <- resp
-					case <-time.After(500 * time.Millisecond):
-					}
+					testdb.WaitUntilBlocked(t, db, 1)
 					return nil, nil
 				}
 
