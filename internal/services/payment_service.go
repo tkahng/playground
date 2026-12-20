@@ -63,9 +63,6 @@ type PaymentService interface {
 	FindSubscriptionWithPriceProductBySessionId(ctx context.Context, sessionId string) (*models.StripeSubscription, error)
 
 	UpsertSubscriptionByIds(ctx context.Context, cutomerId string, subscriptionId string) error
-	// SavePlanCheckout saves the subscription of a completed plan checkout and updates its
-	// seats, because members can change while the checkout is open.
-	SavePlanCheckout(ctx context.Context, customerID, subscriptionID string) error
 
 	VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, teamId uuid.UUID) error
 
@@ -722,23 +719,6 @@ func (srv *StripeService) UpsertSubscriptionByIds(ctx context.Context, cutomerId
 		return err
 	}
 	return nil
-}
-
-// SavePlanCheckout implements PaymentService.
-func (srv *StripeService) SavePlanCheckout(ctx context.Context, customerID, subscriptionID string) error {
-	if err := srv.UpsertSubscriptionByIds(ctx, customerID, subscriptionID); err != nil {
-		return err
-	}
-	customer, err := srv.adapter.Customer().FindCustomer(ctx, &stores.StripeCustomerFilter{
-		Ids: []string{customerID},
-	})
-	if err != nil {
-		return err
-	}
-	if customer == nil || customer.TeamID == nil {
-		return nil
-	}
-	return srv.VerifyAndUpdateTeamSubscriptionQuantity(ctx, *customer.TeamID)
 }
 
 func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCustomerId string, priceId string) (string, error) {

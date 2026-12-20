@@ -480,7 +480,10 @@ func TestStripeWebhook_PlanCheckout_UpdatesSeats(t *testing.T) {
 			Subscription: &stripe.Subscription{ID: sub.ID},
 		})))
 
-		items := core.ExtractTestPaymentClient(t, testApi.App).SubscriptionItems
+		client := core.ExtractTestPaymentClient(t, testApi.App)
+		assert.Empty(t, client.SubscriptionItems, "stripe is called by the job, not by the webhook")
+		runTeamSeatsJobs(t, testApi.App)
+		items := client.SubscriptionItems
 		require.Len(t, items, 1)
 		assert.Equal(t, "si_1", items[0].ID)
 		assert.Equal(t, int64(2), items[0].Quantity)
