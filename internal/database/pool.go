@@ -64,15 +64,28 @@ func CreatePoolWithCustomDataTypes(ctx context.Context, connString string) (*pgx
 		if err != nil {
 			return err
 		}
-		for _, t := range cachedCustomTypes {
-			conn.TypeMap().RegisterType(t)
-		}
+		registerCustomDataTypes(conn.TypeMap(), cachedCustomTypes)
 		if err := pgxgeom.Register(ctx, conn); err != nil {
 			return err
 		}
 		return nil
 	}
 	return pgxpool.NewWithConfig(ctx, config)
+}
+
+// registerCustomDataTypes adds the enum types and their arrays to one connection.
+// Each connection gets its own codecs, because an EnumCodec caches the values it
+// reads and is not safe for concurrent use. An array must follow its enum.
+func registerCustomDataTypes(typeMap *pgtype.Map, types []*pgtype.Type) {
+	var enum *pgtype.Type
+	for _, t := range types {
+		if _, isArray := t.Codec.(*pgtype.ArrayCodec); isArray {
+			typeMap.RegisterType(&pgtype.Type{Name: t.Name, OID: t.OID, Codec: &pgtype.ArrayCodec{ElementType: enum}})
+			continue
+		}
+		enum = &pgtype.Type{Name: t.Name, OID: t.OID, Codec: &pgtype.EnumCodec{}}
+		typeMap.RegisterType(enum)
+	}
 }
 
 // Any custom DB types made with CREATE TYPE need to be registered with pgx.
