@@ -55,3 +55,23 @@ func TestComparePasswordAndHash(t *testing.T) {
 		})
 	}
 }
+
+func TestPasswordParams(t *testing.T) {
+	if got := passwordParams(false); *got != *argon2id.DefaultParams {
+		t.Errorf("passwordParams(false) = %+v, want %+v", *got, *argon2id.DefaultParams)
+	}
+	if got := passwordParams(true); got.Memory >= argon2id.DefaultParams.Memory {
+		t.Errorf("passwordParams(true).Memory = %d, want less than %d", got.Memory, argon2id.DefaultParams.Memory)
+	}
+}
+
+func TestHashPassword(t *testing.T) {
+	hash, err := HashPassword("password")
+	if err != nil {
+		t.Fatalf("HashPassword() error = %v", err)
+	}
+	match, err := ComparePasswordAndHash("password", hash)
+	if err != nil || !match {
+		t.Errorf("ComparePasswordAndHash() = %v, %v, want true", match, err)
+	}
+}

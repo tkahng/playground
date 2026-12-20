@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/alexedwards/argon2id"
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/database"
@@ -228,7 +227,7 @@ func (u *DbAccountStore) UpdateUserPassword(ctx context.Context, userId uuid.UUI
 	if account == nil {
 		return apierrors.NotFound("user ProvidersCredentials account not found")
 	}
-	hash, err := security.CreateHash(password, argon2id.DefaultParams)
+	hash, err := security.HashPassword(password)
 	if err != nil {
 		return err
 	}

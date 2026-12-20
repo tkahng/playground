@@ -1,7 +1,6 @@
 package services
 
 import (
-	"github.com/alexedwards/argon2id"
 	"github.com/tkahng/playground/internal/tools/security"
 )
 
@@ -18,7 +17,7 @@ func NewHashService() HashService {
 }
 
 func (b *hashService) Hash(input string) (string, error) {
-	return security.CreateHash(input, argon2id.DefaultParams)
+	return security.HashPassword(input)
 }
 
 func (b *hashService) Verify(value, hash string) (bool, error) {
