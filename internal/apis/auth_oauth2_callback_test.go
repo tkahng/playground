@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"github.com/stripe/stripe-go/v82"
+	"github.com/stripe/stripe-go/v87"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/auth"
 	"github.com/tkahng/playground/internal/conf"
