@@ -2,7 +2,7 @@
 FROM node:slim AS react-build
 WORKDIR /app
 COPY . .
-RUN npm --prefix ./ui install
+RUN npm --prefix ./ui ci
 RUN npm --prefix ./ui run build
 
 #build stage
