@@ -20,7 +20,7 @@ jobs:
       - name: Download test images in the background
         run: |
           for image in tkahng/postgres:18 cgr.dev/chainguard/minio:latest-dev; do
-            nohup docker pull --quiet "$image" > /dev/null 2>&1 &
+            nohup docker pull --quiet "$image" >> "$RUNNER_TEMP/docker-pull.log" 2>&1 &
           done
 
       - name: Set up Go
@@ -32,6 +32,10 @@ jobs:
 
       - name: Run tests
         run: go test -count=1 -timeout 15m -race ./...
+
+      - name: Show image downloads
+        if: failure()
+        run: cat "$RUNNER_TEMP/docker-pull.log"
 
   test-frontend:
     name: Frontend tests

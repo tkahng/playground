@@ -50,7 +50,11 @@ var (
 )
 
 // Main runs each seed on the template database, then the tests. Call it from TestMain
-// to add data that every test in the package needs.
+// to add data that every test in the package needs. Every database in the package starts
+// with that data, so tests that count rows must allow for it.
+//
+// Starting the container sets the DATABASE_* variables for the whole test binary. Tests
+// must not change them.
 func Main(m *testing.M, seed ...func(ctx context.Context, db database.Dbx) error) {
 	start()
 	if err := seedTemplate(context.Background(), seed); err != nil {
@@ -72,9 +76,12 @@ func WithTx(t *testing.T, fn func(ctx context.Context, db database.Dbx)) {
 		t.Fatalf("begin test transaction: %v", err)
 	}
 	defer func() {
-		if err := tx.Rollback(ctx); err != nil {
-			// The test broke its connection, so don't reuse this database.
+		err := tx.Rollback(ctx)
+		if err != nil {
 			t.Logf("roll back test transaction: %v", err)
+		}
+		// A failed test may have left something running, so don't reuse its database.
+		if err != nil || t.Failed() {
 			c.drop(t, ctx)
 			return
 		}
@@ -96,8 +103,9 @@ func WithClone(t *testing.T, fn func(ctx context.Context, db database.Dbx)) {
 	fn(ctx, c.db)
 }
 
-// FailInserts makes every insert into table fail until the transaction is rolled back.
-// The table name includes its schema, as in "billing.stripe_customers".
+// FailInserts makes every insert into table fail until the transaction is rolled back. In
+// a [WithClone] test, where nothing is rolled back, that is until the test ends. The table
+// name includes its schema, as in "billing.stripe_customers".
 func FailInserts(t testing.TB, db database.Dbx, table string) {
 	t.Helper()
 	ctx := context.Background()
@@ -114,6 +122,9 @@ func FailInserts(t testing.TB, db database.Dbx, table string) {
 
 // WaitUntilBlocked waits until n connections to db's database are waiting for a lock. It
 // reports whether that happened, and fails the test if it didn't.
+//
+// It counts waits for any lock. Use it in a [WithClone] test, whose database has no other
+// users, and where only the calls being tested can wait.
 func WaitUntilBlocked(t testing.TB, db database.Dbx, n int) bool {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
