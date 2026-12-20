@@ -5,8 +5,7 @@ import { PlaygroundMinimalFooter } from "@/components/playground-minimal-footer"
 import { TeamHeader } from "@/components/team-header";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeam } from "@/hooks/use-team";
-import { isErrorModel } from "@/lib/error";
-import { getTeamBySlug } from "@/lib/team-queries";
+import { errorStatus, teamAccessQuery } from "@/lib/team-access";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -15,54 +14,54 @@ import { toast } from "sonner";
 export default function TeamDashboardLayout() {
   const { user } = useAuthProvider();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const { teamSlug } = useParams({ strict: false });
+  const { teamSlug = "" } = useParams({ strict: false });
   const { setTeam, team, teamMember } = useTeam();
-  const { isLoading, error, refetch } = useQuery({
-    queryKey: [{ key: "team-by-slug-layout", teamSlug }] as const,
-    queryFn: async () => {
-      if (!user?.tokens.access_token) {
-        throw new Error("Missing access token");
-      }
-      if (!teamSlug) {
-        throw new Error("Team slug is required");
-      }
-      const response = await getTeamBySlug(user.tokens.access_token, teamSlug);
-      setTeam({ ...response.team, member: response.member });
-      return response;
-    },
-    enabled: false,
+  const { data, error, isFetching } = useQuery({
+    ...teamAccessQuery(user, teamSlug),
+    enabled: !!user && !!teamSlug,
+    // Loading the team replaces the saved one, which resets open forms.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
+  // The saved team can belong to another page or another account.
+  const isCurrentTeam =
+    !!team && team.slug === teamSlug && teamMember?.user_id === user?.user.id;
+  const failure = isFetching ? null : error;
+  const isRefused = errorStatus(failure) === 403;
+
   useEffect(() => {
-    refetch().then(() => {});
+    if (data) setTeam({ ...data.team, member: data.member });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamSlug]);
+  }, [data]);
 
-  const isNotUserTeam = teamMember?.user_id !== user?.user.id;
-
-  if (error) {
-    if (isErrorModel(error)) {
-      toast.error("Error loading team: " + error?.detail, {
+  useEffect(() => {
+    if (!failure) return;
+    // Development mode runs effects twice, and the ID keeps one message.
+    const id = `team-access-${teamSlug}`;
+    if (isRefused && isCurrentTeam) {
+      setTeam(null);
+      toast.error(`You no longer have access to ${team.name}`, { id });
+    } else if (isRefused) {
+      toast.error("You don't have access to this team", { id });
+    } else if (!isCurrentTeam) {
+      toast.error("Could not load the team", {
+        id,
         description: "Please try again",
-        action: {
-          label: "Undo",
-          onClick: () => console.log("Undo"),
-        },
       });
     }
-    return <Navigate to="/teams" />;
-  }
-  if (isLoading) {
-    return <CenteredSpinner />;
-  }
-  if (!team) {
-    return <div>No team found.</div>;
-  }
+    // Only a new failure needs a message, not the changes it causes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [failure]);
+
   if (!user) {
     return <div>No user found.</div>;
   }
-  if (isNotUserTeam) {
+  if (failure && (isRefused || !isCurrentTeam)) {
     return <Navigate to="/teams" />;
+  }
+  if (!isCurrentTeam) {
+    return <CenteredSpinner />;
   }
   if (pathname === "/teams/settings/billing") {
     return <Navigate to="/teams/$teamSlug/settings/billing" params={{ teamSlug: team.slug }} />;
