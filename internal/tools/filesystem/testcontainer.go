@@ -10,6 +10,7 @@ import (
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/testcontainers/testcontainers-go"
 	tcminio "github.com/testcontainers/testcontainers-go/modules/minio"
+	"github.com/testcontainers/testcontainers-go/wait"
 	"github.com/tkahng/playground/internal/conf"
 )
 
@@ -26,7 +27,10 @@ func WithMinioContainer(t testing.TB, fn func(ctx context.Context, fs FileSystem
 	t.Helper()
 	ctx := context.Background()
 
-	ctr, err := tcminio.Run(ctx, minioImage)
+	// The module waits for /minio/health/live, which answers before MinIO accepts requests.
+	ctr, err := tcminio.Run(ctx, minioImage, testcontainers.WithWaitStrategy(
+		wait.ForHTTP("/minio/health/cluster").WithPort("9000"),
+	))
 	testcontainers.CleanupContainer(t, ctr)
 	if err != nil {
 		t.Fatalf("start MinIO container: %v", err)
