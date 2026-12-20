@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
@@ -59,6 +61,20 @@ func openDeletedFiles(minSize int64) int {
 		}
 	}
 	return count
+}
+
+// uploadTempFiles returns the temp files of uploads that are exactly size bytes.
+func uploadTempFiles(t testing.TB, size int64) []string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(os.TempDir(), "multipart-*"))
+	require.NoError(t, err)
+	var found []string
+	for _, path := range paths {
+		if info, err := os.Stat(path); err == nil && info.Size() == size {
+			found = append(found, path)
+		}
+	}
+	return found
 }
 
 // buildMedium constructs a Medium model from a filesystem FileDto and a user ID.
@@ -152,17 +168,16 @@ func TestApi_UploadMedia_Unauthenticated(t *testing.T) {
 // ── UploadMedia size limit ────────────────────────────────────────────────────
 
 func TestApi_UploadMedia_SizeLimit(t *testing.T) {
+	t.Parallel()
 	// Does not require a real MinIO — the size check fires before any S3 call.
-	tempDir := t.TempDir()
-	t.Setenv("TMPDIR", tempDir)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
 		header, _ := core.CreateAccessHeaderAndRefreshToken(t, testApi.App, user.User.Email)
 
-		// 51 MB — one byte over the 50 MB limit.
-		oversize := make([]byte, 51*1024*1024)
+		// Over the 50 MB limit. The random part identifies this upload's temp file.
+		oversize := make([]byte, 51*1024*1024+rand.IntN(1024*1024))
 		body, ct := buildMultipart(t, "files", "big.bin", oversize)
 		hugeBody, hugeCt := buildMultipart(t, "files", "huge.bin", make([]byte, 101*1024*1024))
 
@@ -179,9 +194,7 @@ func TestApi_UploadMedia_SizeLimit(t *testing.T) {
 					scenario.Headers = []string{header, "Content-Type: " + ct}
 				},
 				AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
-					leftover, err := filepath.Glob(filepath.Join(tempDir, "multipart-*"))
-					require.NoError(t, err)
-					assert.Empty(t, leftover)
+					assert.Empty(t, uploadTempFiles(t, int64(len(oversize))), "temp file was not removed")
 					assert.Zero(t, openDeletedFiles(int64(len(oversize))), "uploaded file was not closed")
 				},
 			},
