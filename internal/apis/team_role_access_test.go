@@ -15,7 +15,9 @@ import (
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
 )
@@ -197,5 +199,194 @@ func TestApi_TeamRoles_CreateProjectWithAi(t *testing.T) {
 				assert.Equal(t, tt.quotaChecks, quotaChecks)
 			})
 		}
+	})
+}
+
+func (f *teamRoleFixture) createComment(t testing.TB, ctx context.Context, author *models.TeamInfoModel) *models.TaskComment {
+	t.Helper()
+	comment, err := f.api.App.Adapter().TaskComment().CreateTaskComment(ctx, &models.TaskComment{
+		TaskID:            f.task.ID,
+		CreatedByMemberID: author.Member.ID,
+		Content:           "original",
+	})
+	require.NoError(t, err)
+	return comment
+}
+
+func TestApi_TeamRoles_Comments(t *testing.T) {
+	withTeamRoles(t, func(ctx context.Context, db database.Dbx, f *teamRoleFixture) {
+		comments := f.api.App.Adapter().TaskComment()
+		commentsPath := fmt.Sprintf("/tasks/%s/comments", f.task.ID)
+		body := apis.UpdateTaskCommentBody{Content: "edited"}
+
+		for role, user := range map[string]*models.TeamInfoModel{"owner": f.owner, "member": f.member, "guest": f.guest} {
+			t.Run(role+" adds, reads, edits and deletes their own comment", func(t *testing.T) {
+				res := f.do(t, user, http.MethodPost, commentsPath, apis.CreateTaskCommentBody{Content: "hello"})
+				require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+				created := test.MustUnMarshal[apis.TaskComment](t, res.Body.Bytes())
+				assert.Equal(t, "hello", created.Content)
+				assert.Equal(t, user.Member.ID, created.CreatedByMemberID)
+
+				res = f.do(t, user, http.MethodGet, commentsPath, nil)
+				require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+				listed := test.MustUnMarshal[[]*apis.TaskComment](t, res.Body.Bytes())
+				require.Len(t, listed, 1)
+				assert.Equal(t, created.ID, listed[0].ID)
+
+				path := fmt.Sprintf("%s/%s", commentsPath, created.ID)
+				res = f.do(t, user, http.MethodPut, path, body)
+				require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+				assert.Equal(t, "edited", test.MustUnMarshal[apis.TaskComment](t, res.Body.Bytes()).Content)
+
+				res = f.do(t, user, http.MethodDelete, path, nil)
+				require.Equal(t, http.StatusNoContent, res.Code, res.Body.String())
+				found, err := comments.FindTaskCommentByID(ctx, created.ID)
+				require.NoError(t, err)
+				assert.Nil(t, found)
+			})
+		}
+
+		others := []struct {
+			name      string
+			user      *models.TeamInfoModel
+			author    *models.TeamInfoModel
+			canDelete bool
+		}{
+			{"guest with a comment of a member", f.guest, f.member, false},
+			{"member with a comment of a guest", f.member, f.guest, false},
+			{"owner with a comment of a guest", f.owner, f.guest, true},
+		}
+		for _, tt := range others {
+			t.Run(tt.name, func(t *testing.T) {
+				comment := f.createComment(t, ctx, tt.author)
+				path := fmt.Sprintf("%s/%s", commentsPath, comment.ID)
+
+				res := f.do(t, tt.user, http.MethodPut, path, body)
+				assert.Equal(t, http.StatusForbidden, res.Code)
+				assert.Contains(t, res.Body.String(), "only the author can edit this comment")
+				found, err := comments.FindTaskCommentByID(ctx, comment.ID)
+				require.NoError(t, err)
+				require.NotNil(t, found)
+				assert.Equal(t, "original", found.Content)
+
+				res = f.do(t, tt.user, http.MethodDelete, path, nil)
+				found, err = comments.FindTaskCommentByID(ctx, comment.ID)
+				require.NoError(t, err)
+				if tt.canDelete {
+					assert.Equal(t, http.StatusNoContent, res.Code)
+					assert.Nil(t, found)
+				} else {
+					assert.Equal(t, http.StatusForbidden, res.Code)
+					assert.Contains(t, res.Body.String(), "not authorized to delete this comment")
+					assert.NotNil(t, found)
+				}
+			})
+		}
+
+		for name, user := range map[string]*models.TeamInfoModel{"outsider": f.outsider, "former member": f.formerMember} {
+			t.Run(name+" is refused", func(t *testing.T) {
+				// A former member is refused even for a comment they wrote.
+				comment := f.createComment(t, ctx, f.formerMember)
+				path := fmt.Sprintf("%s/%s", commentsPath, comment.ID)
+				before, err := comments.ListTaskComments(ctx, f.task.ID)
+				require.NoError(t, err)
+
+				assert.Equal(t, http.StatusUnauthorized, f.do(t, user, http.MethodGet, commentsPath, nil).Code)
+				assert.Equal(t, http.StatusUnauthorized, f.do(t, user, http.MethodPost, commentsPath, body).Code)
+				assert.Equal(t, http.StatusUnauthorized, f.do(t, user, http.MethodPut, path, body).Code)
+				assert.Equal(t, http.StatusUnauthorized, f.do(t, user, http.MethodDelete, path, nil).Code)
+
+				after, err := comments.ListTaskComments(ctx, f.task.ID)
+				require.NoError(t, err)
+				assert.Len(t, after, len(before))
+				found, err := comments.FindTaskCommentByID(ctx, comment.ID)
+				require.NoError(t, err)
+				require.NotNil(t, found)
+				assert.Equal(t, "original", found.Content)
+			})
+		}
+	})
+}
+
+func TestApi_TeamRoles_GuestCannotChangeTasks(t *testing.T) {
+	withTeamRoles(t, func(ctx context.Context, db database.Dbx, f *teamRoleFixture) {
+		taskPath := fmt.Sprintf("/tasks/%s", f.task.ID)
+		requests := []struct {
+			name   string
+			method string
+			path   string
+			body   any
+		}{
+			{"create", http.MethodPost, fmt.Sprintf("/task-projects/%s", f.project.ID), services.TaskFields{Name: "new", Status: models.TaskStatusTodo}},
+			{"edit", http.MethodPut, taskPath, stores.UpdateTaskDto{Name: "renamed", Status: models.TaskStatusDone}},
+			{"move", http.MethodPut, taskPath + "/position-status", apis.TaskPositionStatusDTO{Status: models.TaskStatusDone}},
+			{"delete", http.MethodDelete, taskPath, nil},
+		}
+		for _, tt := range requests {
+			t.Run(tt.name, func(t *testing.T) {
+				res := f.do(t, f.guest, tt.method, tt.path, tt.body)
+				assert.Equal(t, http.StatusForbidden, res.Code, res.Body.String())
+
+				tasks, err := f.api.App.Adapter().Task().LoadTaskProjectsTasks(ctx, f.project.ID)
+				require.NoError(t, err)
+				require.Len(t, tasks, 1)
+				require.Len(t, tasks[0], 1)
+				assert.Equal(t, f.task.Name, tasks[0][0].Name)
+				assert.Equal(t, f.task.Status, tasks[0][0].Status)
+			})
+		}
+	})
+}
+
+// A comment by a guest notifies the assignee and the mentioned member, and a mentioned guest
+// can read the notification.
+func TestApi_TeamRoles_GuestCommentNotifications(t *testing.T) {
+	withTeamRoles(t, func(ctx context.Context, db database.Dbx, f *teamRoleFixture) {
+		f.task.AssigneeID = &f.member.Member.ID
+		require.NoError(t, f.api.App.Adapter().Task().UpdateTask(ctx, f.task))
+
+		commentsPath := fmt.Sprintf("/tasks/%s/comments", f.task.ID)
+		comment := func(author, mentioned *models.TeamInfoModel) apis.TaskComment {
+			res := f.do(t, author, http.MethodPost, commentsPath, apis.CreateTaskCommentBody{
+				Content: fmt.Sprintf("@[Name](%s) please check", mentioned.Member.ID),
+			})
+			require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+			return test.MustUnMarshal[apis.TaskComment](t, res.Body.Bytes())
+		}
+		runJobs := func() {
+			_, err := db.Exec(ctx, `UPDATE app.jobs SET run_after = clock_timestamp() WHERE status = 'pending'`)
+			require.NoError(t, err)
+			// Each poll runs one job. A comment adds one job for itself and one per mention.
+			for range 2 {
+				require.NoError(t, f.api.App.JobManager().PollOnce(ctx))
+			}
+			assert.Equal(t, int64(0), repository.MustCountAllCtx(t, ctx, repository.Job, db, &map[string]any{
+				"status": map[string]any{"_eq": "pending"},
+			}))
+		}
+		notifications := func(user *models.TeamInfoModel, kind string) []*models.Notification {
+			found, err := f.api.App.Adapter().Notification().FindNotifications(ctx, &stores.NotificationFilter{
+				TeamMemberIds: []uuid.UUID{user.Member.ID},
+				Types:         []string{kind},
+			})
+			require.NoError(t, err)
+			return found
+		}
+
+		created := comment(f.guest, f.owner)
+		runJobs()
+		mentions := notifications(f.owner, "task_comment_mention")
+		require.Len(t, mentions, 1)
+		assert.Contains(t, string(mentions[0].Payload), created.ID.String())
+		assert.Contains(t, string(mentions[0].Payload), f.guest.Member.ID.String())
+		assert.Len(t, notifications(f.member, "task_comment_created"), 1)
+		assert.Empty(t, notifications(f.guest, "task_comment_created"))
+		assert.Empty(t, notifications(f.guest, "task_comment_mention"))
+
+		comment(f.member, f.guest)
+		runJobs()
+		res := f.do(t, f.guest, http.MethodGet, fmt.Sprintf("/team-members/%s/notifications", f.guest.Member.ID), nil)
+		require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+		assert.Contains(t, res.Body.String(), "task_comment_mention")
 	})
 }
