@@ -30,7 +30,7 @@ import { z } from "zod";
 const formSchema = z.object({
   permissions: z
     .object({
-      value: z.string().uuid(),
+      value: z.guid(),
       label: z.string(),
     })
     .array()
