@@ -3,6 +3,7 @@ import type { Task } from "@/components/board/task-card";
 import { WorkflowSettingsPanel } from "@/components/board/workflow-settings-panel";
 import { CenteredSpinner } from "@/components/centered-spinner";
 import { Input } from "@/components/ui/input";
+import { useDebounce } from "@/components/ui/multiple-selector";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useOnboardingProgress } from "@/hooks/use-onboarding-progress";
 import { useProject } from "@/hooks/use-project";
@@ -47,6 +48,7 @@ export default function ProjectEdit() {
 
   const { data: project, isLoading: isProjectLoading, error } = useProject();
   const [input, setInput] = useState("");
+  const query = useDebounce(input, 300);
 
   const workflowQueryKey = { key: "workflow-statuses", workflow_id: project?.workflow_id };
 
@@ -72,10 +74,10 @@ export default function ProjectEdit() {
   } = useQuery({
     select: selectTasks,
     queryKey: [
-      { key: "project-tasks", project_id: project?.id, input, columnIds },
+      { key: "project-tasks", project_id: project?.id, query, columnIds },
     ],
     queryFn: () =>
-      boardTaskList(user!.tokens.access_token, project!.id, columnIds, input),
+      boardTaskList(user!.tokens.access_token, project!.id, columnIds, query),
     enabled: !!user?.tokens.access_token && !!project?.id && !!workflowStatuses,
     // Keep the board on screen while the filter or the columns change.
     placeholderData: (previous, previousQuery) =>
