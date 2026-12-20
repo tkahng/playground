@@ -7,7 +7,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/utils"
@@ -285,14 +287,21 @@ func (api *Api) AdminUserRolesDelete(ctx context.Context, input *struct {
 	if role == nil {
 		return nil, huma.Error404NotFound("Role not found")
 	}
-	// Check if the user is trying to remove the super user role from their own account
+	// Without this, the last superuser could lock everyone out of the admin pages.
+	currentUser := contextstore.GetContextUserInfo(ctx)
+	if currentUser == nil {
+		return nil, huma.Error401Unauthorized("Unauthorized")
+	}
+	if currentUser.User.ID == user.ID && role.Name == shared.PermissionNameAdmin {
+		return nil, huma.Error400BadRequest("Cannot remove the super user role from your own account")
+	}
 	checker := api.App().Checker()
 	ok, err := checker.CannotBeSuperUserEmailAndRoleName(ctx, user.Email, role.Name)
 	if err != nil {
 		return nil, err
 	}
 	if !ok {
-		return nil, huma.Error400BadRequest("Cannot remove the super user role from your own account")
+		return nil, huma.Error400BadRequest("Cannot remove the super user role from the main super user account")
 	}
 
 	err = api.App().Adapter().Rbac().DeleteUserRole(ctx, user.ID, role.ID)
