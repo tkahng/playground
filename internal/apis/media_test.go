@@ -24,6 +24,7 @@ import (
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/filesystem"
+	"github.com/tkahng/playground/internal/tools/filesystem/filesystemtest"
 )
 
 // skipContainer skips the test when -short is passed (container tests are slow).
@@ -82,7 +83,7 @@ func buildMedium(userID uuid.UUID, dto *filesystem.FileDto) *models.Medium {
 func TestApi_UploadMedia(t *testing.T) {
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
@@ -206,7 +207,7 @@ func TestApi_UploadMedia_SizeLimit(t *testing.T) {
 func TestApi_GetMedia(t *testing.T) {
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
@@ -275,7 +276,7 @@ func TestApi_GetMedia(t *testing.T) {
 func TestApi_UpdateMedia_Ownership(t *testing.T) {
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
@@ -362,7 +363,7 @@ func TestApi_UpdateMedia_Ownership(t *testing.T) {
 func TestApi_DeleteMedia_Ownership(t *testing.T) {
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
@@ -449,7 +450,7 @@ func TestApi_DeleteMedia_Ownership(t *testing.T) {
 func TestApi_MediaList_IsolatedByUser(t *testing.T) {
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
@@ -538,7 +539,7 @@ func TestApi_MediaList_IsolatedByUser(t *testing.T) {
 func TestApi_MediaList(t *testing.T) {
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
