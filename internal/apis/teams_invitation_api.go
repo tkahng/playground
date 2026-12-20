@@ -214,6 +214,10 @@ func (api *Api) FindInvitations(ctx context.Context, input *FindInvitationsInput
 	if err != nil {
 		return nil, err
 	}
+	// Only the invited person gets the token.
+	for _, invitation := range invitations {
+		invitation.Token = ""
+	}
 	if len(invitations) > 0 {
 		err := api.LoadTeamInvitationRelations(ctx, invitations)
 		if err != nil {
@@ -279,6 +283,10 @@ func (api *Api) GetUserTeamInvitations(ctx context.Context, input *FindUserTeamI
 	userInfo := contextstore.GetContextUserInfo(ctx)
 	if userInfo == nil {
 		return nil, huma.Error401Unauthorized("Unauthorized. No user info")
+	}
+
+	if userInfo.User.EmailVerifiedAt == nil {
+		return nil, huma.Error403Forbidden("verify your email to see your invitations")
 	}
 
 	filter := &stores.TeamInvitationFilter{}

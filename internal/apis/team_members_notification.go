@@ -73,6 +73,8 @@ func (api *Api) IssueSSETicketBind(humapi huma.API) {
 	)
 }
 
+const teamNotificationStreamOperation = "team-members-sse-team-member-notifications"
+
 func (api *Api) TeamMembersSseEventsBind(humapi huma.API) {
 	handler := sse.ServeSSE(
 		func(ctx context.Context, f func(any) error, input *TeamMemberSseInput) sse.Client {
@@ -94,7 +96,7 @@ func (api *Api) TeamMembersSseEventsBind(humapi huma.API) {
 	humasse.Register(
 		humapi,
 		huma.Operation{
-			OperationID: "team-members-sse-team-member-notifications",
+			OperationID: teamNotificationStreamOperation,
 			Method:      http.MethodGet,
 			Path:        "/team-members/{team-member-id}/sse",
 			Summary:     "team-members-sse-team-member-notifications",

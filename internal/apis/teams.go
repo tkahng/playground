@@ -363,7 +363,9 @@ func (api *Api) GetTeamBind(humaApi huma.API) {
 			Security: []map[string][]string{{
 				shared.BearerAuthSecurityKey: {},
 			}},
-			Middlewares: huma.Middlewares{},
+			Middlewares: humamiddleware.HumaChiMiddlewares(
+				middleware.RequireTeamInfo(),
+			),
 		},
 		func(ctx context.Context, input *struct {
 			TeamID string `path:"team-id" required:"true"`
