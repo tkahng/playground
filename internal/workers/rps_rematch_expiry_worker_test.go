@@ -155,49 +155,46 @@ func TestSeedRpsRematchExpiryJob_Idempotent(t *testing.T) {
 }
 
 func TestRpsRematchExpiryWorker_Integration_SelfScheduling(t *testing.T) {
-	ctx := context.Background()
-	db := newTestDb(t)
-	t.Cleanup(func() {
-		repository.Job.Delete(ctx, db, &map[string]any{"kind": map[string]any{"_eq": RpsRematchExpirySweepKind}}) //nolint:errcheck
+	t.Parallel()
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		svc := &mockRematchSvc{processed: 1}
+		manager := jobs.NewDbJobManager(db)
+		dispatcher := jobs.NewDispatcher()
+		poller := jobs.NewDbPoller(jobs.NewDbJobStore(db), dispatcher, jobs.WithIntervalMs(50), jobs.WithSize(1), jobs.WithTimeout(5))
+
+		worker := NewRpsRematchExpiryWorker(svc, manager)
+		jobs.RegisterWorker(dispatcher, worker)
+
+		if err := SeedRpsRematchExpiryJob(ctx, manager); err != nil {
+			t.Fatalf("SeedRpsRematchExpiryJob() error = %v", err)
+		}
+
+		runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		go poller.Run(runCtx) //nolint:errcheck
+		<-runCtx.Done()
+
+		if svc.calls == 0 {
+			t.Error("ExpireRematches was never called")
+		}
+
+		rows, err := repository.Job.Get(ctx, db, &map[string]any{
+			"kind":       map[string]any{"_eq": RpsRematchExpirySweepKind},
+			"unique_key": map[string]any{"_eq": RpsRematchExpirySweepKind},
+		}, nil, nil, nil)
+		if err != nil {
+			t.Fatalf("find re-enqueued job: %v", err)
+		}
+		if len(rows) == 0 {
+			t.Error("expected a re-enqueued sweep job after execution, found none")
+		}
+		for _, row := range rows {
+			if row.Status == models.JobStatusDone {
+				continue
+			}
+			if row.Status != models.JobStatusPending {
+				t.Errorf("re-enqueued job status = %q, want %q", row.Status, models.JobStatusPending)
+			}
+		}
 	})
-
-	svc := &mockRematchSvc{processed: 1}
-	manager := jobs.NewDbJobManager(db)
-	dispatcher := jobs.NewDispatcher()
-	poller := jobs.NewDbPoller(jobs.NewDbJobStore(db), dispatcher, jobs.WithIntervalMs(50), jobs.WithSize(1), jobs.WithTimeout(5))
-
-	worker := NewRpsRematchExpiryWorker(svc, manager)
-	jobs.RegisterWorker(dispatcher, worker)
-
-	if err := SeedRpsRematchExpiryJob(ctx, manager); err != nil {
-		t.Fatalf("SeedRpsRematchExpiryJob() error = %v", err)
-	}
-
-	runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	go poller.Run(runCtx) //nolint:errcheck
-	<-runCtx.Done()
-
-	if svc.calls == 0 {
-		t.Error("ExpireRematches was never called")
-	}
-
-	rows, err := repository.Job.Get(ctx, db, &map[string]any{
-		"kind":       map[string]any{"_eq": RpsRematchExpirySweepKind},
-		"unique_key": map[string]any{"_eq": RpsRematchExpirySweepKind},
-	}, nil, nil, nil)
-	if err != nil {
-		t.Fatalf("find re-enqueued job: %v", err)
-	}
-	if len(rows) == 0 {
-		t.Error("expected a re-enqueued sweep job after execution, found none")
-	}
-	for _, row := range rows {
-		if row.Status == models.JobStatusDone {
-			continue
-		}
-		if row.Status != models.JobStatusPending {
-			t.Errorf("re-enqueued job status = %q, want %q", row.Status, models.JobStatusPending)
-		}
-	}
 }

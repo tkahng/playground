@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/jobs"
@@ -57,19 +56,6 @@ func makeJob() *jobs.Job[RpsGameExpiryJobArgs] {
 		JobRow: &models.JobRow{},
 		Args:   RpsGameExpiryJobArgs{},
 	}
-}
-
-// newTestDb creates a real DB connection for integration tests.
-func newTestDb(t *testing.T) database.Dbx {
-	t.Helper()
-	ctx := context.Background()
-	cfg := conf.ZeroEnvConfig()
-	db, err := database.CreateNewQueriesContext(ctx, cfg.Db.GetDatabaseURL())
-	if err != nil {
-		t.Fatalf("failed to create database pool: %v", err)
-	}
-	t.Cleanup(func() { db.Close() })
-	return db
 }
 
 // --- RpsGameExpiryWorker.Work ---
@@ -220,56 +206,53 @@ func TestSeedRpsGameExpiryJob_Idempotent(t *testing.T) {
 // --- Integration: seed → poller executes → re-enqueue appears in DB ---
 
 func TestRpsGameExpiryWorker_Integration_SelfScheduling(t *testing.T) {
-	ctx := context.Background()
-	db := newTestDb(t)
-	t.Cleanup(func() {
-		repository.Job.Delete(ctx, db, &map[string]any{"kind": map[string]any{"_eq": RpsGameExpirySweepKind}}) //nolint:errcheck
+	t.Parallel()
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		svc := &mockRpsGameService{processed: 2}
+
+		manager := jobs.NewDbJobManager(db)
+		dispatcher := jobs.NewDispatcher()
+		poller := jobs.NewDbPoller(jobs.NewDbJobStore(db), dispatcher, jobs.WithIntervalMs(50), jobs.WithSize(1), jobs.WithTimeout(5))
+
+		worker := NewRpsGameExpiryWorker(svc, manager)
+		jobs.RegisterWorker(dispatcher, worker)
+
+		// Seed the first job.
+		if err := SeedRpsGameExpiryJob(ctx, manager); err != nil {
+			t.Fatalf("SeedRpsGameExpiryJob() error = %v", err)
+		}
+
+		// Run the poller briefly — long enough for one execution.
+		runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		go poller.Run(runCtx) //nolint:errcheck
+		<-runCtx.Done()
+
+		// Service should have been called.
+		if svc.calls == 0 {
+			t.Error("ExpireGamesAndRefundBets was never called")
+		}
+
+		// A new pending job should have been re-enqueued by the worker.
+		rows, err := repository.Job.Get(ctx, db, &map[string]any{
+			"kind":       map[string]any{"_eq": RpsGameExpirySweepKind},
+			"unique_key": map[string]any{"_eq": RpsGameExpirySweepKind},
+		}, nil, nil, nil)
+		if err != nil {
+			t.Fatalf("find re-enqueued job: %v", err)
+		}
+		// At least one row should exist (the re-scheduled next run).
+		if len(rows) == 0 {
+			t.Error("expected a re-enqueued sweep job after execution, found none")
+		}
+		// The re-enqueued job should be pending (not processing/done), as its RunAfter is in the future.
+		for _, row := range rows {
+			if row.Status == models.JobStatusDone {
+				continue // the completed one is fine
+			}
+			if row.Status != models.JobStatusPending {
+				t.Errorf("re-enqueued job status = %q, want %q", row.Status, models.JobStatusPending)
+			}
+		}
 	})
-
-	svc := &mockRpsGameService{processed: 2}
-
-	manager := jobs.NewDbJobManager(db)
-	dispatcher := jobs.NewDispatcher()
-	poller := jobs.NewDbPoller(jobs.NewDbJobStore(db), dispatcher, jobs.WithIntervalMs(50), jobs.WithSize(1), jobs.WithTimeout(5))
-
-	worker := NewRpsGameExpiryWorker(svc, manager)
-	jobs.RegisterWorker(dispatcher, worker)
-
-	// Seed the first job.
-	if err := SeedRpsGameExpiryJob(ctx, manager); err != nil {
-		t.Fatalf("SeedRpsGameExpiryJob() error = %v", err)
-	}
-
-	// Run the poller briefly — long enough for one execution.
-	runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	go poller.Run(runCtx) //nolint:errcheck
-	<-runCtx.Done()
-
-	// Service should have been called.
-	if svc.calls == 0 {
-		t.Error("ExpireGamesAndRefundBets was never called")
-	}
-
-	// A new pending job should have been re-enqueued by the worker.
-	rows, err := repository.Job.Get(ctx, db, &map[string]any{
-		"kind":       map[string]any{"_eq": RpsGameExpirySweepKind},
-		"unique_key": map[string]any{"_eq": RpsGameExpirySweepKind},
-	}, nil, nil, nil)
-	if err != nil {
-		t.Fatalf("find re-enqueued job: %v", err)
-	}
-	// At least one row should exist (the re-scheduled next run).
-	if len(rows) == 0 {
-		t.Error("expected a re-enqueued sweep job after execution, found none")
-	}
-	// The re-enqueued job should be pending (not processing/done), as its RunAfter is in the future.
-	for _, row := range rows {
-		if row.Status == models.JobStatusDone {
-			continue // the completed one is fine
-		}
-		if row.Status != models.JobStatusPending {
-			t.Errorf("re-enqueued job status = %q, want %q", row.Status, models.JobStatusPending)
-		}
-	}
 }
