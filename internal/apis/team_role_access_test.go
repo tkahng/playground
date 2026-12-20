@@ -20,6 +20,7 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // teamRoleFixture is a team with one user per role, and a project with one task created by the owner.
@@ -38,7 +39,7 @@ type teamRoleFixture struct {
 
 func withTeamRoles(t *testing.T, fn func(ctx context.Context, db database.Dbx, f *teamRoleFixture)) {
 	t.Helper()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		api := apis.SetupApi(t, ctx, db)
 		owner := CreateTeamAndOwner(t, api.App)
 		f := &teamRoleFixture{
