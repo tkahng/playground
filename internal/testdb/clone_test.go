@@ -1,14 +1,17 @@
-package database
+package testdb_test
 
 import (
 	"context"
 	"testing"
+
+	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
-// TestWithNewDatabase_IsConnected verifies that WithNewDatabase produces a
+// TestWithClone_IsConnected verifies that WithClone produces a
 // working connection to a freshly-cloned database.
-func TestWithNewDatabase_IsConnected(t *testing.T) {
-	WithNewDatabase(t, func(ctx context.Context, db Dbx) {
+func TestWithClone_IsConnected(t *testing.T) {
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		var n int
 		if err := db.QueryRow(ctx, "SELECT 1").Scan(&n); err != nil {
 			t.Fatalf("SELECT 1: %v", err)
@@ -19,10 +22,10 @@ func TestWithNewDatabase_IsConnected(t *testing.T) {
 	})
 }
 
-// TestWithNewDatabase_HasMigratedSchema verifies that all migrations ran on the
+// TestWithClone_HasMigratedSchema verifies that all migrations ran on the
 // template database by checking that the ledger schema and seeded system accounts exist.
-func TestWithNewDatabase_HasMigratedSchema(t *testing.T) {
-	WithNewDatabase(t, func(ctx context.Context, db Dbx) {
+func TestWithClone_HasMigratedSchema(t *testing.T) {
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		// Verify ledger schema exists.
 		var schemaCount int
 		if err := db.QueryRow(ctx,

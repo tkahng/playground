@@ -12,9 +12,11 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestStripeService_FulfillPointsCheckout(t *testing.T) {
+	t.Parallel()
 	userID := uuid.New()
 	paid := stripe.CheckoutSessionPaymentStatusPaid
 	tests := []struct {
@@ -34,7 +36,7 @@ func TestStripeService_FulfillPointsCheckout(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				adapter := stores.NewDbAdapterDecorators(db)
 				ledger := services.NewDbLedgerService(adapter)
 				service := services.NewPaymentService(services.NewMockPaymentClient(), adapter, ledger)

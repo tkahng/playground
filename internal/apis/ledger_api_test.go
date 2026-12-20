@@ -16,10 +16,12 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestLedgerApi_GetBalance_Unauthorized(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:            "unauthorized",
@@ -34,7 +36,8 @@ func TestLedgerApi_GetBalance_Unauthorized(t *testing.T) {
 }
 
 func TestLedgerApi_GetBalance_Authorized_NoWallet(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "authorized no wallet",
@@ -61,7 +64,8 @@ func TestLedgerApi_GetBalance_Authorized_NoWallet(t *testing.T) {
 }
 
 func TestLedgerApi_GetBalance_Authorized_WithFunds(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "authorized with funds",
@@ -98,7 +102,8 @@ func TestLedgerApi_GetBalance_Authorized_WithFunds(t *testing.T) {
 }
 
 func TestLedgerApi_GetTransactions_Unauthorized(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:            "unauthorized",
@@ -113,7 +118,8 @@ func TestLedgerApi_GetTransactions_Unauthorized(t *testing.T) {
 }
 
 func TestLedgerApi_GetTransactions_NoWallet(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "no wallet returns empty list",
@@ -135,7 +141,8 @@ func TestLedgerApi_GetTransactions_NoWallet(t *testing.T) {
 }
 
 func TestLedgerApi_GetTransactions_WithTransfers(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "returns transfers for wallet owner",
@@ -170,7 +177,8 @@ func TestLedgerApi_GetTransactions_WithTransfers(t *testing.T) {
 }
 
 func TestLedgerApi_CreateWallet_Unauthorized(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:            "unauthorized",
@@ -185,7 +193,8 @@ func TestLedgerApi_CreateWallet_Unauthorized(t *testing.T) {
 }
 
 func TestLedgerApi_CreateWallet_CreatesAndIsIdempotent(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("wallet_create@example.com"))
 		authHeader := core.CreateTokenHeader(t, testApi.App, user.User.Email)
@@ -221,7 +230,8 @@ func TestLedgerApi_CreateWallet_CreatesAndIsIdempotent(t *testing.T) {
 }
 
 func TestLedgerApi_CreatePointsCheckout_Unauthorized(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:            "unauthorized",
@@ -237,7 +247,8 @@ func TestLedgerApi_CreatePointsCheckout_Unauthorized(t *testing.T) {
 }
 
 func TestLedgerApi_CreatePointsCheckout_Authorized_ReturnsURL(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "returns checkout URL",

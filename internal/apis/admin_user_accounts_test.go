@@ -13,12 +13,13 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestApi_AdminUserAccounts(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(
 			t,

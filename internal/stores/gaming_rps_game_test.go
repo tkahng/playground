@@ -12,11 +12,13 @@ import (
 	"github.com/tkahng/playground/internal/database/queries"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestDBGamingStore_BetTransferIDs_MustBeUnique(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		ledgerStore := NewDBLedgerStore(db)
 
@@ -69,7 +71,8 @@ func TestDBGamingStore_BetTransferIDs_MustBeUnique(t *testing.T) {
 }
 
 func TestDBGamingStore_CreateRpsGame(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		statusSelector := test.NewRandomeSelector(models.RpsGameStatusPending, models.RpsGameStatusCancelled, models.RpsGameStatusCompleted)
 		for i := range 10 {
@@ -99,7 +102,8 @@ func TestDBGamingStore_CreateRpsGame(t *testing.T) {
 }
 
 func TestDBGamingStore_UpdateRpsGame(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		statusSelector := test.NewRandomeSelector(models.RpsGameStatusPending, models.RpsGameStatusCancelled, models.RpsGameStatusCompleted)
 		for i := range 10 {
@@ -148,7 +152,8 @@ func TestDBGamingStore_UpdateRpsGame(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsGame_ByIds(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		games := []*models.RpsGame{
 			{
@@ -260,7 +265,8 @@ func TestDBGamingStore_FindRpsGame_ByIds(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsGame_ByStatus(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		games := []*models.RpsGame{
 			{
@@ -372,7 +378,8 @@ func TestDBGamingStore_FindRpsGame_ByStatus(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsGame_ByCompletedAt(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		now := time.Now().UTC()
 		gameStore := NewDBGamingStore(db)
 		games := []*models.RpsGame{
@@ -530,7 +537,8 @@ func TestDBGamingStore_FindRpsGame_ByCompletedAt(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsGame_ByExpiresAt(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		now := time.Now().UTC()
 		gameStore := NewDBGamingStore(db)
 		games := []*models.RpsGame{

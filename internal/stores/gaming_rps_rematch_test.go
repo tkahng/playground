@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func mustCreateCompletedGame(t testing.TB, ctx context.Context, store GamingStore) (*models.RpsGame, *models.Player, *models.Player) {
@@ -26,7 +27,8 @@ func mustCreateCompletedGame(t testing.TB, ctx context.Context, store GamingStor
 }
 
 func TestDBGamingStore_CreateRpsRematchRequest(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		game, host, guest := mustCreateCompletedGame(t, ctx, store)
 
@@ -50,7 +52,8 @@ func TestDBGamingStore_CreateRpsRematchRequest(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsRematchRequest_ByID(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		game, host, guest := mustCreateCompletedGame(t, ctx, store)
 
@@ -71,7 +74,8 @@ func TestDBGamingStore_FindRpsRematchRequest_ByID(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsRematchRequest_ByOriginalGame(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		game, host, guest := mustCreateCompletedGame(t, ctx, store)
 
@@ -95,7 +99,8 @@ func TestDBGamingStore_FindRpsRematchRequest_ByOriginalGame(t *testing.T) {
 }
 
 func TestDBGamingStore_FindRpsRematchRequest_NotFound(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		game, host, guest := mustCreateCompletedGame(t, ctx, store)
 
@@ -119,7 +124,8 @@ func TestDBGamingStore_FindRpsRematchRequest_NotFound(t *testing.T) {
 }
 
 func TestDBGamingStore_UpdateRpsRematchRequest(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		game, host, guest := mustCreateCompletedGame(t, ctx, store)
 
@@ -140,7 +146,8 @@ func TestDBGamingStore_UpdateRpsRematchRequest(t *testing.T) {
 }
 
 func TestDBGamingStore_FindExpiredPendingRpsRematches(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		game, host, guest := mustCreateCompletedGame(t, ctx, store)
 

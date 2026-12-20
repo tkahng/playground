@@ -19,6 +19,7 @@ import (
 	"github.com/tkahng/playground/internal/notification"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/sse"
 )
 
@@ -60,7 +61,8 @@ func (r *recordingSSE) Send(channel string, payload any) error {
 // TestPlayerNotifier_PersistsAndSendsSSE verifies that Notify creates a
 // notification row for the player's user_id and sends to the player channel.
 func TestPlayerNotifier_PersistsAndSendsSSE(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, player := setupPlayerNotifyFixture(t, ctx, db)
 
 		recorder := &recordingSSE{}
@@ -99,7 +101,8 @@ func TestPlayerNotifier_PersistsAndSendsSSE(t *testing.T) {
 // TestPlayerNotifier_UnknownPlayerSkipsPersist verifies that when the player
 // does not exist, no notification row is created but SSE is still attempted.
 func TestPlayerNotifier_UnknownPlayerSkipsPersist(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, _ := setupPlayerNotifyFixture(t, ctx, db)
 
 		recorder := &recordingSSE{}
@@ -125,7 +128,8 @@ func TestPlayerNotifier_UnknownPlayerSkipsPersist(t *testing.T) {
 // TestPlayerNotifier_NotificationTypeStoredVerbatim verifies that the notifType
 // argument is stored as-is in the type column.
 func TestPlayerNotifier_NotificationTypeStoredVerbatim(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, player := setupPlayerNotifyFixture(t, ctx, db)
 
 		notifier := services.NewDbPlayerNotifier(noopSSE{}, adapter)

@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/tools/filesystem"
+	"github.com/tkahng/playground/internal/tools/filesystem/filesystemtest"
 )
 
 // skipIfShort skips the test when -short is passed; MinIO container tests are slow.
@@ -26,7 +27,7 @@ func skipIfShort(t *testing.T) {
 
 func TestFilesystem_PutFileFromBytes(t *testing.T) {
 	skipIfShort(t)
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		content := []byte("hello minio")
 		dto, err := fs.PutFileFromBytes(ctx, content, "hello.txt")
 		require.NoError(t, err)
@@ -43,7 +44,7 @@ func TestFilesystem_PutFileFromBytes(t *testing.T) {
 
 func TestFilesystem_PutFileFromBytes_Empty(t *testing.T) {
 	skipIfShort(t)
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		_, err := fs.PutFileFromBytes(ctx, []byte{}, "empty.txt")
 		assert.Error(t, err, "empty file should be rejected before upload")
 	})
@@ -51,7 +52,7 @@ func TestFilesystem_PutFileFromBytes_Empty(t *testing.T) {
 
 func TestFilesystem_PutFile(t *testing.T) {
 	skipIfShort(t)
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		content := []byte("raw put content")
 		key := "media/raw-test.txt"
 		err := fs.PutFile(ctx, cfg.BucketName, key, "text/plain", bytes.NewReader(content))
@@ -61,7 +62,7 @@ func TestFilesystem_PutFile(t *testing.T) {
 
 func TestFilesystem_PublicURL(t *testing.T) {
 	skipIfShort(t)
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		content := []byte("public url test content")
 		dto, err := fs.PutFileFromBytes(ctx, content, "pub.txt")
 		require.NoError(t, err)
@@ -86,7 +87,7 @@ func TestFilesystem_PublicURL(t *testing.T) {
 
 func TestFilesystem_PutFileFromBytes_NoExtension(t *testing.T) {
 	skipIfShort(t)
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		// PNG magic bytes — mime detection should kick in when no ext given.
 		png := makePNGBytes()
 		dto, err := fs.PutFileFromBytes(ctx, png, "image-no-ext")
@@ -98,7 +99,7 @@ func TestFilesystem_PutFileFromBytes_NoExtension(t *testing.T) {
 
 func TestFilesystem_MultipleUploads_UniqueKeys(t *testing.T) {
 	skipIfShort(t)
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		content := []byte("same content")
 		dto1, err := fs.PutFileFromBytes(ctx, content, "file.txt")
 		require.NoError(t, err)
@@ -113,7 +114,7 @@ func TestFilesystem_MultipleUploads_UniqueKeys(t *testing.T) {
 
 func TestFilesystem_DeleteObject(t *testing.T) {
 	skipIfShort(t)
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		content := []byte("delete me")
 		dto, err := fs.PutFileFromBytes(ctx, content, "delete.txt")
 		require.NoError(t, err)
@@ -138,7 +139,7 @@ func TestFilesystem_DeleteObject(t *testing.T) {
 
 func TestFilesystem_ServedContentType(t *testing.T) {
 	skipIfShort(t)
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		const binary = "application/octet-stream"
 		html := []byte("<!DOCTYPE html><html><script>alert(1)</script></html>")
 		svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)
@@ -224,7 +225,7 @@ func TestFilesystem_PutNewFileFromURL_Name(t *testing.T) {
 	}))
 	defer source.Close()
 
-	filesystem.WithMinioContainer(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
 		for path, want := range map[string]string{
 			"/a/photo.png?w=200": "photo.png",
 			"/":                  "download",

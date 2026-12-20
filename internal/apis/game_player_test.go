@@ -17,11 +17,13 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func Test_PutMyPlayer_Success_SetDisplayName(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "set display name",
@@ -62,7 +64,8 @@ func Test_PutMyPlayer_Success_SetDisplayName(t *testing.T) {
 	})
 }
 func Test_PutMyPlayer_Success_SetDisplayNameNil(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "display name nil",
@@ -103,7 +106,8 @@ func Test_PutMyPlayer_Success_SetDisplayNameNil(t *testing.T) {
 	})
 }
 func Test_PutMyPlayer_Fail_EmptyDisplayName(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "empty displayName",
@@ -138,7 +142,8 @@ func Test_PutMyPlayer_Fail_EmptyDisplayName(t *testing.T) {
 	})
 }
 func Test_GetMyPlayer_Success_HasPlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "has player",
@@ -178,7 +183,8 @@ func Test_GetMyPlayer_Success_HasPlayer(t *testing.T) {
 	})
 }
 func Test_GetMyPlayer_Success_HasNoPlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "has no player",
@@ -204,7 +210,8 @@ func Test_GetMyPlayer_Success_HasNoPlayer(t *testing.T) {
 	})
 }
 func Test_GetPlayers_Success_ByEmail(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		scenario := &apis.ApiScenario{
 			Name:           "success get user players",
@@ -231,7 +238,8 @@ func Test_GetPlayers_Success_ByEmail(t *testing.T) {
 	})
 }
 func Test_FindRegisteredPlayerByEmail(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		playerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		otherPlayerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))

@@ -9,6 +9,7 @@ import (
 )
 
 func TestPortalSubscriptionUpdateParams(t *testing.T) {
+	t.Parallel()
 	t.Run("plans present: switching enabled with those plans", func(t *testing.T) {
 		prods := []*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams{
 			{Product: stripe.String("prod_pro"), Prices: stripe.StringSlice([]string{"price_month"})},

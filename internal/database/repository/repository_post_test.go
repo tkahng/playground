@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/logger"
 	"github.com/tkahng/playground/internal/tools/types"
 )
@@ -115,7 +116,7 @@ func TestRepositoryPost_TeamInvitation(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				PostTestScenarioFunc(t, ctx, scenario)
 			})
@@ -150,7 +151,7 @@ func TestRepositoryPost_User(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				PostTestScenarioFunc(t, ctx, scenario)
 			})
@@ -199,7 +200,7 @@ func TestRepositoryPost_UserAccount(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				PostTestScenarioFunc(t, ctx, scenario)
 			})
@@ -236,7 +237,7 @@ func TestRepositoryPost_Team(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				PostTestScenarioFunc(t, ctx, scenario)
 			})
@@ -292,7 +293,7 @@ func TestRepositoryPost_TeamMember(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				PostTestScenarioFunc(t, ctx, scenario)
 			})

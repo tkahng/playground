@@ -7,10 +7,12 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestIsHouseEnabled_DefaultsToTrue(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		metadata []byte
@@ -32,6 +34,7 @@ func TestIsHouseEnabled_DefaultsToTrue(t *testing.T) {
 }
 
 func TestSetHouseEnabled_RoundTrip(t *testing.T) {
+	t.Parallel()
 	meta := []byte("{}")
 
 	disabled, err := SetHouseEnabled(meta, false)
@@ -52,7 +55,8 @@ func TestSetHouseEnabled_RoundTrip(t *testing.T) {
 }
 
 func TestChallengeHouse_Forbidden_WhenDisabled(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -76,7 +80,8 @@ func TestChallengeHouse_Forbidden_WhenDisabled(t *testing.T) {
 }
 
 func TestGetHousePlayerStats_ErrorWhenNotSeeded(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		// Remove any pre-seeded house player within this transaction (rolled back after test).
@@ -92,7 +97,8 @@ func TestGetHousePlayerStats_ErrorWhenNotSeeded(t *testing.T) {
 }
 
 func TestGetHousePlayerStats_Empty(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		if err := SeedHousePlayer(ctx, adapter); err != nil {
 			t.Fatalf("SeedHousePlayer: %v", err)
@@ -112,7 +118,8 @@ func TestGetHousePlayerStats_Empty(t *testing.T) {
 }
 
 func TestGetHousePlayerStats_AfterGames(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -153,7 +160,8 @@ func TestGetHousePlayerStats_AfterGames(t *testing.T) {
 }
 
 func TestGetHousePlayerStats_WithBets(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		svc := newHouseTestService(t, ctx, adapter)

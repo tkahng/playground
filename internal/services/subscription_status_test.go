@@ -15,6 +15,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
@@ -28,6 +29,7 @@ func upsertSubscription(t *testing.T, adapter stores.StorageAdapterInterface, cu
 }
 
 func TestSubscriptionStatusRules(t *testing.T) {
+	t.Parallel()
 	const proLimit = int64(77_000)
 	past, future := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
 	tests := []struct {
@@ -49,7 +51,7 @@ func TestSubscriptionStatusRules(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				adapter := stores.NewDbAdapterDecorators(db)
 				client := services.NewMockPaymentClient()
 				payment := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))

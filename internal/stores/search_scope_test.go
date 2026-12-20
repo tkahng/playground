@@ -11,6 +11,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/types"
 )
@@ -20,7 +21,7 @@ import (
 func TestSearchKeepsOtherFilters(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		type owner struct {
@@ -127,7 +128,7 @@ func TestSearchKeepsOtherFilters(t *testing.T) {
 func TestLoadRelated_NoIDs(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		// separate savepoints, so that one failing query does not break the other
 		assert.NoError(t, db.RunInTx(ctx, func(tx database.Dbx) error {
 			_, err := stores.NewStorageAdapter(tx).Task().LoadTaskProjectsTasks(ctx)

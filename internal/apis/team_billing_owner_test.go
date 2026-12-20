@@ -17,11 +17,13 @@ import (
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // TestApi_TeamKeepsItsBillingOwner covers every route that can take the billing
 // owner away from a team. Each one must fail until billing access is reassigned.
 func TestApi_TeamKeepsItsBillingOwner(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	type fixture struct {
 		api                  *apis.TestApi
@@ -51,7 +53,7 @@ func TestApi_TeamKeepsItsBillingOwner(t *testing.T) {
 	}
 	for _, route := range routes {
 		t.Run(route.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				testApi := apis.SetupApi(t, ctx, db)
 				app := testApi.App
 				admin := core.CreateUserWithOptions(t, app, core.UserWithEmail("admin@example.com"), core.UserWithPermission(shared.PermissionNameAdmin))
@@ -86,8 +88,9 @@ func TestApi_TeamKeepsItsBillingOwner(t *testing.T) {
 
 // A sole owner has nobody to reassign billing to, so deleting the team must free them.
 func TestApi_SoleBillingOwner_CanDeleteTeamThenAccount(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := CreateTeamAndOwner(t, testApi.App)
 		auth := core.CreateTokenHeader(t, testApi.App, owner.User.Email)
@@ -103,8 +106,9 @@ func TestApi_SoleBillingOwner_CanDeleteTeamThenAccount(t *testing.T) {
 // A member who was demoted before this rule existed may still carry the billing flag.
 // They can't reassign it, so it must not trap them in the team.
 func TestApi_BillingFlagOnNonOwner_DoesNotBlockLeaving(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := CreateTeamAndOwner(t, testApi.App)
 		member := CreateTeamMember(t, testApi.App, &owner.Team, core.TeamWithRole(models.TeamMemberRoleMember), core.TeamWithBilling(true))

@@ -9,6 +9,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // setupPendingTransfer funds a wallet and creates a pending transfer of 50 points
@@ -41,7 +42,8 @@ func setupPendingTransfer(t *testing.T, ctx context.Context, adapter stores.Stor
 }
 
 func TestLedgerService_PostPendingTransfer_AlreadyPosted_ReturnsError(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 
@@ -77,7 +79,8 @@ func TestLedgerService_PostPendingTransfer_AlreadyPosted_ReturnsError(t *testing
 }
 
 func TestLedgerService_PostPendingTransfer_AlreadyVoided_ReturnsError(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 
@@ -113,7 +116,8 @@ func TestLedgerService_PostPendingTransfer_AlreadyVoided_ReturnsError(t *testing
 }
 
 func TestLedgerService_VoidPendingTransfer_AlreadyVoided_ReturnsError(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 
@@ -149,7 +153,8 @@ func TestLedgerService_VoidPendingTransfer_AlreadyVoided_ReturnsError(t *testing
 }
 
 func TestLedgerService_VoidPendingTransfer_AlreadyPosted_ReturnsError(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 

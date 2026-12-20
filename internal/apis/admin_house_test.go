@@ -14,11 +14,13 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestAdminHouseStats_OK(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		if err := services.SeedHousePlayer(ctx, testApi.App.Adapter()); err != nil {
 			t.Fatalf("SeedHousePlayer: %v", err)
@@ -70,8 +72,9 @@ func TestAdminHouseStats_OK(t *testing.T) {
 }
 
 func TestAdminHouseToggle_EnableDisable(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		if err := services.SeedHousePlayer(ctx, testApi.App.Adapter()); err != nil {
 			t.Fatalf("SeedHousePlayer: %v", err)

@@ -17,10 +17,12 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func Test_ListFriends_Empty(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 
@@ -44,7 +46,8 @@ func Test_ListFriends_Empty(t *testing.T) {
 }
 
 func Test_ListFriends_WithAcceptedFriendships(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		friend1 := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -94,7 +97,8 @@ func Test_ListFriends_WithAcceptedFriendships(t *testing.T) {
 }
 
 func Test_ListFriendRequests_IncomingAndOutgoing(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -138,7 +142,8 @@ func Test_ListFriendRequests_IncomingAndOutgoing(t *testing.T) {
 }
 
 func Test_SendFriendRequest_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -168,7 +173,8 @@ func Test_SendFriendRequest_Success(t *testing.T) {
 }
 
 func Test_SendFriendRequest_ToSelf_Fails(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 
@@ -191,7 +197,8 @@ func Test_SendFriendRequest_ToSelf_Fails(t *testing.T) {
 }
 
 func Test_SendFriendRequest_AlreadyPending_Fails(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -222,7 +229,8 @@ func Test_SendFriendRequest_AlreadyPending_Fails(t *testing.T) {
 }
 
 func Test_SendFriendRequest_AfterDecline_Succeeds(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -257,7 +265,8 @@ func Test_SendFriendRequest_AfterDecline_Succeeds(t *testing.T) {
 }
 
 func Test_AcceptFriendRequest_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		invitee := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -289,7 +298,8 @@ func Test_AcceptFriendRequest_Success(t *testing.T) {
 }
 
 func Test_AcceptFriendRequest_WrongPlayer_Fails(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		invitee := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -319,7 +329,8 @@ func Test_AcceptFriendRequest_WrongPlayer_Fails(t *testing.T) {
 }
 
 func Test_DeclineFriendRequest_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		invitee := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -351,7 +362,8 @@ func Test_DeclineFriendRequest_Success(t *testing.T) {
 }
 
 func Test_RemoveFriend_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		friend := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -386,7 +398,8 @@ func Test_RemoveFriend_Success(t *testing.T) {
 }
 
 func Test_RemoveFriend_NotInFriendship_Fails(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player1 := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		player2 := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -416,7 +429,8 @@ func Test_RemoveFriend_NotInFriendship_Fails(t *testing.T) {
 }
 
 func Test_BlockPlayer_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -445,7 +459,8 @@ func Test_BlockPlayer_Success(t *testing.T) {
 }
 
 func Test_BlockPlayer_RemovesExistingFriendship(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -487,7 +502,8 @@ func Test_BlockPlayer_RemovesExistingFriendship(t *testing.T) {
 }
 
 func Test_BlockPlayer_CannotSendFriendRequest_After(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -519,7 +535,8 @@ func Test_BlockPlayer_CannotSendFriendRequest_After(t *testing.T) {
 }
 
 func Test_UnblockPlayer_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -551,7 +568,8 @@ func Test_UnblockPlayer_Success(t *testing.T) {
 }
 
 func Test_GetFriendship_None(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		other := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -573,7 +591,8 @@ func Test_GetFriendship_None(t *testing.T) {
 }
 
 func Test_GetFriendship_Pending_RequestingDirection(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		other := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -606,7 +625,8 @@ func Test_GetFriendship_Pending_RequestingDirection(t *testing.T) {
 }
 
 func Test_GetFriendship_Pending_InvitedDirection(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		other := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -639,7 +659,8 @@ func Test_GetFriendship_Pending_InvitedDirection(t *testing.T) {
 }
 
 func Test_GetFriendship_Accepted(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		other := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -672,7 +693,8 @@ func Test_GetFriendship_Accepted(t *testing.T) {
 }
 
 func Test_GetFriendship_Blocked(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		other := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))

@@ -18,11 +18,13 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestApi_TeamTaskProjectList(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
 		team1 := core.CreateTeamAndMemberWithOptions(t, testApi.App, &owner.User)
@@ -150,7 +152,7 @@ func TestApi_TeamTaskProjectList(t *testing.T) {
 	})
 
 	// Permission tests run in independent transactions.
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		permTests := []apis.ApiScenario{
 			{
@@ -178,6 +180,7 @@ func TestApi_TeamTaskProjectList(t *testing.T) {
 	})
 }
 func TestApi_TeamTaskProjectCreate(t *testing.T) {
+	t.Parallel()
 	// task
 	tests := []apis.ApiScenario{
 		{
@@ -269,7 +272,7 @@ func TestApi_TeamTaskProjectCreate(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -280,6 +283,7 @@ func TestApi_TeamTaskProjectCreate(t *testing.T) {
 }
 
 func TestApi_TeamTaskProjectPermissions(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: owner can update project with workflow status",
@@ -430,7 +434,7 @@ func TestApi_TeamTaskProjectPermissions(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -441,6 +445,7 @@ func TestApi_TeamTaskProjectPermissions(t *testing.T) {
 }
 
 func TestApi_TeamTaskProjectTasksCreateReferences(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: create task returns workflow status",
@@ -540,7 +545,7 @@ func TestApi_TeamTaskProjectTasksCreateReferences(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi

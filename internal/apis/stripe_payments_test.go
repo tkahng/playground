@@ -15,6 +15,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 type teamBillingCase struct {
@@ -44,10 +45,11 @@ func teamBillingCases() []teamBillingCase {
 }
 
 func TestApi_TeamCheckoutSession_RequiresBillingAccess(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	for _, tt := range teamBillingCases() {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				testApi := apis.SetupApi(t, ctx, db)
 				client := core.ExtractTestPaymentClient(t, testApi.App)
 				core.CreateProductsAndPrices(t, testApi.App)
@@ -79,10 +81,11 @@ func TestApi_TeamCheckoutSession_RequiresBillingAccess(t *testing.T) {
 }
 
 func TestApi_TeamBillingPortal_RequiresBillingAccess(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	for _, tt := range teamBillingCases() {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				testApi := apis.SetupApi(t, ctx, db)
 				core.CreateProductsAndPrices(t, testApi.App)
 				client := core.ExtractTestPaymentClient(t, testApi.App)
@@ -121,10 +124,11 @@ func TestApi_TeamBillingPortal_RequiresBillingAccess(t *testing.T) {
 }
 
 func TestApi_TeamActiveSubscription_AllowsEveryMember(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
 	for _, tt := range teamBillingCases() {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				testApi := apis.SetupApi(t, ctx, db)
 				core.CreateProductsAndPrices(t, testApi.App)
 				owner := CreateTeamAndOwner(t, testApi.App)

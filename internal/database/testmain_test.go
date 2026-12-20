@@ -1,13 +1,11 @@
 package database_test
 
 import (
-	"os"
 	"testing"
 
-	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestMain(m *testing.M) {
-	database.MustInitTestDB()
-	os.Exit(m.Run())
+	testdb.Main(m)
 }

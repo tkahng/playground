@@ -10,10 +10,12 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestNotificationStore_CreateNotification(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := stores.NewDbNotificationStore(db)
 
 		notification := &models.Notification{
@@ -31,7 +33,8 @@ func TestNotificationStore_CreateNotification(t *testing.T) {
 }
 
 func TestNotificationStore_CreateManyNotifications(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := stores.NewDbNotificationStore(db)
 
 		notifications := []models.Notification{

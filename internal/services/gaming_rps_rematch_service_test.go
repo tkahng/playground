@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // mustRematchCompletedGame creates two players and a completed RPS game between them.
@@ -39,7 +40,8 @@ func mustRematchCompletedGame(t testing.TB, ctx context.Context, adapter stores.
 }
 
 func TestDbRpsGameService_RequestRematch_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 
@@ -59,7 +61,8 @@ func TestDbRpsGameService_RequestRematch_Success(t *testing.T) {
 }
 
 func TestDbRpsGameService_RequestRematch_RejectsNonCompletedGame(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		p1 := stores.MustCreatePlayer(t, ctx, adapter.Gaming(), stores.WithPlayerEmail("host2@rematch.test"))
@@ -82,7 +85,8 @@ func TestDbRpsGameService_RequestRematch_RejectsNonCompletedGame(t *testing.T) {
 }
 
 func TestDbRpsGameService_RequestRematch_RejectsDuplicate(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -105,7 +109,8 @@ func TestDbRpsGameService_RequestRematch_RejectsDuplicate(t *testing.T) {
 }
 
 func TestDbRpsGameService_AcceptRematch_CreatesNewGameWithSwappedRoles(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -144,7 +149,8 @@ func TestDbRpsGameService_AcceptRematch_CreatesNewGameWithSwappedRoles(t *testin
 }
 
 func TestDbRpsGameService_AcceptRematch_RejectsWrongPlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -167,7 +173,8 @@ func TestDbRpsGameService_AcceptRematch_RejectsWrongPlayer(t *testing.T) {
 }
 
 func TestDbRpsGameService_AcceptRematch_RejectsExpired(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -194,7 +201,8 @@ func TestDbRpsGameService_AcceptRematch_RejectsExpired(t *testing.T) {
 }
 
 func TestDbRpsGameService_DeclineRematch_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -214,7 +222,8 @@ func TestDbRpsGameService_DeclineRematch_Success(t *testing.T) {
 }
 
 func TestDbRpsGameService_DeclineRematch_RejectsWrongPlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -232,7 +241,8 @@ func TestDbRpsGameService_DeclineRematch_RejectsWrongPlayer(t *testing.T) {
 }
 
 func TestDbRpsGameService_DeclineRematch_RejectsAlreadyActioned(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -254,7 +264,8 @@ func TestDbRpsGameService_DeclineRematch_RejectsAlreadyActioned(t *testing.T) {
 }
 
 func TestDbRpsGameService_ExpireRematches(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -285,7 +296,8 @@ func TestDbRpsGameService_ExpireRematches(t *testing.T) {
 }
 
 func TestDbRpsGameService_ExpireRematches_SkipsNonExpired(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -308,7 +320,8 @@ func TestDbRpsGameService_ExpireRematches_SkipsNonExpired(t *testing.T) {
 // goroutines simultaneously call RequestRematch for the same game, exactly one
 // succeeds and one gets a Conflict error.
 func TestDbRpsGameService_RequestRematch_ConcurrentDuplicate(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := NewDbRpsGameService(adapter, nil)
 		game := mustRematchCompletedGame(t, ctx, adapter)
@@ -363,7 +376,8 @@ func TestDbRpsGameService_RequestRematch_ConcurrentDuplicate(t *testing.T) {
 // intercepts CreateRpsParticipants; the transaction wrapping AcceptRematch
 // must roll back the game row together with the failed participant write.
 func TestDbRpsGameService_AcceptRematch_Atomic(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		// Use a gaming decorator so we can inject a fault.
 		gamingDec := stores.NewDbGamingStoreDecorator(db)
 		adapter := stores.NewDbAdapterDecorators(db)

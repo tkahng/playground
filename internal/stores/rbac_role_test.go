@@ -12,6 +12,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
@@ -21,7 +22,7 @@ import (
 func TestListRoles(t *testing.T) {
 	t.Parallel()
 	// _ = logger.GetDefaultLogger()
-	database.WithNewTestTx(t, func(ctx context.Context, tx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, tx database.Dbx) {
 		// Create test roles and permissions
 		rbacstore := stores.NewDbRBACStore(tx)
 		repository.CreateRolesAndPermissions(t, ctx, tx, shared.KnownRoleNamesPermissionsMap)
@@ -97,8 +98,9 @@ func TestListRoles(t *testing.T) {
 }
 
 func TestCountRoles(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, tx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, tx database.Dbx) {
 		rbacstore := stores.NewDbRBACStore(tx)
 		err := rbacstore.EnsureRoleAndPermissions(
 			ctx,
@@ -170,8 +172,9 @@ func TestCountRoles(t *testing.T) {
 }
 
 func TestLoadRolePermissions(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		rbacStore := stores.NewDbRBACStore(dbxx)
 		err := rbacStore.EnsureRoleAndPermissions(ctx, "basic", "basic")
 		if err != nil {
@@ -225,7 +228,7 @@ func TestLoadRolePermissions(t *testing.T) {
 func TestFindOrCreateRole(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		rbacStore := stores.NewDbRBACStore(dbxx)
 		type args struct {
 			ctx      context.Context
@@ -275,7 +278,7 @@ func TestFindOrCreateRole(t *testing.T) {
 func TestCreateRole(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		rbacStore := stores.NewDbRBACStore(dbxx)
 		type args struct {
 			ctx  context.Context
@@ -330,7 +333,7 @@ func TestCreateRole(t *testing.T) {
 func TestUpdateRole(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		// Create initial role to update
 		rbacStore := stores.NewDbRBACStore(dbxx)
 		role, err := rbacStore.CreateRole(ctx, &stores.CreateRoleDto{
@@ -414,7 +417,7 @@ func TestUpdateRole(t *testing.T) {
 func TestDeleteRole(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		// Create a role to delete
 		rbacStore := stores.NewDbRBACStore(dbxx)
 		role, err := rbacStore.CreateRole(ctx, &stores.CreateRoleDto{
@@ -484,7 +487,7 @@ func TestDeleteRole(t *testing.T) {
 func TestDeletePermission(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		rbacStore := stores.NewDbRBACStore(dbxx)
 		// Create a permission to delete
 		permission, err := rbacStore.CreatePermission(ctx, "permission_to_delete", nil)
@@ -543,7 +546,7 @@ func TestDeletePermission(t *testing.T) {
 func TestDeleteUserRole(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		role, err := adapter.Rbac().CreateRole(ctx, &stores.CreateRoleDto{Name: "shared_role"})
 		require.NoError(t, err)

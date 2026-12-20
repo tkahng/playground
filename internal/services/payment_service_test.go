@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -16,12 +15,14 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestStripeService_CreateTeamCustomer(t *testing.T) {
+	t.Parallel()
 	t.Run("success", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			// init
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
@@ -52,7 +53,7 @@ func TestStripeService_CreateTeamCustomer(t *testing.T) {
 		})
 	})
 	t.Run("client error", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			// init
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
@@ -76,13 +77,14 @@ func TestStripeService_CreateTeamCustomer(t *testing.T) {
 }
 
 func TestStripeService_CreateUserCustomer(t *testing.T) {
+	t.Parallel()
 	// ctx := context.Background()
 	// user := &models.User{ID: uuid.New(), Email: "user@example.com", Name: types.Pointer("User Name")}
 	// customer := &stripe.Customer{ID: "cus_456", Email: user.Email}
 	// created := &models.StripeCustomer{ID: customer.ID, Email: customer.Email, Name: user.Name, UserID: types.Pointer(user.ID), CustomerType: models.StripeCustomerTypeUser}
 
 	t.Run("success", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			// init
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
@@ -107,7 +109,7 @@ func TestStripeService_CreateUserCustomer(t *testing.T) {
 	})
 
 	t.Run("client error", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			// init
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
@@ -129,7 +131,8 @@ func TestStripeService_CreateUserCustomer(t *testing.T) {
 }
 
 func TestStripeService_FindOrCreateUserCustomer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -150,7 +153,8 @@ func TestStripeService_FindOrCreateUserCustomer(t *testing.T) {
 }
 
 func TestStripeService_CreateCheckoutSession_RejectsUserCustomer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -173,7 +177,8 @@ func TestStripeService_CreateCheckoutSession_RejectsUserCustomer(t *testing.T) {
 }
 
 func TestStripeService_FindCustomerByTeam(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -206,7 +211,8 @@ func TestStripeService_FindCustomerByTeam(t *testing.T) {
 }
 
 func TestStripeService_FindCustomerByUser(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -236,8 +242,9 @@ func TestStripeService_FindCustomerByUser(t *testing.T) {
 }
 
 func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
+	t.Parallel()
 	t.Run("uses the billing owner of the given team", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -276,7 +283,7 @@ func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
 	})
 
 	t.Run("returns error if the billing owner's user is not found", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -297,6 +304,7 @@ func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
 }
 
 func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	teamId := uuid.New()
 	customer := &models.StripeCustomer{
@@ -462,6 +470,7 @@ func runWithoutTx(ctx context.Context, fn func(txCtx context.Context) error) err
 }
 
 func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity_BeforeWebhook(t *testing.T) {
+	t.Parallel()
 	// setup creates a team of two that pays for two seats. No webhook arrives in these
 	// tests, so the saved quantity stays at two.
 	setup := func(t *testing.T, ctx context.Context, adpt *stores.StorageAdapterDecorator) (*services.MockPaymentClient, services.PaymentService, *models.Team) {
@@ -486,7 +495,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity_BeforeWebhook(t *
 	}
 
 	t.Run("member added then removed", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client, service, team := setup(t, ctx, adpt)
 
@@ -511,7 +520,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity_BeforeWebhook(t *
 			models.StripeSubscriptionStatusCanceled: 0,
 		} {
 			t.Run(string(status), func(t *testing.T) {
-				database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+				testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 					adpt := stores.NewDbAdapterDecorators(db)
 					client, service, team := setup(t, ctx, adpt)
 					_, err := database.Exec(ctx, db, "UPDATE billing.stripe_subscriptions SET status = $1", status)
@@ -534,7 +543,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity_BeforeWebhook(t *
 	})
 
 	t.Run("an update waits for the one before it", func(t *testing.T) {
-		database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client, service, team := setup(t, ctx, adpt)
 			var sent []int64
@@ -544,12 +553,7 @@ func TestStripeService_VerifyAndUpdateTeamSubscriptionQuantity_BeforeWebhook(t *
 					// Another member joins while Stripe is still handling the first update.
 					addTeamMember(adpt, ctx, team, "fourth@example.com")
 					go func() { second <- service.VerifyAndUpdateTeamSubscriptionQuantity(ctx, team.ID) }()
-					select {
-					case err := <-second:
-						t.Errorf("second update did not wait, error: %v", err)
-						second <- err
-					case <-time.After(300 * time.Millisecond):
-					}
+					testdb.WaitUntilBlocked(t, db, 1)
 				}
 				sent = append(sent, quantity)
 				return nil, nil
@@ -579,6 +583,7 @@ func sentQuantities(client *services.MockPaymentClient) []int64 {
 }
 
 func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name           string
 		previousStatus models.StripeSubscriptionStatus
@@ -589,7 +594,7 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				adapter := stores.NewDbAdapterDecorators(db)
 				client := services.NewMockPaymentClient()
 				service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -645,8 +650,9 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 }
 
 func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
+	t.Parallel()
 	t.Run("succeeds with valid points price", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -684,7 +690,7 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 	})
 
 	t.Run("fails when price does not exist", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -697,7 +703,8 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 }
 
 func TestStripeService_CreateCheckoutSession_CountsActiveMembersOnly(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))

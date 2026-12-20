@@ -11,11 +11,13 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestFindTasksDueToday(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		user := stores.CreateUser(adapter, ctx, "due-today@example.com")
 		team := stores.CreateTeam(adapter, ctx, "due-today-team")
@@ -79,8 +81,9 @@ func TestFindTasksDueToday(t *testing.T) {
 }
 
 func TestFindTasksOverdue(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		user := stores.CreateUser(adapter, ctx, "overdue@example.com")
 		team := stores.CreateTeam(adapter, ctx, "overdue-team")

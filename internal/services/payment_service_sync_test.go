@@ -13,12 +13,14 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
+	t.Parallel()
 	t.Run("syncs products and prices from stripe client", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
@@ -41,7 +43,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 
 	t.Run("is idempotent - second sync overwrites without error", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
@@ -58,7 +60,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 
 	t.Run("deactivates products and prices deleted in stripe", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
@@ -97,7 +99,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 
 	t.Run("deactivates stale rows across multiple pages", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
@@ -141,7 +143,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 
 	t.Run("keeps catalog active when stripe returns no products", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
@@ -159,7 +161,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 
 	t.Run("keeps prices active when stripe returns no prices", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
@@ -175,7 +177,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 
 	t.Run("succeeds when stripe and the local catalog are both empty", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			client := services.NewMockPaymentClient()
 			adpt := stores.NewDbAdapterDecorators(db)
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
@@ -186,7 +188,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 
 	t.Run("keeps products and prices created during the sync active", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			adpt := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
@@ -218,7 +220,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 
 	t.Run("returns error when FindAllProducts fails", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			client := services.NewMockPaymentClient()
 			adpt := stores.NewDbAdapterDecorators(db)
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
@@ -230,7 +232,7 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 
 	t.Run("returns error when FindAllPrices fails", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			client := services.NewMockPaymentClient()
 			adpt := stores.NewDbAdapterDecorators(db)
 			svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))

@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // makeIssuanceAccount creates a system issuance account (credits only, no overdraft constraint).
@@ -46,7 +47,8 @@ func makeWalletAccount(t *testing.T, ctx context.Context, s *DBLedgerStore) *mod
 // --- Account tests ---
 
 func TestDBLedgerStore_CreateAccount(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		userID := uuid.New()
 		acc, err := s.CreateAccount(ctx, &models.LedgerAccount{
@@ -73,7 +75,8 @@ func TestDBLedgerStore_CreateAccount(t *testing.T) {
 }
 
 func TestDBLedgerStore_FindAccountByCode(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		acc := makeWalletAccount(t, ctx, s)
 
@@ -99,7 +102,8 @@ func TestDBLedgerStore_FindAccountByCode(t *testing.T) {
 }
 
 func TestDBLedgerStore_FindAccount_ByEntityID(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		acc := makeWalletAccount(t, ctx, s)
 
@@ -116,7 +120,8 @@ func TestDBLedgerStore_FindAccount_ByEntityID(t *testing.T) {
 }
 
 func TestDBLedgerStore_AtomicUpdateAccountBalances(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		acc := makeWalletAccount(t, ctx, s)
 
@@ -155,7 +160,8 @@ func TestDBLedgerStore_AtomicUpdateAccountBalances(t *testing.T) {
 // --- Transfer tests ---
 
 func TestDBLedgerStore_CreateTransfer_OnePurchasePerStripeCheckout(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeIssuanceAccount(t, ctx, s)
 		dst := makeWalletAccount(t, ctx, s)
@@ -191,7 +197,8 @@ func TestDBLedgerStore_CreateTransfer_OnePurchasePerStripeCheckout(t *testing.T)
 }
 
 func TestDBLedgerStore_CreateTransfer_Posted(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeIssuanceAccount(t, ctx, s)
 		dst := makeWalletAccount(t, ctx, s)
@@ -225,7 +232,8 @@ func TestDBLedgerStore_CreateTransfer_Posted(t *testing.T) {
 }
 
 func TestDBLedgerStore_CreateTransfer_Pending(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeWalletAccount(t, ctx, s)
 		escrow := makeIssuanceAccount(t, ctx, s)
@@ -249,7 +257,8 @@ func TestDBLedgerStore_CreateTransfer_Pending(t *testing.T) {
 }
 
 func TestDBLedgerStore_UpdateTransferStatus(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeWalletAccount(t, ctx, s)
 		dst := makeIssuanceAccount(t, ctx, s)
@@ -299,7 +308,8 @@ func TestDBLedgerStore_UpdateTransferStatus(t *testing.T) {
 }
 
 func TestDBLedgerStore_FindTransfers_ByStatus(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeIssuanceAccount(t, ctx, s)
 		dst := makeWalletAccount(t, ctx, s)
@@ -330,7 +340,7 @@ func TestDBLedgerStore_FindTransfers_ByStatus(t *testing.T) {
 		}
 
 		results, err := s.FindTransfers(ctx, &LedgerTransferFilter{
-			Statuses: []models.LedgerTransferStatus{models.LedgerTransferStatusPosted},
+			Statuses:   []models.LedgerTransferStatus{models.LedgerTransferStatusPosted},
 			AccountIds: []uuid.UUID{dst.ID},
 		})
 		if err != nil {
@@ -341,7 +351,7 @@ func TestDBLedgerStore_FindTransfers_ByStatus(t *testing.T) {
 		}
 
 		results, err = s.FindTransfers(ctx, &LedgerTransferFilter{
-			Statuses: []models.LedgerTransferStatus{models.LedgerTransferStatusPending},
+			Statuses:   []models.LedgerTransferStatus{models.LedgerTransferStatusPending},
 			AccountIds: []uuid.UUID{dst.ID},
 		})
 		if err != nil {
@@ -354,7 +364,8 @@ func TestDBLedgerStore_FindTransfers_ByStatus(t *testing.T) {
 }
 
 func TestDBLedgerStore_FindTransfers_ByTransferCode(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeIssuanceAccount(t, ctx, s)
 		dst := makeWalletAccount(t, ctx, s)
@@ -401,7 +412,8 @@ func TestDBLedgerStore_FindTransfers_ByTransferCode(t *testing.T) {
 }
 
 func TestDBLedgerStore_FindTransfers_ByReferenceID(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeIssuanceAccount(t, ctx, s)
 		dst := makeWalletAccount(t, ctx, s)
@@ -455,7 +467,8 @@ func TestDBLedgerStore_FindTransfers_ByReferenceID(t *testing.T) {
 }
 
 func TestDBLedgerStore_FindTransfers_ByAccountID(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeIssuanceAccount(t, ctx, s)
 		walletA := makeWalletAccount(t, ctx, s)
@@ -499,7 +512,8 @@ func TestDBLedgerStore_FindTransfers_ByAccountID(t *testing.T) {
 }
 
 func TestDBLedgerStore_CountTransfers(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeIssuanceAccount(t, ctx, s)
 		dst := makeWalletAccount(t, ctx, s)
@@ -576,7 +590,8 @@ func TestDBLedgerStore_CountTransfers(t *testing.T) {
 }
 
 func TestDBLedgerStore_FindTransferByIDForUpdate(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := NewDBLedgerStore(db)
 		src := makeIssuanceAccount(t, ctx, s)
 		dst := makeWalletAccount(t, ctx, s)

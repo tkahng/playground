@@ -16,6 +16,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func setupTaskCommentFixture(t testing.TB, ctx context.Context, testApi *apis.TestApi) (
@@ -42,7 +43,8 @@ func setupTaskCommentFixture(t testing.TB, ctx context.Context, testApi *apis.Te
 }
 
 func TestApi_TaskCommentList(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team, task := setupTaskCommentFixture(t, ctx, testApi)
 
@@ -88,7 +90,8 @@ func TestApi_TaskCommentList(t *testing.T) {
 }
 
 func TestApi_TaskCommentCreate(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team, task := setupTaskCommentFixture(t, ctx, testApi)
 
@@ -141,7 +144,8 @@ func TestApi_TaskCommentCreate(t *testing.T) {
 }
 
 func TestApi_TaskCommentUpdate(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team, task := setupTaskCommentFixture(t, ctx, testApi)
 
@@ -203,7 +207,8 @@ func TestApi_TaskCommentUpdate(t *testing.T) {
 }
 
 func TestApi_TaskCommentDelete(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team, task := setupTaskCommentFixture(t, ctx, testApi)
 
@@ -227,8 +232,8 @@ func TestApi_TaskCommentDelete(t *testing.T) {
 
 		scenarios := []apis.ApiScenario{
 			{
-				Name:   "non-author non-owner → 403",
-				Method: http.MethodDelete,
+				Name:           "non-author non-owner → 403",
+				Method:         http.MethodDelete,
 				TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
 				BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 					c := makeComment()
@@ -240,8 +245,8 @@ func TestApi_TaskCommentDelete(t *testing.T) {
 				ExpectedContent: []string{"not authorized to delete this comment"},
 			},
 			{
-				Name:   "owner can delete any comment",
-				Method: http.MethodDelete,
+				Name:           "owner can delete any comment",
+				Method:         http.MethodDelete,
 				TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
 				BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 					c := makeComment()

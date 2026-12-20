@@ -9,11 +9,13 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestTxManagerImpl_RunInTxCtx(t *testing.T) {
+	t.Parallel()
 	t.Run("test transaction manager succeed in creating user and account", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			store := stores.NewTxManager(db)
 			userStore := stores.NewDbUserStore(db)
 			accountStore := stores.NewDbAccountStore(db)
@@ -53,7 +55,7 @@ func TestTxManagerImpl_RunInTxCtx(t *testing.T) {
 		})
 	})
 	t.Run("test transaction manager succeed in creating user and account but error at end", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			txManager := stores.NewTxManager(db)
 			userStore := stores.NewDbUserStore(db)
 			accountStore := stores.NewDbAccountStore(db)
@@ -92,7 +94,7 @@ func TestTxManagerImpl_RunInTxCtx(t *testing.T) {
 		})
 	})
 	t.Run("test transaction manager succeed in creating user but error before account created", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			store := stores.NewTxManager(db)
 			userStore := stores.NewDbUserStore(db)
 			accountStore := stores.NewDbAccountStore(db)

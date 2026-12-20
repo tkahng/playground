@@ -46,6 +46,7 @@ func setupPortalTest(t *testing.T, products []*models.StripeProduct, prices []*m
 }
 
 func TestStripeService_CreateBillingPortalSession_SkipsPlansWithoutActivePrices(t *testing.T) {
+	t.Parallel()
 	products := []*models.StripeProduct{{ID: "prod_pro"}, {ID: "prod_empty"}}
 	prices := []*models.StripePrice{
 		{ID: "price_month", ProductID: "prod_pro"},
@@ -67,6 +68,7 @@ func TestStripeService_CreateBillingPortalSession_SkipsPlansWithoutActivePrices(
 }
 
 func TestStripeService_CreateBillingPortalSession_NoPlansWithActivePrices(t *testing.T) {
+	t.Parallel()
 	products := []*models.StripeProduct{{ID: "prod_empty"}}
 	_, service, calls := setupPortalTest(t, products, nil)
 

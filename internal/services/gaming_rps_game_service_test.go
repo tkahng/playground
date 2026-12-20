@@ -9,11 +9,12 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestDbRpsGameService_RequestGame_Success(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -51,7 +52,7 @@ func TestDbRpsGameService_RequestGame_Success(t *testing.T) {
 
 func TestDbRpsGameService_RespondToGameRequest_Success_InvitedPlayer_Win(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -97,7 +98,7 @@ func TestDbRpsGameService_RespondToGameRequest_Success_InvitedPlayer_Win(t *test
 
 func TestDbRpsGameService_RespondToGameRequest_Success_InvitedPlayer_Lose(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -142,7 +143,7 @@ func TestDbRpsGameService_RespondToGameRequest_Success_InvitedPlayer_Lose(t *tes
 
 func TestDbRpsGameService_RespondToGameRequest_Success_InvitedPlayer_Tie(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -187,7 +188,7 @@ func TestDbRpsGameService_RespondToGameRequest_Success_InvitedPlayer_Tie(t *test
 
 func TestDbRpsGameService_RespondToGameRequest_Fail_Expired(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -198,7 +199,7 @@ func TestDbRpsGameService_RespondToGameRequest_Fail_Expired(t *testing.T) {
 			RequestingPlayerID:   player1.ID,
 			InvitedPlayerID:      player2.ID,
 			RequestingPlayerMove: models.RpsParticipantMovePaper,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 		}
 		game, err := rpsService.RequestGame(ctx, requestInput)
 		if err != nil {
@@ -245,7 +246,7 @@ func mustFundPlayerWallet(t *testing.T, ctx context.Context, adapter stores.Stor
 
 func TestDbRpsGameService_Betting_RequestGame_WithoutHostUserID_Fails(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -271,7 +272,7 @@ func TestDbRpsGameService_Betting_RequestGame_WithoutHostUserID_Fails(t *testing
 
 func TestDbRpsGameService_Betting_RequestGame_WrongHostUserID_Fails(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -304,7 +305,7 @@ func TestDbRpsGameService_Betting_RequestGame_WrongHostUserID_Fails(t *testing.T
 
 func TestDbRpsGameService_RequestGame_SelfPlay_Rejected(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -329,7 +330,7 @@ func TestDbRpsGameService_RequestGame_SelfPlay_Rejected(t *testing.T) {
 
 func TestDbRpsGameService_Betting_GuestBetTransferID_SavedAfterSettle(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -378,7 +379,7 @@ func TestDbRpsGameService_Betting_GuestBetTransferID_SavedAfterSettle(t *testing
 
 func TestDbRpsGameService_ExpireGamesAndRefundBets_IgnoresNoBetGames(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -392,7 +393,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_IgnoresNoBetGames(t *testing.
 			RequestingPlayerID:   player1.ID,
 			InvitedPlayerID:      player2.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 		})
 		if err != nil {
 			t.Fatalf("RequestGame() error = %v", err)
@@ -411,7 +412,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_IgnoresNoBetGames(t *testing.
 
 func TestDbRpsGameService_ExpireGamesAndRefundBets_RefundsBothEscrows(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -434,7 +435,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_RefundsBothEscrows(t *testing
 			RequestingPlayerID:   host.ID,
 			InvitedPlayerID:      guest.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 			BetAmount:            &betAmount,
 			HostUserID:           host.UserID,
 		})
@@ -512,7 +513,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_RefundsBothEscrows(t *testing
 
 func TestDbRpsGameService_ExpireGamesAndRefundBets_ContinuesOnPerGameError(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -543,7 +544,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_ContinuesOnPerGameError(t *te
 			RequestingPlayerID:   hostA.ID,
 			InvitedPlayerID:      guestA.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 			BetAmount:            &betAmount,
 			HostUserID:           hostA.UserID,
 		})
@@ -555,7 +556,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_ContinuesOnPerGameError(t *te
 			RequestingPlayerID:   hostB.ID,
 			InvitedPlayerID:      guestB.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      0,
+			DurationSeconds:      -60,
 			BetAmount:            &betAmount,
 			HostUserID:           hostB.UserID,
 		})
@@ -600,7 +601,7 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_ContinuesOnPerGameError(t *te
 
 func TestDbRpsGameService_Betting_HostWins_BalancesSettledCorrectly(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -669,7 +670,7 @@ func TestDbRpsGameService_Betting_HostWins_BalancesSettledCorrectly(t *testing.T
 
 func TestDbRpsGameService_CreatePlayerByParams_Success(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -697,7 +698,7 @@ func TestDbRpsGameService_CreatePlayerByParams_Success(t *testing.T) {
 
 func TestDbRpsGameService_FindPlayerByParams_Found(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -721,7 +722,7 @@ func TestDbRpsGameService_FindPlayerByParams_Found(t *testing.T) {
 
 func TestDbRpsGameService_FindPlayerByParams_NotFound(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -739,7 +740,7 @@ func TestDbRpsGameService_FindPlayerByParams_NotFound(t *testing.T) {
 
 func TestDbRpsGameService_PlayerCanPlayWithPlayer_DeclinedFriendship(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -763,7 +764,7 @@ func TestDbRpsGameService_PlayerCanPlayWithPlayer_DeclinedFriendship(t *testing.
 
 func TestDbRpsGameService_PlayerCanPlayWithPlayer_BlockedByRequester(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, NewDbBettingService(adapter, NewDbLedgerService(adapter)))
 
@@ -785,7 +786,7 @@ func TestDbRpsGameService_PlayerCanPlayWithPlayer_BlockedByRequester(t *testing.
 
 func TestDbRpsGameService_PlayerCanPlayWithPlayer_BlockedByInvited(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, NewDbBettingService(adapter, NewDbLedgerService(adapter)))
 
@@ -807,7 +808,7 @@ func TestDbRpsGameService_PlayerCanPlayWithPlayer_BlockedByInvited(t *testing.T)
 
 func TestDbRpsGameService_PlayerCanPlayWithPlayer_Strangers(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, NewDbBettingService(adapter, NewDbLedgerService(adapter)))
 
@@ -826,7 +827,7 @@ func TestDbRpsGameService_PlayerCanPlayWithPlayer_Strangers(t *testing.T) {
 
 func TestDbRpsGameService_PlayerCanPlayWithPlayer_AcceptedFriendship(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -849,7 +850,7 @@ func TestDbRpsGameService_PlayerCanPlayWithPlayer_AcceptedFriendship(t *testing.
 
 func TestDbRpsGameService_RequestGame_BlockedWhenRequesterHasActiveGame(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, NewDbBettingService(adapter, NewDbLedgerService(adapter)))
 
@@ -884,7 +885,7 @@ func TestDbRpsGameService_RequestGame_BlockedWhenRequesterHasActiveGame(t *testi
 
 func TestDbRpsGameService_RequestGame_BlockedWhenInvitedHasActiveGame(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, NewDbBettingService(adapter, NewDbLedgerService(adapter)))
 
@@ -919,7 +920,7 @@ func TestDbRpsGameService_RequestGame_BlockedWhenInvitedHasActiveGame(t *testing
 
 func TestDbRpsGameService_RequestGame_AllowedAfterRequesterGameCompleted(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, NewDbBettingService(adapter, NewDbLedgerService(adapter)))
 
@@ -960,7 +961,7 @@ func TestDbRpsGameService_RequestGame_AllowedAfterRequesterGameCompleted(t *test
 
 func TestDbRpsGameService_RequestGame_AllowedAfterRequesterGameCancelled(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, NewDbBettingService(adapter, NewDbLedgerService(adapter)))
 
@@ -1000,7 +1001,7 @@ func TestDbRpsGameService_RequestGame_AllowedAfterRequesterGameCancelled(t *test
 
 func TestDbRpsGameService_RequestGame_AllowedAfterInvitedGameCompleted(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, NewDbBettingService(adapter, NewDbLedgerService(adapter)))
 
@@ -1042,7 +1043,7 @@ func TestDbRpsGameService_RequestGame_AllowedAfterInvitedGameCompleted(t *testin
 
 func TestDbRpsGameService_RequestGame_AllowedAfterInvitedGameCancelled(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, NewDbBettingService(adapter, NewDbLedgerService(adapter)))
 
@@ -1086,7 +1087,7 @@ func TestDbRpsGameService_RequestGame_AllowedAfterInvitedGameCancelled(t *testin
 // participant status must be unchanged.
 func TestRespondToGameRequest_Atomic(t *testing.T) {
 	t.Parallel()
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		gamingDec := stores.NewDbGamingStoreDecorator(db)
 		adapter := stores.NewDbAdapterDecorators(db)
 		adapter.GamingFunc = gamingDec

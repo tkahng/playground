@@ -19,11 +19,13 @@ import (
 	"github.com/tkahng/playground/internal/populator"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestApi_TeamTaskList(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		project1 := core.CreateProjectAndTasks(
@@ -168,7 +170,7 @@ func TestApi_TeamTaskList(t *testing.T) {
 		},
 	}
 	for _, tt := range permTests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi { return testApi }
 			tt.Test(t)
@@ -177,6 +179,7 @@ func TestApi_TeamTaskList(t *testing.T) {
 }
 
 func TestApi_TeamTaskUpdate(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: update task",
@@ -430,7 +433,7 @@ func TestApi_TeamTaskUpdate(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -441,6 +444,7 @@ func TestApi_TeamTaskUpdate(t *testing.T) {
 }
 
 func TestApi_TeamTaskPositionStatus(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: move task with workflow status",
@@ -516,7 +520,7 @@ func TestApi_TeamTaskPositionStatus(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -527,6 +531,7 @@ func TestApi_TeamTaskPositionStatus(t *testing.T) {
 }
 
 func TestApi_TeamTaskGet(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: get task",
@@ -585,7 +590,7 @@ func TestApi_TeamTaskGet(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi

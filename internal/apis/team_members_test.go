@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -23,11 +22,13 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // find-team-team-member-by-id
 func TestApi_FindTeamMemberByID(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		team1Member1 := CreateTeamMember(t, testApi.App, &team1.Team)
@@ -121,7 +122,8 @@ func TestApi_FindTeamMemberByID(t *testing.T) {
 	})
 }
 func TestApi_FindTeamTeamMembers(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		team1Member1 := CreateTeamMember(t, testApi.App, &team1.Team)
@@ -268,7 +270,8 @@ func TestApi_FindTeamTeamMembers(t *testing.T) {
 	})
 }
 func TestApi_FindUserTeamMembers(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adapter := testApi.App.Adapter()
 		user1 := stores.CreateUser(adapter, ctx, "user1@example.com")
@@ -496,6 +499,7 @@ func TestApi_FindUserTeamMembers(t *testing.T) {
 }
 
 func TestApi_UpdateTeamMember(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: team owner update member to guest",
@@ -580,7 +584,7 @@ func TestApi_UpdateTeamMember(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -591,6 +595,7 @@ func TestApi_UpdateTeamMember(t *testing.T) {
 }
 
 func TestApi_DeactivateTeamMember(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: seats are updated later if stripe fails",
@@ -747,7 +752,7 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -757,6 +762,7 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 	}
 }
 func TestApi_LeaveTeam(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: seats are updated later if stripe fails",
@@ -889,7 +895,7 @@ func TestApi_LeaveTeam(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -900,7 +906,8 @@ func TestApi_LeaveTeam(t *testing.T) {
 }
 
 func TestApi_ReassignBillingAccess_Fail_NoTeamInfoFound(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Fail_NoTeamInfoFound",
@@ -933,7 +940,8 @@ func TestApi_ReassignBillingAccess_Fail_NoTeamInfoFound(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Fail_NoBillingAccess(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Fail_NoBillingAccess",
@@ -966,7 +974,8 @@ func TestApi_ReassignBillingAccess_Fail_NoBillingAccess(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Fail_AssignToNonOwner(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Fail_AssignToNonOwner",
@@ -997,7 +1006,8 @@ func TestApi_ReassignBillingAccess_Fail_AssignToNonOwner(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Fail_AssignToDeactivated(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Fail_AssignToDeactivated",
@@ -1028,7 +1038,8 @@ func TestApi_ReassignBillingAccess_Fail_AssignToDeactivated(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Success_AssignToOwner(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Success_AssignToOwner",
@@ -1114,8 +1125,9 @@ func runTeamSeatsJobs(t testing.TB, app *core.BaseApp) {
 }
 
 func TestApi_DeactivateTeamMember_FailedSaveLeavesNoSeatJob(t *testing.T) {
+	t.Parallel()
 	// Separate connections, so a job saved outside the transaction would stay.
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		app := testApi.App
 		core.CreateProductsAndPrices(t, app)
@@ -1147,6 +1159,7 @@ func findMember(t *testing.T, ctx context.Context, db database.Dbx, id uuid.UUID
 // TestApi_MemberChange_DuringRemoval removes the member after the request has read them and
 // before it locks them.
 func TestApi_MemberChange_DuringRemoval(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name       string
 		url        string
@@ -1170,7 +1183,7 @@ func TestApi_MemberChange_DuringRemoval(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 				testApi := apis.SetupApi(t, ctx, db)
 				app := testApi.App
 				core.CreateProductsAndPrices(t, app)
@@ -1206,6 +1219,7 @@ func TestApi_MemberChange_DuringRemoval(t *testing.T) {
 // TestApi_BillingReassignment_DuringMemberChange starts a second request while the first one is
 // handing billing to another owner. Both requests have read the members before the handover.
 func TestApi_BillingReassignment_DuringMemberChange(t *testing.T) {
+	t.Parallel()
 	const managesBilling = "This person manages billing"
 	tests := []struct {
 		name string
@@ -1251,7 +1265,7 @@ func TestApi_BillingReassignment_DuringMemberChange(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 				testApi := apis.SetupApi(t, ctx, db)
 				app := testApi.App
 				core.CreateProductsAndPrices(t, app)
@@ -1264,12 +1278,7 @@ func TestApi_BillingReassignment_DuringMemberChange(t *testing.T) {
 				// Runs near the end of the handover, before it commits.
 				core.ExtractTestPaymentClient(t, app).UpdateCustomerFunc = func(string, *stripe.CustomerParams) (*stripe.Customer, error) {
 					go func() { second <- tt.call(t, testApi, from, to, other) }()
-					select {
-					case resp := <-second:
-						t.Errorf("second request did not wait: %d %s", resp.Code, resp.Body.String())
-						second <- resp
-					case <-time.After(500 * time.Millisecond):
-					}
+					testdb.WaitUntilBlocked(t, db, 1)
 					return nil, nil
 				}
 

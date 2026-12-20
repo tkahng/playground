@@ -11,6 +11,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/types"
 )
@@ -21,7 +22,7 @@ const sortExpression = "id, (select 1/0)"
 func TestListRoles_Sort(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := stores.NewStorageAdapter(db).Rbac()
 		for _, name := range []string{"b", "a", "c"} {
 			_, err := store.CreateRole(ctx, &stores.CreateRoleDto{Name: name})
@@ -40,7 +41,7 @@ func TestListRoles_Sort(t *testing.T) {
 func TestListPlanFeatures_Sort(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		for i, id := range []string{"prod_low", "prod_high"} {
 			require.NoError(t, adapter.Product().UpsertProduct(ctx, &models.StripeProduct{ID: id, Active: true, Name: id, Metadata: map[string]string{}}))
@@ -60,7 +61,7 @@ func TestListPlanFeatures_Sort(t *testing.T) {
 func TestFindJobs_ByAttempts(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := stores.NewStorageAdapter(db).Job()
 		for i, kind := range []string{"new", "retried", "failing"} {
 			_, err := store.CreateJob(ctx, &models.JobRow{

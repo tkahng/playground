@@ -61,7 +61,7 @@ var (
 	)
 	MediaBuilder           = NewSQLBuilder[models.Medium](UuidV7Generator)
 	MediaAttachmentBuilder = NewSQLBuilder[models.MediaAttachment](UuidV7Generator)
-	AiUsageBuilder = NewSQLBuilder[models.AiUsage](
+	AiUsageBuilder         = NewSQLBuilder[models.AiUsage](
 		UuidV7Generator,
 	)
 	PlanFeaturesBuilder = NewSQLBuilder[models.PlanFeatures](
@@ -108,9 +108,9 @@ var (
 	LedgerAccountBuilder  = NewSQLBuilder[models.LedgerAccount](UuidV7Generator)
 	LedgerTransferBuilder = NewSQLBuilder[models.LedgerTransfer](UuidV7Generator)
 
-	BlogPostBuilder     = NewSQLBuilder[models.BlogPost](UuidV7Generator)
-	BlogTagBuilder      = NewSQLBuilder[models.BlogTag](UuidV7Generator)
-	TaskCommentBuilder  = NewSQLBuilder[models.TaskComment](UuidV7Generator)
+	BlogPostBuilder    = NewSQLBuilder[models.BlogPost](UuidV7Generator)
+	BlogTagBuilder     = NewSQLBuilder[models.BlogTag](UuidV7Generator)
+	TaskCommentBuilder = NewSQLBuilder[models.TaskComment](UuidV7Generator)
 )
 
 var (
@@ -133,7 +133,7 @@ var (
 	StripeCustomer     Repository[models.StripeCustomer]     = NewPostgresRepository(StripeCustomerBuilder)
 	StripeSubscription Repository[models.StripeSubscription] = NewPostgresRepository(StripeSubscriptionBuilder)
 	Media              Repository[models.Medium]             = NewPostgresRepository(MediaBuilder)
-	MediaAttachment    Repository[models.MediaAttachment]   = NewPostgresRepository(MediaAttachmentBuilder)
+	MediaAttachment    Repository[models.MediaAttachment]    = NewPostgresRepository(MediaAttachmentBuilder)
 	AiUsage            Repository[models.AiUsage]            = NewPostgresRepository(AiUsageBuilder)
 	PlanFeatures       Repository[models.PlanFeatures]       = NewPostgresRepository(PlanFeaturesBuilder)
 	Team               Repository[models.Team]               = NewPostgresRepository(TeamBuilder)

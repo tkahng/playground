@@ -17,6 +17,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/workers"
 )
 
@@ -24,7 +25,8 @@ import (
 // task marked done via API → job enqueued → worker fires → notifications persisted
 // → unread count visible → mark-all-read → count drops to 0.
 func TestApi_NotificationFlow_TaskCompleted(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("flow-owner@example.com"), core.UserWithVerifiedNow())
@@ -150,7 +152,8 @@ func TestApi_NotificationFlow_TaskCompleted(t *testing.T) {
 // TestApi_NotificationFlow_DeleteNotification verifies delete removes the record
 // and is scoped to the owning member.
 func TestApi_NotificationFlow_DeleteNotification(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		team2 := CreateTeamAndOwner(t, testApi.App)
@@ -205,7 +208,8 @@ func TestApi_NotificationFlow_DeleteNotification(t *testing.T) {
 // TestApi_NotificationFlow_NewTeamMember verifies the new-member notification pipeline:
 // new member added → job enqueued → worker fires → existing members notified, new member is not.
 func TestApi_NotificationFlow_NewTeamMember(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("newmember-owner@example.com"), core.UserWithVerifiedNow())
 		team := core.CreateTeamAndMemberWithOptions(t, testApi.App, &owner.User)

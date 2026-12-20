@@ -10,6 +10,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // TestRpsGame_ConcurrentRequestGame_OnlyOneSucceeds verifies that when two goroutines
@@ -18,7 +19,8 @@ import (
 // run inside the same transaction, and the partial unique index on pending participants
 // provides a database-level backstop.
 func TestRpsGame_ConcurrentRequestGame_OnlyOneSucceeds(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		rpsService := NewDbRpsGameService(adapter, nil)
 
@@ -96,7 +98,8 @@ func TestRpsGame_ConcurrentRequestGame_OnlyOneSucceeds(t *testing.T) {
 // simultaneously call RespondToGameRequest for the same game, exactly one succeeds and
 // one fails. This relies on the FindRpsGameForUpdate row-level lock.
 func TestRpsGame_ConcurrentGuestResponses_OnlyOneSucceeds(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -203,7 +206,8 @@ func TestRpsGame_ConcurrentGuestResponses_OnlyOneSucceeds(t *testing.T) {
 // simultaneously call ExpireGamesAndRefundBets, the host bet is refunded exactly once
 // (no double-refund). This relies on the re-fetch-with-lock inside ExpireGamesAndRefundBets.
 func TestRpsGame_ConcurrentExpiry_OnlyOneRefunds(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -296,7 +300,8 @@ func TestRpsGame_ConcurrentExpiry_OnlyOneRefunds(t *testing.T) {
 // load, the available-balance constraint is correctly enforced. With a 100-point wallet and
 // 10 goroutines each requesting a 20-point hold, exactly 5 succeed and 5 fail.
 func TestLedger_ConcurrentPendingTransfers_BalanceConsistency(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 

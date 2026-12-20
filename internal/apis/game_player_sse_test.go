@@ -15,13 +15,15 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/sse"
 )
 
 // --- POST /players/sse/ticket ---
 
 func TestApi_IssuePlayerSseTicket_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 
@@ -52,7 +54,8 @@ func TestApi_IssuePlayerSseTicket_Success(t *testing.T) {
 }
 
 func TestApi_IssuePlayerSseTicket_Requires401WithoutAuth(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		scenario := &apis.ApiScenario{
@@ -70,7 +73,8 @@ func TestApi_IssuePlayerSseTicket_Requires401WithoutAuth(t *testing.T) {
 // --- GET /players/{id}/sse ticket auth ---
 
 func TestApi_PlayerSseAuth_RejectsInvalidTicket(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 
@@ -87,7 +91,8 @@ func TestApi_PlayerSseAuth_RejectsInvalidTicket(t *testing.T) {
 }
 
 func TestApi_PlayerSseAuth_RejectsMissingTicket(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 
@@ -104,7 +109,8 @@ func TestApi_PlayerSseAuth_RejectsMissingTicket(t *testing.T) {
 }
 
 func TestApi_PlayerSseAuth_RejectsTicketForWrongPlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		p1 := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		p2 := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -132,7 +138,8 @@ func TestApi_PlayerSseAuth_RejectsTicketForWrongPlayer(t *testing.T) {
 // This mirrors exactly what PlayerSseEventsBind's onCreate/onDestroy hooks do.
 
 func TestSseConnect_StampsLastSeenAt(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		startTestSseManager(t, testApi.App)
 
@@ -160,7 +167,8 @@ func TestSseConnect_StampsLastSeenAt(t *testing.T) {
 }
 
 func TestSseDisconnect_UpdatesLastSeenAt(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		startTestSseManager(t, testApi.App)
 

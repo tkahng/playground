@@ -19,10 +19,12 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestApi_UnreadNotificationsCount(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		team2 := CreateTeamAndOwner(t, testApi.App)
@@ -89,7 +91,8 @@ func TestApi_UnreadNotificationsCount(t *testing.T) {
 }
 
 func TestApi_MarkAllNotificationsRead(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		team2 := CreateTeamAndOwner(t, testApi.App)
@@ -146,7 +149,8 @@ func TestApi_MarkAllNotificationsRead(t *testing.T) {
 }
 
 func TestApi_GetNotificationPreferences(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		team2 := CreateTeamAndOwner(t, testApi.App)
@@ -197,7 +201,8 @@ func TestApi_GetNotificationPreferences(t *testing.T) {
 }
 
 func TestApi_UpsertNotificationPreference(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		team2 := CreateTeamAndOwner(t, testApi.App)

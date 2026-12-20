@@ -10,12 +10,13 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestListUserPermissionsSource(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		userStore := stores.NewDbUserStore(dbxx)
 		rbacStore := stores.NewDbRBACStore(dbxx)
 		// Create test user
@@ -114,7 +115,7 @@ func TestListUserPermissionsSource(t *testing.T) {
 func TestCountUserPermissionSource(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		rbacstore := stores.NewDbRBACStore(dbxx)
 		userstore := stores.NewDbUserStore(dbxx)
 		// Create test user
@@ -200,7 +201,7 @@ func TestCountUserPermissionSource(t *testing.T) {
 func TestListUserNotPermissionsSource(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		// Create test user
 		userstore := stores.NewDbUserStore(dbxx)
 		rbacstore := stores.NewDbRBACStore(dbxx)
@@ -315,7 +316,7 @@ func TestListUserNotPermissionsSource(t *testing.T) {
 func TestCountNotUserPermissionSource(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		// Create test user
 		userstore := stores.NewDbUserStore(dbxx)
 		rbacstore := stores.NewDbRBACStore(dbxx)
@@ -408,7 +409,7 @@ func TestCountNotUserPermissionSource(t *testing.T) {
 func TestCreateUserRoles(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		userStore := stores.NewDbUserStore(dbxx)
 		rbacStore := stores.NewDbRBACStore(dbxx)
 		// Create a user
@@ -459,7 +460,7 @@ func TestCreateUserRoles(t *testing.T) {
 func TestGetUserRoles(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		rbacStore := stores.NewDbRBACStore(dbxx)
 		userStore := stores.NewDbUserStore(dbxx)
 		err := rbacStore.EnsureRoleAndPermissions(ctx, "basic", "basic")

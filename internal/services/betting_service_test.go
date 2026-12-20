@@ -8,6 +8,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // mustFundWallet credits a user wallet with amount points for test setup.
@@ -36,7 +37,8 @@ func mustFundWallet(t *testing.T, ctx context.Context, adapter stores.StorageAda
 // --- BettingService direct tests ---
 
 func TestDbBettingService_RefundBothBets_VoidsBothHolds(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -101,9 +103,9 @@ func TestDbBettingService_RefundBothBets_VoidsBothHolds(t *testing.T) {
 	})
 }
 
-
 func TestDbBettingService_PlaceHostBet_InsufficientBalance(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -119,7 +121,8 @@ func TestDbBettingService_PlaceHostBet_InsufficientBalance(t *testing.T) {
 }
 
 func TestDbBettingService_PlaceHostBet_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -156,7 +159,8 @@ func TestDbBettingService_PlaceHostBet_Success(t *testing.T) {
 }
 
 func TestDbBettingService_PlaceGuestAndSettle_HostWins(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -198,7 +202,8 @@ func TestDbBettingService_PlaceGuestAndSettle_HostWins(t *testing.T) {
 }
 
 func TestDbBettingService_PlaceGuestAndSettle_GuestWins(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -240,7 +245,8 @@ func TestDbBettingService_PlaceGuestAndSettle_GuestWins(t *testing.T) {
 }
 
 func TestDbBettingService_PlaceGuestAndSettle_Tie(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -282,7 +288,8 @@ func TestDbBettingService_PlaceGuestAndSettle_Tie(t *testing.T) {
 }
 
 func TestDbBettingService_PlaceGuestAndSettle_PendingID_HostWins(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -331,7 +338,8 @@ func TestDbBettingService_PlaceGuestAndSettle_PendingID_HostWins(t *testing.T) {
 }
 
 func TestDbBettingService_PlaceGuestAndSettle_PendingID_GuestWins(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -381,7 +389,8 @@ func TestDbBettingService_PlaceGuestAndSettle_PendingID_GuestWins(t *testing.T) 
 }
 
 func TestDbBettingService_PlaceGuestAndSettle_PendingID_Tie(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -439,7 +448,8 @@ func TestDbBettingService_PlaceGuestAndSettle_PendingID_Tie(t *testing.T) {
 }
 
 func TestDbBettingService_RefundHostBet_VoidsPendingHold(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)

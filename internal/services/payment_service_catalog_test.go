@@ -14,6 +14,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func catalogProduct(active bool, productType string) *models.StripeProduct {
@@ -32,6 +33,7 @@ func catalogPrice(active bool, kind models.StripePricingType, metadata map[strin
 }
 
 func TestStripeService_CreateCheckoutSession_ChecksPriceAgainstProduct(t *testing.T) {
+	t.Parallel()
 	const recurring, oneTime = models.StripePricingTypeRecurring, models.StripePricingTypeOneTime
 	tests := []struct {
 		name    string
@@ -49,7 +51,7 @@ func TestStripeService_CreateCheckoutSession_ChecksPriceAgainstProduct(t *testin
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				adapter := stores.NewDbAdapterDecorators(db)
 				client := services.NewMockPaymentClient()
 				service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -82,6 +84,7 @@ func TestStripeService_CreateCheckoutSession_ChecksPriceAgainstProduct(t *testin
 }
 
 func TestStripeService_CreatePointsCheckoutSession_ChecksPriceAgainstProduct(t *testing.T) {
+	t.Parallel()
 	const recurring, oneTime = models.StripePricingTypeRecurring, models.StripePricingTypeOneTime
 	points := map[string]string{"points_amount": "100"}
 	tests := []struct {
@@ -103,7 +106,7 @@ func TestStripeService_CreatePointsCheckoutSession_ChecksPriceAgainstProduct(t *
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				adapter := stores.NewDbAdapterDecorators(db)
 				client := services.NewMockPaymentClient()
 				service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -133,6 +136,7 @@ func TestStripeService_CreatePointsCheckoutSession_ChecksPriceAgainstProduct(t *
 }
 
 func TestStripeService_ProductWarnings(t *testing.T) {
+	t.Parallel()
 	const recurring, oneTime = models.StripePricingTypeRecurring, models.StripePricingTypeOneTime
 	points := map[string]string{"points_amount": "100"}
 	tests := []struct {

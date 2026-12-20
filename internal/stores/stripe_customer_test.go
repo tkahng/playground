@@ -10,13 +10,14 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestStripeStore_CreateCustomer(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 
 		user, err := adapter.User().CreateUser(ctx, &models.User{
@@ -151,7 +152,7 @@ func TestStripeStore_CreateCustomer(t *testing.T) {
 func TestStripeStore_FindCustomer(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "findcustomer@example.com"})
 		if err != nil {
@@ -178,7 +179,7 @@ func TestStripeStore_FindCustomer(t *testing.T) {
 func TestDbCustomerStore_UpdateCustomer(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		user := stores.CreateUserWithOptions(t, adapter)
 		customer, err := adapter.Customer().CreateCustomer(ctx, &models.StripeCustomer{
@@ -203,7 +204,7 @@ func TestDbCustomerStore_UpdateCustomer(t *testing.T) {
 func TestDbCustomerStore_UpsertCustomer_Existing(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		user := stores.CreateUserWithOptions(t, adapter)
 		fds := &models.StripeCustomer{
@@ -233,7 +234,7 @@ func TestDbCustomerStore_UpsertCustomer_Existing(t *testing.T) {
 func TestDbCustomerStore_UpsertCustomer_New(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		user := stores.CreateUserWithOptions(t, adapter)
 		fds := &models.StripeCustomer{
@@ -260,7 +261,7 @@ func TestDbCustomerStore_UpsertCustomer_New(t *testing.T) {
 func TestStripeStore_FindCustomerForUpdate_LimitsLockWait(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		_, err := stores.NewStorageAdapter(dbxx).Customer().FindCustomerForUpdate(ctx, &stores.StripeCustomerFilter{Ids: []string{"cus_none"}})
 		assert.NoError(t, err)
 		var timeout string

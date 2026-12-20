@@ -3,7 +3,6 @@ package services_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -13,28 +12,29 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 	"github.com/tkahng/playground/internal/workers"
 )
 
 func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
+	t.Parallel()
 	// deleteDuring starts the deletion while change is done but not committed yet.
-	deleteDuring := func(t *testing.T, ctx context.Context, adapter *stores.StorageAdapterDecorator, service services.UserService, userID uuid.UUID, change func(txCtx context.Context) error) error {
+	deleteDuring := func(t *testing.T, ctx context.Context, db database.Dbx, adapter *stores.StorageAdapterDecorator, service services.UserService, userID uuid.UUID, change func(txCtx context.Context) error) error {
 		deleted := make(chan error, 1)
 		require.NoError(t, adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
 			if err := change(txCtx); err != nil {
 				return err
 			}
 			go func() { deleted <- service.DeleteUser(ctx, userID) }()
-			// Give the deletion time to check the teams before this change commits.
-			time.Sleep(300 * time.Millisecond)
+			testdb.WaitUntilBlocked(t, db, 1)
 			return nil
 		}))
 		return <-deleted
 	}
 
 	t.Run("joining a team doesn't leave a paid seat", func(t *testing.T) {
-		database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			payment := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -55,7 +55,7 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 			}))
 			user := stores.CreateUser(adapter, ctx, "joining@example.com")
 
-			err := deleteDuring(t, ctx, adapter, service, user.ID, func(txCtx context.Context) error {
+			err := deleteDuring(t, ctx, db, adapter, service, user.ID, func(txCtx context.Context) error {
 				stores.CreateTeamMember(adapter, txCtx, &team, user, models.TeamMemberRoleMember, false)
 				return jobService.EnqueueTeamSeatsJob(txCtx, &workers.TeamSeatsJobArgs{TeamID: team.ID})
 			})
@@ -76,7 +76,7 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 	})
 
 	t.Run("a new billing owner is not deleted", func(t *testing.T) {
-		database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			service := services.NewUserService(adapter, services.NewTeamService(adapter), services.NewJobService(jobs.NewDbJobManager(db)))
 			owner := stores.CreateUserWithOptions(t, adapter)
@@ -84,7 +84,7 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 			user := stores.CreateUser(adapter, ctx, "new-owner@example.com")
 			member := stores.CreateTeamMember(adapter, ctx, &team, user, models.TeamMemberRoleOwner, false)
 
-			err := deleteDuring(t, ctx, adapter, service, user.ID, func(txCtx context.Context) error {
+			err := deleteDuring(t, ctx, db, adapter, service, user.ID, func(txCtx context.Context) error {
 				member.HasBillingAccess = true
 				_, err := adapter.TeamMember().UpdateTeamMember(txCtx, member)
 				return err

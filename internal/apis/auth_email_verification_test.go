@@ -20,13 +20,14 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/mailer"
 )
 
 func TestApi_RequestVerification(t *testing.T) {
-	// t.Parallel()
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		testMailer := core.ExtractTestMailer(t, testApi.App)
 
@@ -103,6 +104,7 @@ func TestApi_RequestVerification(t *testing.T) {
 }
 
 func TestApi_VerifyEmail(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "Fail: Unknown error during customer creation",
@@ -215,7 +217,7 @@ func TestApi_VerifyEmail(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -226,6 +228,7 @@ func TestApi_VerifyEmail(t *testing.T) {
 	// })
 }
 func TestApi_VerifyOtp(t *testing.T) {
+	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
 			Name:           "Fail: Unknown error during customer creation",
@@ -338,7 +341,7 @@ func TestApi_VerifyOtp(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -351,6 +354,7 @@ func TestApi_VerifyOtp(t *testing.T) {
 
 // Opening a points checkout creates the customer, and doesn't need a verified email.
 func TestApi_VerifyEmail_UserAlreadyHasCustomer(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		url  string
 		body func(t *testing.T, message string) any
@@ -368,7 +372,7 @@ func TestApi_VerifyEmail_UserAlreadyHasCustomer(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.url, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				api := apis.SetupApi(t, ctx, db)
 				app := api.App
 				userInfo, err := app.Auth().Signup(ctx, &auth.SignupInput{Email: "points@example.com", Password: "Password123!"})

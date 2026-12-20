@@ -17,6 +17,7 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
@@ -117,9 +118,10 @@ var (
 // The payload is stale in these tests: whatever it says, the state in Stripe wins.
 // This covers a late created event after the product was archived.
 func TestStripeWebhook_ProductEvents_SaveCurrentState(t *testing.T) {
+	t.Parallel()
 	for _, event := range productEvents {
 		t.Run(string(event), func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				testApi := setupWebhookTestApi(t, ctx, db)
 				catalog := stubStripeCatalog(t, testApi.App)
 				catalog.addProduct("prod_1", "current name", false)
@@ -138,9 +140,10 @@ func TestStripeWebhook_ProductEvents_SaveCurrentState(t *testing.T) {
 }
 
 func TestStripeWebhook_PriceEvents_SaveCurrentState(t *testing.T) {
+	t.Parallel()
 	for _, event := range priceEvents {
 		t.Run(string(event), func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				testApi := setupWebhookTestApi(t, ctx, db)
 				catalog := stubStripeCatalog(t, testApi.App)
 				catalog.addPrice("price_1", "prod_1", false)
@@ -160,7 +163,8 @@ func TestStripeWebhook_PriceEvents_SaveCurrentState(t *testing.T) {
 
 // This covers the deleted events themselves and a late updated event after a delete.
 func TestStripeWebhook_MissingInStripe_DeactivatesLocalRow(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		stubStripeCatalog(t, testApi.App)
 
@@ -186,7 +190,8 @@ func TestStripeWebhook_MissingInStripe_DeactivatesLocalRow(t *testing.T) {
 
 // This covers a late created event after a delete of something we never stored.
 func TestStripeWebhook_MissingInStripe_IgnoresUnknownIds(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		stubStripeCatalog(t, testApi.App)
 
@@ -204,6 +209,7 @@ func TestStripeWebhook_MissingInStripe_IgnoresUnknownIds(t *testing.T) {
 }
 
 func TestStripeWebhook_StripeFailure_Returns500AndChangesNothing(t *testing.T) {
+	t.Parallel()
 	failures := map[string]error{
 		"outage":       &stripe.Error{HTTPStatusCode: http.StatusServiceUnavailable, Type: stripe.ErrorTypeAPI, Msg: "internal detail"},
 		"rate limit":   &stripe.Error{HTTPStatusCode: http.StatusTooManyRequests, Code: stripe.ErrorCodeRateLimit, Msg: "internal detail"},
@@ -212,7 +218,7 @@ func TestStripeWebhook_StripeFailure_Returns500AndChangesNothing(t *testing.T) {
 	}
 	for name, failure := range failures {
 		t.Run(name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				testApi := setupWebhookTestApi(t, ctx, db)
 				stubStripeCatalog(t, testApi.App).err = failure
 				seedCatalog(t, testApi.App, "prod_1", map[string]bool{"price_1": true})
@@ -238,7 +244,8 @@ func TestStripeWebhook_StripeFailure_Returns500AndChangesNothing(t *testing.T) {
 }
 
 func TestStripeWebhook_PriceEvent_SavesMissingProductFirst(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := setupWebhookTestApi(t, ctx, db)
 		catalog := stubStripeCatalog(t, testApi.App)
 		catalog.addProduct("prod_1", "new product", true)
@@ -257,7 +264,8 @@ func TestStripeWebhook_PriceEvent_SavesMissingProductFirst(t *testing.T) {
 }
 
 func TestStripeProductsWithPrices_HidesArchivedPrices(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		seedCatalog(t, testApi.App, "prod_storefront", map[string]bool{
 			"price_storefront_active":   true,
@@ -294,7 +302,8 @@ func TestStripeProductsWithPrices_HidesArchivedPrices(t *testing.T) {
 }
 
 func TestAdminStripeProducts_WarnsAboutMislabelledProducts(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		core.CreateProductsAndPrices(t, testApi.App)
 		seedCatalog(t, testApi.App, "prod_no_type", map[string]bool{"price_no_type": true})

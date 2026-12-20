@@ -9,11 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/ticket"
 )
 
 func TestDbStore_ValidTicketAccepted(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := ticket.NewDbStore(db, time.Minute)
 		userID, memberID := uuid.New(), uuid.New()
 
@@ -27,7 +28,7 @@ func TestDbStore_ValidTicketAccepted(t *testing.T) {
 }
 
 func TestDbStore_UnknownTicketRejected(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := ticket.NewDbStore(db, time.Minute)
 		_, _, ok := s.Validate("nonexistent-ticket")
 		assert.False(t, ok)
@@ -35,7 +36,7 @@ func TestDbStore_UnknownTicketRejected(t *testing.T) {
 }
 
 func TestDbStore_RevokedTicketRejected(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := ticket.NewDbStore(db, time.Minute)
 		tok := s.Issue(uuid.New(), uuid.New())
 		s.Revoke(tok)
@@ -45,7 +46,7 @@ func TestDbStore_RevokedTicketRejected(t *testing.T) {
 }
 
 func TestDbStore_TicketReusableWithinTTL(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := ticket.NewDbStore(db, time.Minute)
 		userID, memberID := uuid.New(), uuid.New()
 		tok := s.Issue(userID, memberID)
@@ -58,7 +59,7 @@ func TestDbStore_TicketReusableWithinTTL(t *testing.T) {
 }
 
 func TestDbStore_DifferentTicketsAreIndependent(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		s := ticket.NewDbStore(db, time.Minute)
 		user1, member1 := uuid.New(), uuid.New()
 		user2, member2 := uuid.New(), uuid.New()

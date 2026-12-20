@@ -8,10 +8,12 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestLedgerService_AvailableBalance_DecreasesWithPendingHold(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()
@@ -53,7 +55,8 @@ func TestLedgerService_AvailableBalance_DecreasesWithPendingHold(t *testing.T) {
 }
 
 func TestLedgerService_AvailableBalance_RestoresAfterVoid(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()
@@ -98,7 +101,8 @@ func TestLedgerService_AvailableBalance_RestoresAfterVoid(t *testing.T) {
 }
 
 func TestLedgerService_AvailableBalance_DecreasesAfterPendingPost(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()

@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"syscall"
 	"testing"
@@ -22,7 +24,9 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/filesystem"
+	"github.com/tkahng/playground/internal/tools/filesystem/filesystemtest"
 )
 
 // skipContainer skips the test when -short is passed (container tests are slow).
@@ -59,6 +63,20 @@ func openDeletedFiles(minSize int64) int {
 	return count
 }
 
+// uploadTempFiles returns the temp files of uploads that are exactly size bytes.
+func uploadTempFiles(t testing.TB, size int64) []string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(os.TempDir(), "multipart-*"))
+	require.NoError(t, err)
+	var found []string
+	for _, path := range paths {
+		if info, err := os.Stat(path); err == nil && info.Size() == size {
+			found = append(found, path)
+		}
+	}
+	return found
+}
+
 // buildMedium constructs a Medium model from a filesystem FileDto and a user ID.
 func buildMedium(userID uuid.UUID, dto *filesystem.FileDto) *models.Medium {
 	pub := dto.PublicURL
@@ -79,10 +97,11 @@ func buildMedium(userID uuid.UUID, dto *filesystem.FileDto) *models.Medium {
 // ── UploadMedia ───────────────────────────────────────────────────────────────
 
 func TestApi_UploadMedia(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -120,7 +139,8 @@ func TestApi_UploadMedia(t *testing.T) {
 }
 
 func TestApi_UploadMedia_Unauthenticated(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		body, ct := buildMultipart(t, "files", "file.txt", []byte("data"))
 
@@ -148,17 +168,16 @@ func TestApi_UploadMedia_Unauthenticated(t *testing.T) {
 // ── UploadMedia size limit ────────────────────────────────────────────────────
 
 func TestApi_UploadMedia_SizeLimit(t *testing.T) {
+	t.Parallel()
 	// Does not require a real MinIO — the size check fires before any S3 call.
-	tempDir := t.TempDir()
-	t.Setenv("TMPDIR", tempDir)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
 		header, _ := core.CreateAccessHeaderAndRefreshToken(t, testApi.App, user.User.Email)
 
-		// 51 MB — one byte over the 50 MB limit.
-		oversize := make([]byte, 51*1024*1024)
+		// Over the 50 MB limit. The random part identifies this upload's temp file.
+		oversize := make([]byte, 51*1024*1024+rand.IntN(1024*1024))
 		body, ct := buildMultipart(t, "files", "big.bin", oversize)
 		hugeBody, hugeCt := buildMultipart(t, "files", "huge.bin", make([]byte, 101*1024*1024))
 
@@ -175,9 +194,7 @@ func TestApi_UploadMedia_SizeLimit(t *testing.T) {
 					scenario.Headers = []string{header, "Content-Type: " + ct}
 				},
 				AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
-					leftover, err := filepath.Glob(filepath.Join(tempDir, "multipart-*"))
-					require.NoError(t, err)
-					assert.Empty(t, leftover)
+					assert.Empty(t, uploadTempFiles(t, int64(len(oversize))), "temp file was not removed")
 					assert.Zero(t, openDeletedFiles(int64(len(oversize))), "uploaded file was not closed")
 				},
 			},
@@ -203,10 +220,11 @@ func TestApi_UploadMedia_SizeLimit(t *testing.T) {
 // ── GetMedia ──────────────────────────────────────────────────────────────────
 
 func TestApi_GetMedia(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -272,10 +290,11 @@ func TestApi_GetMedia(t *testing.T) {
 // ── UpdateMedia ───────────────────────────────────────────────────────────────
 
 func TestApi_UpdateMedia_Ownership(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -359,10 +378,11 @@ func TestApi_UpdateMedia_Ownership(t *testing.T) {
 // ── DeleteMedia ───────────────────────────────────────────────────────────────
 
 func TestApi_DeleteMedia_Ownership(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -446,10 +466,11 @@ func TestApi_DeleteMedia_Ownership(t *testing.T) {
 // ── MediaList ─────────────────────────────────────────────────────────────────
 
 func TestApi_MediaList_IsolatedByUser(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -535,10 +556,11 @@ func TestApi_MediaList_IsolatedByUser(t *testing.T) {
 }
 
 func TestApi_MediaList(t *testing.T) {
+	t.Parallel()
 	skipContainer(t)
 
-	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	filesystemtest.WithBucket(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 

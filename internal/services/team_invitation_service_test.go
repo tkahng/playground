@@ -15,6 +15,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/workers"
 )
 
@@ -78,8 +79,9 @@ func TestInvitationService_CheckValidInvitation_ExpiredInvitation(t *testing.T) 
 }
 
 func TestInvitationService_AcceptInvitation_FailedSaveLeavesNoSeatJob(t *testing.T) {
+	t.Parallel()
 	// Separate connections, so a job saved outside the transaction would stay.
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		jobService := services.NewJobServiceDecorator(jobs.NewDbJobManager(db))
 		service := services.NewInvitationService(adapter, conf.EnvConfig{}, jobService)

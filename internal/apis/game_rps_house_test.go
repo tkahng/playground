@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // mustSeedHouse seeds the house player for API tests (startup seed not called in test env).
@@ -24,8 +25,9 @@ func mustSeedHouse(t testing.TB, ctx context.Context, testApi *apis.TestApi) {
 }
 
 func TestApi_GetPlayers_ExcludesHousePlayer(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		mustSeedHouse(t, ctx, testApi)
 
@@ -57,8 +59,9 @@ func TestApi_GetPlayers_ExcludesHousePlayer(t *testing.T) {
 }
 
 func TestApi_GetPlayersByEmail_ExcludesHousePlayer(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		mustSeedHouse(t, ctx, testApi)
 
@@ -87,8 +90,9 @@ func TestApi_GetPlayersByEmail_ExcludesHousePlayer(t *testing.T) {
 }
 
 func TestApi_ChallengeHouse_Success(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		mustSeedHouse(t, ctx, testApi)
 
@@ -134,8 +138,9 @@ func TestApi_ChallengeHouse_Success(t *testing.T) {
 }
 
 func TestApi_ChallengeHouse_Cooldown_Enforced(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		mustSeedHouse(t, ctx, testApi)
 
@@ -185,8 +190,9 @@ func TestApi_ChallengeHouse_Cooldown_Enforced(t *testing.T) {
 }
 
 func TestApi_ChallengeHouse_Disabled_Returns403(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		mustSeedHouse(t, ctx, testApi)
 
@@ -220,8 +226,9 @@ func TestApi_ChallengeHouse_Disabled_Returns403(t *testing.T) {
 }
 
 func TestApi_ChallengeHouse_Unauthenticated_Returns401(t *testing.T) {
+	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		mustSeedHouse(t, ctx, testApi)
 

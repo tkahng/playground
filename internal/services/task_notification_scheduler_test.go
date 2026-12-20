@@ -13,10 +13,12 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestTaskNotificationScheduler_EnqueuesDueTodayJobs(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "sched-due@example.com"})
@@ -74,7 +76,8 @@ func TestTaskNotificationScheduler_EnqueuesDueTodayJobs(t *testing.T) {
 }
 
 func TestTaskNotificationScheduler_EnqueuesOverdueJobs(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "sched-overdue@example.com"})
@@ -89,7 +92,7 @@ func TestTaskNotificationScheduler_EnqueuesOverdueJobs(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		yesterday := time.Now().UTC().Truncate(24*time.Hour).Add(-2 * time.Hour)
+		yesterday := time.Now().UTC().Truncate(24 * time.Hour).Add(-2 * time.Hour)
 		future := time.Now().UTC().Add(48 * time.Hour)
 
 		_, err = adapter.Task().CreateTask(ctx, &models.Task{
@@ -131,7 +134,8 @@ func TestTaskNotificationScheduler_EnqueuesOverdueJobs(t *testing.T) {
 }
 
 func TestTaskNotificationScheduler_DeduplicatesJobs(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "sched-dedup@example.com"})
@@ -146,7 +150,7 @@ func TestTaskNotificationScheduler_DeduplicatesJobs(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		yesterday := time.Now().UTC().Truncate(24*time.Hour).Add(-2 * time.Hour)
+		yesterday := time.Now().UTC().Truncate(24 * time.Hour).Add(-2 * time.Hour)
 
 		_, err = adapter.Task().CreateTask(ctx, &models.Task{
 			Name:      "overdue task",

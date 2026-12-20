@@ -11,11 +11,13 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestDBGamingStore_CreateUpdateCountPlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gamingStore := NewDBGamingStore(db)
 		for i := range 10 {
 			playerEmail := fmt.Sprintf("user%d@example.com", i)
@@ -78,7 +80,8 @@ func TestDBGamingStore_CreateUpdateCountPlayer(t *testing.T) {
 }
 
 func TestDBGamingStore_CountPlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gamingStore := NewDBGamingStore(db)
 		players := []*models.Player{}
 		for i := range 10 {
@@ -127,7 +130,8 @@ func TestDBGamingStore_CountPlayer(t *testing.T) {
 }
 
 func TestDBGamingStore_FindPlayers_Registered(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := NewStorageAdapter(db)
 		user := CreateUserWithOptions(t, adapter, UserWithEmail("testing@gmail.com"))
 		player, err := adapter.Gaming().CreatePlayer(ctx, &models.Player{
@@ -165,7 +169,8 @@ func TestDBGamingStore_FindPlayers_Registered(t *testing.T) {
 	})
 }
 func TestDBGamingStore_FindPlayers_NotRegistered(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := NewStorageAdapter(db)
 		user := CreateUserWithOptions(t, adapter, UserWithEmail("testing@gmail.com"))
 		_, err := adapter.Gaming().CreatePlayer(ctx, &models.Player{
@@ -203,7 +208,8 @@ func TestDBGamingStore_FindPlayers_NotRegistered(t *testing.T) {
 	})
 }
 func TestDBGamingStore_DeletePlayers_Registered(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := NewStorageAdapter(db)
 		user := CreateUserWithOptions(t, adapter, UserWithEmail("testing@gmail.com"))
 		_, err := adapter.Gaming().CreatePlayer(ctx, &models.Player{
@@ -243,7 +249,8 @@ func TestDBGamingStore_DeletePlayers_Registered(t *testing.T) {
 }
 
 func TestDBGamingStore_UpdatePlayerLastSeen(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		player, err := store.CreatePlayer(ctx, &models.Player{Email: "lastseen@test.example"})
 		require.NoError(t, err)
@@ -262,7 +269,8 @@ func TestDBGamingStore_UpdatePlayerLastSeen(t *testing.T) {
 }
 
 func TestDBGamingStore_UpdatePlayerLastSeen_IdempotentOnRepeatCalls(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDBGamingStore(db)
 		player, err := store.CreatePlayer(ctx, &models.Player{Email: "lastseen2@test.example"})
 		require.NoError(t, err)

@@ -11,12 +11,14 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/gemini"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestAiUsageService_RecordAndCheckQuota(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := services.NewAiUsageService(adapter)
 
@@ -62,7 +64,8 @@ func TestAiUsageService_RecordAndCheckQuota(t *testing.T) {
 }
 
 func TestAiUsageService_GetDailyLimit_FreeTier(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := services.NewAiUsageService(adapter)
 
@@ -89,7 +92,8 @@ func TestAiUsageService_GetDailyLimit_FreeTier(t *testing.T) {
 }
 
 func TestAiUsageService_GetDailyLimit_PlanFeaturesRow(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := services.NewAiUsageService(adapter)
 
@@ -108,13 +112,13 @@ func TestAiUsageService_GetDailyLimit_PlanFeaturesRow(t *testing.T) {
 			t.Fatalf("UpsertProduct() error = %v", err)
 		}
 		price := &models.StripePrice{
-			ID:        "price_ai_test",
-			ProductID: product.ID,
-			Active:    true,
+			ID:         "price_ai_test",
+			ProductID:  product.ID,
+			Active:     true,
 			UnitAmount: types.Pointer(int64(5000)),
-			Currency:  "usd",
-			Type:      models.StripePricingTypeRecurring,
-			Metadata:  map[string]string{},
+			Currency:   "usd",
+			Type:       models.StripePricingTypeRecurring,
+			Metadata:   map[string]string{},
 		}
 		if err := adapter.Price().UpsertPrice(ctx, price); err != nil {
 			t.Fatalf("UpsertPrice() error = %v", err)
@@ -175,7 +179,8 @@ func TestAiUsageService_GetDailyLimit_PlanFeaturesRow(t *testing.T) {
 }
 
 func TestAiUsageService_CheckQuota_ExhaustedLimit(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		// Override AiUsage store so GetDailyTokensByTeam returns exactly the free limit
@@ -198,7 +203,8 @@ func TestAiUsageService_CheckQuota_ExhaustedLimit(t *testing.T) {
 }
 
 func TestSyncPlanFeatures_SeedsFreeRow(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		// Remove any free row committed by server startup (e.g. seedHousePlayer or
@@ -235,7 +241,8 @@ func TestSyncPlanFeatures_SeedsFreeRow(t *testing.T) {
 }
 
 func TestSyncPlanFeatures_DoesNotOverwriteFreeRow(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		// Pre-set the free row to a custom limit.
@@ -263,7 +270,8 @@ func TestSyncPlanFeatures_DoesNotOverwriteFreeRow(t *testing.T) {
 }
 
 func TestSyncPlanFeatures_SeedsSubscriptionProducts(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		// Remove rows committed by server startup; rolled back with the test.
@@ -314,7 +322,8 @@ func TestSyncPlanFeatures_SeedsSubscriptionProducts(t *testing.T) {
 }
 
 func TestGetDailyLimit_ReadsFreeRow(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := services.NewAiUsageService(adapter)
 

@@ -15,10 +15,12 @@ import (
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestApi_TaskUpdate_EnquesStatusChangedJob(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
 		team := core.CreateTeamAndMemberWithOptions(t, testApi.App, &owner.User)
@@ -98,6 +100,7 @@ func TestApi_TaskUpdate_EnquesStatusChangedJob(t *testing.T) {
 }
 
 func TestApi_TaskUpdate_UsesWorkflowStatusCompletion(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		name                  string
 		statusName            string
@@ -130,7 +133,7 @@ func TestApi_TaskUpdate_UsesWorkflowStatusCompletion(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			owner := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
 			team := core.CreateTeamAndMemberWithOptions(t, testApi.App, &owner.User)

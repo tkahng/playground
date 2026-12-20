@@ -9,6 +9,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // newHouseTestService returns a zero-delay RPS service with a seeded house player.
@@ -24,7 +25,8 @@ func newHouseTestService(t *testing.T, ctx context.Context, adapter stores.Stora
 }
 
 func TestChallengeHouse_Success_NoBet(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -59,7 +61,8 @@ func TestChallengeHouse_Success_NoBet(t *testing.T) {
 }
 
 func TestChallengeHouse_UpdatesCooldown(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -80,7 +83,8 @@ func TestChallengeHouse_UpdatesCooldown(t *testing.T) {
 }
 
 func TestChallengeHouse_BlockedByCooldown(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -105,7 +109,8 @@ func TestChallengeHouse_BlockedByCooldown(t *testing.T) {
 }
 
 func TestChallengeHouse_BlockedByActiveGame(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -133,7 +138,8 @@ func TestChallengeHouse_BlockedByActiveGame(t *testing.T) {
 }
 
 func TestChallengeHouse_BetExceedsMax_Rejected(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -157,7 +163,8 @@ func TestChallengeHouse_BetExceedsMax_Rejected(t *testing.T) {
 }
 
 func TestChallengeHouse_WithBet_UserWins(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -205,7 +212,8 @@ func TestChallengeHouse_WithBet_UserWins(t *testing.T) {
 }
 
 func TestChallengeHouse_WithBet_HouseWins(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -251,7 +259,8 @@ func TestChallengeHouse_WithBet_HouseWins(t *testing.T) {
 }
 
 func TestChallengeHouse_WithBet_Tie(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -297,7 +306,8 @@ func TestChallengeHouse_WithBet_Tie(t *testing.T) {
 }
 
 func TestChallengeHouse_WithBet_BalanceMovesCorrectly(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		svc := newHouseTestService(t, ctx, adapter)
@@ -355,7 +365,8 @@ func TestChallengeHouse_WithBet_BalanceMovesCorrectly(t *testing.T) {
 }
 
 func TestChallengeHouse_BetZero_Rejected(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -379,7 +390,8 @@ func TestChallengeHouse_BetZero_Rejected(t *testing.T) {
 }
 
 func TestChallengeHouse_HostUserIDMismatch_Rejected(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -404,7 +416,8 @@ func TestChallengeHouse_HostUserIDMismatch_Rejected(t *testing.T) {
 }
 
 func TestChallengeHouse_HouseMessage_OnlyWhenBetAndHouseWins(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		svc := newHouseTestService(t, ctx, adapter)
@@ -452,7 +465,8 @@ func TestChallengeHouse_HouseMessage_OnlyWhenBetAndHouseWins(t *testing.T) {
 }
 
 func TestChallengeHouse_NoBet_NeverHouseMessage(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		svc := newHouseTestService(t, ctx, adapter)
 
@@ -472,9 +486,10 @@ func TestChallengeHouse_NoBet_NeverHouseMessage(t *testing.T) {
 }
 
 func TestDetermineRpsResult(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
-		host, guest           models.RpsParticipantMove
-		wantHost, wantGuest   models.RpsParticipantResult
+		host, guest         models.RpsParticipantMove
+		wantHost, wantGuest models.RpsParticipantResult
 	}{
 		{models.RpsParticipantMoveRock, models.RpsParticipantMoveRock, models.RpsParticipantResultTie, models.RpsParticipantResultTie},
 		{models.RpsParticipantMoveRock, models.RpsParticipantMoveScissors, models.RpsParticipantResultWin, models.RpsParticipantResultLose},

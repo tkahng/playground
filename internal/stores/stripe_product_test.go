@@ -8,13 +8,14 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestStripeStore_ProductAndPrice(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 
 		// UpsertProduct
@@ -95,7 +96,7 @@ func TestStripeStore_ProductAndPrice(t *testing.T) {
 func TestStripeStore_UpsertProductAndPrice(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		stripeProduct := &models.StripeProduct{
 			ID:          "prod_stripe_1",
@@ -137,7 +138,7 @@ func TestStripeStore_UpsertProductAndPrice(t *testing.T) {
 func TestDbPriceStore_LoadActivePricesByProductIds(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		product := &models.StripeProduct{
 			ID:       "prod_load_active",
