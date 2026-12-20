@@ -179,7 +179,6 @@ func (api *Api) TeamWorkflowListBind(humaApi huma.API) {
 			}},
 			Middlewares: humamiddleware.HumaChiMiddlewares(
 				middleware.RequireTeamInfo(),
-				middleware.RequireTeamPermission(api.App(), shared.TeamPermissionWorkflowManage),
 			),
 		},
 		func(ctx context.Context, input *WorkflowListParams) (*WorkflowListResponse, error) {

@@ -52,7 +52,11 @@ export default function ProjectEdit() {
 
   const workflowQueryKey = { key: "workflow-statuses", workflow_id: project?.workflow_id };
 
-  const { data: workflowStatuses, isLoading: isWorkflowLoading } = useQuery({
+  const {
+    data: workflowStatuses,
+    isLoading: isWorkflowLoading,
+    error: workflowError,
+  } = useQuery({
     queryKey: [workflowQueryKey],
     queryFn: async (): Promise<WorkflowStatus[]> => {
       if (!project?.workflow_id) return [];
@@ -89,6 +93,9 @@ export default function ProjectEdit() {
   if (isProjectLoading || isWorkflowLoading) return <CenteredSpinner />;
   if (error) return <p>Error: {error.message}</p>;
   if (!project) return <p>Project not found</p>;
+  // A failed refresh keeps the columns that are already loaded.
+  if (workflowError && !workflowStatuses)
+    return <p>Could not load the board: {workflowError.message}</p>;
   if (isTasksLoading) return <CenteredSpinner />;
   if (tasksError) return <p>Error: {tasksError.message}</p>;
 

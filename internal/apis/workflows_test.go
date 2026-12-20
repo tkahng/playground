@@ -81,21 +81,49 @@ func TestApi_TeamWorkflowList(t *testing.T) {
 			},
 		},
 		{
-			Name:            "fail: member cannot list workflows (workflow.manage required)",
-			Method:          http.MethodGet,
-			URL:             "/teams/{team-id}/workflows",
-			ExpectedStatus:  http.StatusForbidden,
-			ExpectedContent: []string{"Forbidden"},
+			Name:           "success: member lists workflows with statuses",
+			Method:         http.MethodGet,
+			URL:            "/teams/{team-id}/workflows",
+			ExpectedStatus: http.StatusOK,
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 				owner := core.CreateUserWithOptions(t, app, core.UserWithVerifiedNow())
 				team := core.CreateTeamAndMemberWithOptions(t, app, &owner.User)
-				memberUser := core.CreateUserWithOptions(t, app, core.UserWithVerifiedNow(), core.UserWithEmail(randomEmail()))
-				core.CreateTeamMemberWithOptions(t, app, team.Team.ID, memberUser.User.ID, core.TeamWithRole(models.TeamMemberRoleMember))
+				user := core.CreateUserWithOptions(t, app, core.UserWithVerifiedNow(), core.UserWithEmail(randomEmail()))
+				core.CreateTeamMemberWithOptions(t, app, team.Team.ID, user.User.ID, core.TeamWithRole(models.TeamMemberRoleMember))
 				core.CreateProjectAndTasks(t, app, &team.Member)
 
-				tokenHeader, _ := core.CreateAccessHeaderAndRefreshToken(t, app, memberUser.User.Email)
+				tokenHeader, _ := core.CreateAccessHeaderAndRefreshToken(t, app, user.User.Email)
 				scenario.Headers = []string{tokenHeader}
 				scenario.URL = fmt.Sprintf("/teams/%s/workflows", team.Team.ID.String())
+			},
+			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
+				result := test.MustUnMarshal[[]*apis.Workflow](t, res.Body.Bytes())
+				assert.Len(t, result, 2)
+				assertWorkflowStatuses(t, result, "project")
+				assertWorkflowStatuses(t, result, "task")
+			},
+		},
+		{
+			Name:           "success: guest lists workflows with statuses",
+			Method:         http.MethodGet,
+			URL:            "/teams/{team-id}/workflows",
+			ExpectedStatus: http.StatusOK,
+			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
+				owner := core.CreateUserWithOptions(t, app, core.UserWithVerifiedNow())
+				team := core.CreateTeamAndMemberWithOptions(t, app, &owner.User)
+				user := core.CreateUserWithOptions(t, app, core.UserWithVerifiedNow(), core.UserWithEmail(randomEmail()))
+				core.CreateTeamMemberWithOptions(t, app, team.Team.ID, user.User.ID, core.TeamWithRole(models.TeamMemberRoleGuest))
+				core.CreateProjectAndTasks(t, app, &team.Member)
+
+				tokenHeader, _ := core.CreateAccessHeaderAndRefreshToken(t, app, user.User.Email)
+				scenario.Headers = []string{tokenHeader}
+				scenario.URL = fmt.Sprintf("/teams/%s/workflows", team.Team.ID.String())
+			},
+			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
+				result := test.MustUnMarshal[[]*apis.Workflow](t, res.Body.Bytes())
+				assert.Len(t, result, 2)
+				assertWorkflowStatuses(t, result, "project")
+				assertWorkflowStatuses(t, result, "task")
 			},
 		},
 	}
