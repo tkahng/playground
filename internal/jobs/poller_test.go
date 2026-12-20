@@ -7,7 +7,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 )
 
@@ -89,6 +92,49 @@ func TestPoller_JobWithoutWorkerDoesNotStopOthers(t *testing.T) {
 		if status != "failed" {
 			t.Errorf("removed job status = %q, want failed", status)
 		}
+	})
+}
+
+// A job that uses up its time limit still has to save its result, or it stays stuck.
+func TestPoller_TimedOutJobIsRetried(t *testing.T) {
+	database.WithNewDatabase(t, func(ctx context.Context, dbx database.Dbx) {
+		testJobs := setupJobs(dbx)
+		testJobs.Worker.WorkFunc = func(ctx context.Context, job *Job[EmailJobArgs]) error {
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		require.NoError(t, testJobs.Manager.Enqueue(ctx, &EnqueueParams{
+			Args: EmailJobArgs{}, RunAfter: time.Now(), MaxAttempts: 3,
+		}))
+
+		require.NoError(t, testJobs.Poller.PollOnce(ctx))
+
+		var status models.JobStatus
+		require.NoError(t, dbx.QueryRow(ctx, "SELECT status FROM app.jobs").Scan(&status))
+		assert.Equal(t, models.JobStatusPending, status)
+	})
+}
+
+func TestPoller_RunsStuckJob(t *testing.T) {
+	database.WithNewDatabase(t, func(ctx context.Context, dbx database.Dbx) {
+		testJobs := setupJobs(dbx)
+		worked := false
+		testJobs.Worker.WorkFunc = func(ctx context.Context, job *Job[EmailJobArgs]) error {
+			worked = true
+			return nil
+		}
+		_, err := dbx.Exec(ctx, `
+			INSERT INTO app.jobs (kind, payload, status, attempts, max_attempts, updated_at)
+			VALUES ($1, '{}', 'processing', 1, 3, clock_timestamp() - interval '6 minutes')
+		`, EmailJobArgs{}.Kind())
+		require.NoError(t, err)
+
+		require.NoError(t, testJobs.Poller.PollOnce(ctx))
+
+		assert.True(t, worked)
+		var status models.JobStatus
+		require.NoError(t, dbx.QueryRow(ctx, "SELECT status FROM app.jobs").Scan(&status))
+		assert.Equal(t, models.JobStatusDone, status)
 	})
 }
 

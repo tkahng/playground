@@ -7,8 +7,10 @@ import { TanStackRouterVite } from "@tanstack/router-vite-plugin";
 // https://vite.dev/config/
 export default defineConfig({
   server: {
-    host: "0.0.0.0",
-    allowedHosts: true,
+    // Docker Desktop still reaches this through host.docker.internal. On Linux,
+    // run `npm run dev -- --host <docker bridge address>` instead.
+    host: "127.0.0.1",
+    allowedHosts: ["playground-local.k2dv.io"],
     proxy: {
       "/api": {
         target: "http://localhost:8080/",

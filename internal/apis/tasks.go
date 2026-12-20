@@ -285,9 +285,7 @@ func (api *Api) TeamTaskUpdateBind(humaApi huma.API) {
 				}
 			}
 
-			newDueDate := previousDueDate == nil && input.Body.EndAt != nil
-			differentDueDate := previousDueDate != nil && input.Body.EndAt != nil && *previousDueDate != *input.Body.EndAt
-			if newDueDate || differentDueDate {
+			if dueDateChanged(previousDueDate, input.Body.EndAt) {
 				dueDate := *input.Body.EndAt
 				if dueDate.Before(time.Now()) {
 					dueDate = time.Now().Add(10 * time.Second)
@@ -334,6 +332,12 @@ func (api *Api) TeamTaskUpdateBind(humaApi huma.API) {
 			return nil, nil
 		},
 	)
+}
+
+// dueDateChanged reports whether a task got a new due date. Removing it does not count.
+// It compares moments, because the same time can be written in different time zones.
+func dueDateChanged(previous, next *time.Time) bool {
+	return next != nil && (previous == nil || !previous.Equal(*next))
 }
 
 type TaskResponse struct {

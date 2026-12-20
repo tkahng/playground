@@ -11,11 +11,12 @@ import (
 )
 
 type queryOptions struct {
-	lock   bool
-	where  *map[string]any
-	order  *map[string]string
-	limit  *int
-	offset *int
+	lock       bool
+	where      *map[string]any
+	order      *map[string]string
+	limit      *int
+	offset     *int
+	tieBreaker string
 }
 
 type QueryOptionFunc func(options *queryOptions)
@@ -40,6 +41,14 @@ func WithWhere(where *map[string]any) QueryOptionFunc {
 func WithOrder(order *map[string]string) QueryOptionFunc {
 	return func(options *queryOptions) {
 		options.order = order
+	}
+}
+
+// WithTieBreaker sorts rows that are equal in the requested order by this column,
+// so that pages neither repeat nor skip rows.
+func WithTieBreaker(column string) QueryOptionFunc {
+	return func(options *queryOptions) {
+		options.tieBreaker = column
 	}
 }
 
@@ -82,24 +91,40 @@ func (r *PostgresRepository[Model]) Builder() SQLBuilderInterface {
 
 // Get retrieves records from the database based on the provided filters
 func (r *PostgresRepository[Model]) Get(ctx context.Context, db database.Dbx, where *map[string]any, order *map[string]string, limit *int, offset *int) ([]*Model, error) {
+	return r.get(ctx, db, queryOptions{where: where, order: order, limit: limit, offset: offset})
+}
+
+func (r *PostgresRepository[Model]) get(ctx context.Context, db database.Dbx, opts queryOptions) ([]*Model, error) {
 	var args []any
 
 	query := fmt.Sprintf("SELECT %s FROM %s", r.builder.QualifiedColumnNamesJoined(), r.builder.TableName())
-	if expr, err := r.builder.WhereError(ctx, where, &args); err != nil {
+	if expr, err := r.builder.WhereError(ctx, opts.where, &args); err != nil {
 		return nil, err
 	} else if expr != "" {
 		query += fmt.Sprintf(" WHERE %s", expr)
 	}
-	if orderexpr, err := r.builder.OrderError(order); err != nil {
+	orderexpr, err := r.builder.OrderError(opts.order)
+	if err != nil {
 		return nil, err
-	} else if orderexpr != "" {
+	}
+	if opts.tieBreaker != "" {
+		tieBreaker, err := r.builder.OrderError(&map[string]string{opts.tieBreaker: "ASC"})
+		if err != nil {
+			return nil, err
+		}
+		if orderexpr != "" {
+			orderexpr += ", "
+		}
+		orderexpr += tieBreaker
+	}
+	if orderexpr != "" {
 		query += fmt.Sprintf(" ORDER BY %s", orderexpr)
 	}
-	if limit != nil {
-		query += fmt.Sprintf(" LIMIT %d", *limit)
+	if opts.limit != nil {
+		query += fmt.Sprintf(" LIMIT %d", *opts.limit)
 	}
-	if offset != nil {
-		query += fmt.Sprintf(" OFFSET %d", *offset)
+	if opts.offset != nil {
+		query += fmt.Sprintf(" OFFSET %d", *opts.offset)
 	}
 
 	slog.DebugContext(ctx, "query and args", slog.String("query", query), slog.Any("args", args))
@@ -123,7 +148,7 @@ func (r *PostgresRepository[Model]) GetWithOptions(ctx context.Context, db datab
 	for _, option := range options {
 		option(&opts)
 	}
-	return r.Get(ctx, db, opts.where, opts.order, opts.limit, opts.offset)
+	return r.get(ctx, db, opts)
 }
 
 // Put updates existing records in the database

@@ -3,11 +3,16 @@ import type { Task } from "@/components/board/task-card";
 import { WorkflowSettingsPanel } from "@/components/board/workflow-settings-panel";
 import { CenteredSpinner } from "@/components/centered-spinner";
 import { Input } from "@/components/ui/input";
+import { useDebounce } from "@/components/ui/multiple-selector";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useOnboardingProgress } from "@/hooks/use-onboarding-progress";
 import { useProject } from "@/hooks/use-project";
 import { useTeam } from "@/hooks/use-team";
-import { taskList, workflowList } from "@/lib/task-queries";
+import {
+  BOARD_COLUMN_LIMIT,
+  boardTaskList,
+  workflowList,
+} from "@/lib/task-queries";
 import { WorkflowStatus } from "@/schema.types";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -17,8 +22,8 @@ import { ProjectEditDialog } from "./edit-project-dialog";
 
 // Defined outside component so it has a stable reference — prevents React Query
 // from re-running select and producing new array references on every render.
-function selectTasks(data: Awaited<ReturnType<typeof taskList>>) {
-  const res = data.data?.map(
+function selectTasks(data: Awaited<ReturnType<typeof boardTaskList>>) {
+  const res = data.tasks.map(
     (task): Task => ({
       task,
       name: task.name,
@@ -28,7 +33,7 @@ function selectTasks(data: Awaited<ReturnType<typeof taskList>>) {
       id: task.id,
     }),
   );
-  return { meta: data.meta, data: res ?? [] };
+  return { data: res, hasHiddenTasks: data.hasHiddenTasks };
 }
 
 export default function ProjectEdit() {
@@ -43,6 +48,7 @@ export default function ProjectEdit() {
 
   const { data: project, isLoading: isProjectLoading, error } = useProject();
   const [input, setInput] = useState("");
+  const query = useDebounce(input, 300);
 
   const workflowQueryKey = { key: "workflow-statuses", workflow_id: project?.workflow_id };
 
@@ -60,22 +66,24 @@ export default function ProjectEdit() {
     enabled: !!user?.tokens.access_token && !!project?.workflow_id,
   });
 
+  const columnIds = workflowStatuses?.map((status) => status.id) ?? [];
   const {
     data: tasks,
     isLoading: isTasksLoading,
     error: tasksError,
   } = useQuery({
     select: selectTasks,
-    queryKey: [{ key: "project-tasks", project_id: project?.id, input }],
-    queryFn: async () => {
-      return await taskList(user!.tokens.access_token, project!.id, {
-        sort_by: "rank",
-        sort_order: "asc",
-        per_page: 100,
-        q: input,
-      });
-    },
-    enabled: !!user?.tokens.access_token && !!project?.id,
+    queryKey: [
+      { key: "project-tasks", project_id: project?.id, query, columnIds },
+    ],
+    queryFn: () =>
+      boardTaskList(user!.tokens.access_token, project!.id, columnIds, query),
+    enabled: !!user?.tokens.access_token && !!project?.id && !!workflowStatuses,
+    // Keep the board on screen while the filter or the columns change.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[0]?.project_id === project?.id
+        ? previous
+        : undefined,
   });
 
   if (isProjectLoading || isWorkflowLoading) return <CenteredSpinner />;
@@ -126,10 +134,10 @@ export default function ProjectEdit() {
           className="h-8 w-full sm:w-[150px] lg:w-[250px]"
         />
       </div>
-      {tasks?.meta && tasks.meta.total > 100 && (
+      {tasks?.hasHiddenTasks && (
         <p className="text-sm text-muted-foreground">
-          Showing 100 of {tasks.meta.total} tasks. Use the filter to narrow
-          results.
+          Showing the first {BOARD_COLUMN_LIMIT} tasks of each column. Use the
+          filter to narrow results.
         </p>
       )}
       <KanbanBoard

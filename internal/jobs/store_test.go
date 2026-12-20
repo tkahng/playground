@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
@@ -577,4 +578,37 @@ func TestEnqueuer(t *testing.T) {
 			assert.Equal(t, int64(2), count)
 		})
 	})
+}
+
+func TestDbJobStore_ReleaseStuckJobs(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	tests := []struct {
+		name       string
+		runningFor string
+		attempts   int
+		want       models.JobStatus
+	}{
+		{name: "stuck job runs again", runningFor: "6 minutes", attempts: 1, want: models.JobStatusPending},
+		{name: "stuck job without attempts left fails", runningFor: "6 minutes", attempts: 3, want: models.JobStatusFailed},
+		{name: "running job is left alone", runningFor: "1 minute", attempts: 1, want: models.JobStatusProcessing},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+				var id uuid.UUID
+				require.NoError(t, db.QueryRow(ctx, `
+					INSERT INTO app.jobs (kind, status, attempts, max_attempts, updated_at)
+					VALUES ('stuck_job', 'processing', $1, 3, clock_timestamp() - $2::text::interval)
+					RETURNING id
+				`, tt.attempts, tt.runningFor).Scan(&id))
+
+				require.NoError(t, NewDbJobStore(db).ReleaseStuckJobs(ctx))
+
+				var got models.JobStatus
+				require.NoError(t, db.QueryRow(ctx, "SELECT status FROM app.jobs WHERE id = $1", id).Scan(&got))
+				assert.Equal(t, tt.want, got)
+			})
+		})
+	}
 }

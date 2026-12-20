@@ -50,6 +50,12 @@ type DbTeamMemberStoreInterface interface {
 	FindTeamMembersByUserID(ctx context.Context, userId uuid.UUID, paginate *TeamMemberListInput) ([]*models.TeamMember, error)
 	UpdateTeamMember(ctx context.Context, member *models.TeamMember) (*models.TeamMember, error)
 	UpdateTeamMemberSelectedAt(ctx context.Context, teamId uuid.UUID, userId uuid.UUID) error
+	// UpdateActiveTeamMember changes only the given columns. It returns a conflict if the
+	// member has left the team, so that a change can't bring them back.
+	UpdateActiveTeamMember(ctx context.Context, id uuid.UUID, columns map[string]any) error
+	// LockTeamMembers locks the members until the transaction ends. Read them after it, because
+	// waiting for the lock can mean that another change was just saved.
+	LockTeamMembers(ctx context.Context, ids ...uuid.UUID) error
 	DeactivateTeamMembersByUserID(ctx context.Context, userId uuid.UUID) ([]uuid.UUID, error)
 	CreateTeamMemberFromUserAndSlug(ctx context.Context, user *models.User, slug string, role models.TeamMemberRole) (*models.TeamMember, error)
 	// VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, adapter StorageAdapterInterface, teamId uuid.UUID) (int64, error)
@@ -479,8 +485,32 @@ func (s *DbTeamMemberStore) UpdateTeamMemberSelectedAt(ctx context.Context, team
 	return err
 }
 
-// DeactivateTeamMembersByUserID takes the user out of all their teams. It returns the IDs of
-// those teams in order, so that callers who lock each team can't deadlock each other.
+// UpdateActiveTeamMember implements DbTeamMemberStoreInterface.
+func (s *DbTeamMemberStore) UpdateActiveTeamMember(ctx context.Context, id uuid.UUID, columns map[string]any) error {
+	updated, err := database.ExecWithBuilder(ctx, s.db, squirrel.Update("org.team_members").
+		SetMap(columns).
+		Set(models.TeamMemberTable.UpdatedAt, squirrel.Expr("clock_timestamp()")).
+		Where(squirrel.Eq{models.TeamMemberTable.ID: id}).
+		Where(squirrel.Eq{models.TeamMemberTable.Active: true}).
+		PlaceholderFormat(squirrel.Dollar))
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return apierrors.Conflict("This person is no longer in the team.")
+	}
+	return nil
+}
+
+// LockTeamMembers implements DbTeamMemberStoreInterface.
+func (s *DbTeamMemberStore) LockTeamMembers(ctx context.Context, ids ...uuid.UUID) error {
+	// In order, so that two changes to the same members can't deadlock each other.
+	_, err := database.Exec(ctx, s.db, "SELECT id FROM org.team_members WHERE id = ANY($1) ORDER BY id FOR UPDATE", ids)
+	return err
+}
+
+// DeactivateTeamMembersByUserID takes the user out of all their teams and returns the IDs of
+// those teams.
 func (s *DbTeamMemberStore) DeactivateTeamMembersByUserID(ctx context.Context, userId uuid.UUID) ([]uuid.UUID, error) {
 	return database.QueryManySingleColumn[uuid.UUID](ctx, s.db, `
 		WITH removed AS (

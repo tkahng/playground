@@ -26,9 +26,12 @@ type TeamService interface {
 	FindTeamMembersByUserID(ctx context.Context, userId uuid.UUID, paginate *stores.TeamMemberListInput) ([]*models.TeamMember, error)
 	// EnsureMemberIsNotBillingOwner returns an error if the member is the team's billing
 	// owner. Call it before anything that takes the member away from that role, or the
-	// team is left with nobody who can manage billing.
+	// team is left with nobody who can manage billing. It locks the member, so call it in the
+	// transaction that makes the change.
 	EnsureMemberIsNotBillingOwner(ctx context.Context, teamMemberID uuid.UUID) error
-	// EnsureUserIsNotBillingOwner is EnsureMemberIsNotBillingOwner for all of a user's teams.
+	// EnsureUserIsNotBillingOwner checks all of a user's teams. Unlike
+	// EnsureMemberIsNotBillingOwner it doesn't lock, so call LockUserAndTeamMembers first in
+	// the same transaction.
 	EnsureUserIsNotBillingOwner(ctx context.Context, userID uuid.UUID) error
 }
 
@@ -134,6 +137,9 @@ func NewTeamService(adapter stores.StorageAdapterInterface) TeamService {
 
 // EnsureMemberIsNotBillingOwner implements TeamService.
 func (t *TeamServiceImpl) EnsureMemberIsNotBillingOwner(ctx context.Context, teamMemberID uuid.UUID) error {
+	if err := t.adapter.TeamMember().LockTeamMembers(ctx, teamMemberID); err != nil {
+		return err
+	}
 	return t.ensureNotBillingOwner(ctx, &stores.TeamMemberFilter{Ids: []uuid.UUID{teamMemberID}})
 }
 
