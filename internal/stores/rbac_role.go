@@ -287,8 +287,8 @@ func (p *DbRbacStore) ListRoles(ctx context.Context, input *RoleListFilter) ([]*
 
 	q = p.filter(q, input)
 	q = queryPagination(q, input)
-	if input.SortBy != "" && input.SortOrder != "" {
-		q = q.OrderBy(input.SortBy + " " + strings.ToUpper(input.SortOrder))
+	if input.SortOrder != "" && slices.Contains(repository.RoleBuilder.FieldNames(), input.SortBy) {
+		q = q.OrderBy("auth.roles." + input.SortBy + " " + strings.ToUpper(input.SortOrder))
 	}
 	data, err := database.QueryWithBuilder[*models.Role](ctx, p.db, q.PlaceholderFormat(squirrel.Dollar))
 	if err != nil {

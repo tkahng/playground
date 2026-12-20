@@ -51,9 +51,6 @@ type DbUserStore struct {
 // CountUsers implements DbUserStoreInterface.
 func (s *DbUserStore) CountUsers(ctx context.Context, filter *UserFilter) (int64, error) {
 	where := s.filter(filter)
-	if where == nil {
-		return 0, nil // no filter, return 0
-	}
 	count, err := repository.User.Count(ctx, s.db, where)
 	if err != nil {
 		return 0, fmt.Errorf("error counting users: %w", err)

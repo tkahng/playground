@@ -47,9 +47,32 @@ func TestApi_TeamTaskProjectList(t *testing.T) {
 			core.WithProjectName("Project 3"),
 			core.WithProjectStatus(models.TaskProjectStatusDone),
 		)
+		// another team with a project of the same name
+		team2 := CreateTeamAndOwner(t, testApi.App)
+		core.CreateProjectAndTasks(t, testApi.App, &team2.Member, core.WithProjectName("Project 1"))
 		var allIds []uuid.UUID = []uuid.UUID{project1.ID, project2.ID, project3.ID}
 		// task
 		tests := []apis.ApiScenario{
+			{
+				Name:           "success: search stays within the team",
+				Method:         http.MethodGet,
+				URL:            "/teams/{team-id}/task-projects?q=Project%201",
+				ExpectedStatus: http.StatusOK,
+				TestAppFactory: func(t testing.TB) *apis.TestApi {
+					return testApi
+				},
+				BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
+					tokenHeader, _ := core.CreateAccessHeaderAndRefreshToken(t, app, team1.User.Email)
+					scenario.Headers = []string{tokenHeader}
+					scenario.URL = fmt.Sprintf("/teams/%s/task-projects?q=Project%%201", team1.Team.ID.String())
+				},
+				AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
+					result := test.MustUnMarshal[apis.ApiPaginatedResponse[*apis.TaskProject]](t, res.Body.Bytes())
+					require.Len(t, result.Data, 1)
+					assert.Equal(t, int64(1), result.Meta.Total)
+					assert.Equal(t, project1.ID, result.Data[0].ID)
+				},
+			},
 			{
 				Name:           "success: all projects",
 				Method:         http.MethodGet,

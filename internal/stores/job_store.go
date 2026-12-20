@@ -78,7 +78,7 @@ func (d *DbJobStore) filter(filter *JobFilter) *map[string]any {
 		}
 	}
 	if filter.Attempt.IsSet {
-		where["attempt"] = map[string]any{
+		where["attempts"] = map[string]any{
 			"_gte": filter.Attempt.Value,
 		}
 	}

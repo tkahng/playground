@@ -259,19 +259,19 @@ func (s *DbSubscriptionStore) filter(filter *StripeSubscriptionListFilter) *map[
 			"_in": filter.Status,
 		}
 	}
+	customer := map[string]any{}
 	if len(filter.UserIDs) > 0 {
-		where[models.StripeSubscriptionTable.StripeCustomer] = map[string]any{
-			models.StripeCustomerTable.UserID: map[string]any{
-				"_eq": filter.UserIDs,
-			},
+		customer[models.StripeCustomerTable.UserID] = map[string]any{
+			"_in": filter.UserIDs,
 		}
 	}
 	if len(filter.TeamIDs) > 0 {
-		where[models.StripeSubscriptionTable.StripeCustomer] = map[string]any{
-			models.StripeCustomerTable.TeamID: map[string]any{
-				"_eq": filter.TeamIDs,
-			},
+		customer[models.StripeCustomerTable.TeamID] = map[string]any{
+			"_in": filter.TeamIDs,
 		}
+	}
+	if len(customer) > 0 {
+		where[models.StripeSubscriptionTable.StripeCustomer] = customer
 	}
 	return &where
 }

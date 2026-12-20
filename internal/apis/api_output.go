@@ -48,7 +48,7 @@ func ApiGenerateMeta(input *PaginatedInput, total int64) Meta {
 	} else {
 		meta.PrevPage = nil
 	}
-	if nextPage < pageCount-1 {
+	if nextPage < pageCount {
 		meta.HasMore = true
 		meta.NextPage = &nextPage
 	} else {

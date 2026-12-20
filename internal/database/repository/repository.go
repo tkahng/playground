@@ -224,16 +224,21 @@ func (r *PostgresRepository[Model]) Post(ctx context.Context, dbx database.Dbx, 
 	return result, nil
 }
 
-// DeleteReturn removes records from the database based on the provided filters
+// Delete removes the records that match the filter. An empty filter is an error,
+// so that a mistake cannot delete the whole table.
 func (r *PostgresRepository[Model]) Delete(ctx context.Context, dbx database.Dbx, where *map[string]any) (int64, error) {
 	args := []any{}
 
-	query := fmt.Sprintf("DELETE FROM %s", r.builder.TableName())
-	if expr, err := r.builder.WhereError(ctx, where, &args); err != nil {
+	expr, err := r.builder.WhereError(ctx, where, &args)
+	if err != nil {
 		return 0, err
-	} else if expr != "" {
-		query += fmt.Sprintf(" WHERE %s", expr)
 	}
+	if expr == "" {
+		err := fmt.Errorf("delete from %s: a filter is required", r.builder.TableName())
+		slog.ErrorContext(ctx, "refused to delete", slog.Any("error", err))
+		return 0, err
+	}
+	query := fmt.Sprintf("DELETE FROM %s WHERE %s", r.builder.TableName(), expr)
 
 	slog.Debug("query and args", slog.String("query", query), slog.Any("args", args))
 	// Execute the query and scan the results

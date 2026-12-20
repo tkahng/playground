@@ -48,10 +48,9 @@ func DeleteTestScenarioFunc[T any](t testing.TB, ctx context.Context, scenario *
 		args = scenario.ArgsFunc(t, ctx, scenario)
 	}
 	var txRes, err = repo.Delete(ctx, dbx, args)
-	if err != nil {
-		if scenario.WantErr {
-			return
-		}
+	if scenario.WantErr {
+		assert.Error(t, err)
+	} else if err != nil {
 		t.Fatal(err)
 	}
 	scenario.TestFunc(t, ctx, scenario, txRes)
@@ -60,7 +59,8 @@ func TestRepositoryDelete_User(t *testing.T) {
 	// t.Parallel()
 	scenarios := []*DeleteScenario[models.User]{
 		{
-			Name: "10 users, delete all by without where",
+			Name:    "10 users, delete without where is refused",
+			WantErr: true,
 			ArgsFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.User]) *map[string]any {
 				var args []models.User
 				for i := range 10 {
@@ -78,8 +78,32 @@ func TestRepositoryDelete_User(t *testing.T) {
 			TestFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.User], res int64) {
 				t.Helper()
 				count := MustCountAllCtx(t, ctx, User, scenario.Dbx, &map[string]any{})
-				assert.Equal(t, int64(10), res)
-				assert.Equal(t, int64(0), count)
+				assert.Equal(t, int64(0), res)
+				assert.Equal(t, int64(10), count)
+			},
+		},
+		{
+			Name:    "10 users, delete with an empty where is refused",
+			WantErr: true,
+			ArgsFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.User]) *map[string]any {
+				var args []models.User
+				for i := range 10 {
+					args = append(args, models.User{
+						Name:  types.Pointer("Name:" + fmt.Sprint(i)),
+						Email: fmt.Sprint(i) + "@email.com",
+					})
+				}
+				users := MustCreateManyCtx(t, ctx, User, scenario.Dbx, args)
+				assert.Len(t, users, 10)
+				return &map[string]any{}
+			},
+			Repo:      User,
+			SetupFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.User]) {},
+			TestFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.User], res int64) {
+				t.Helper()
+				count := MustCountAllCtx(t, ctx, User, scenario.Dbx, &map[string]any{})
+				assert.Equal(t, int64(0), res)
+				assert.Equal(t, int64(10), count)
 			},
 		},
 		{
@@ -174,7 +198,8 @@ func TestRepositoryDelete_UserAccount(t *testing.T) {
 			},
 		},
 		{
-			Name: "10 user accounts, delete all by without where, users remain",
+			Name:    "10 user accounts, delete without where is refused, users remain",
+			WantErr: true,
 			ArgsFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.UserAccount]) *map[string]any {
 				dbx := scenario.Dbx
 				var userArgs []models.User
@@ -204,9 +229,9 @@ func TestRepositoryDelete_UserAccount(t *testing.T) {
 				t.Helper()
 				userCount := MustCountAllCtx(t, ctx, User, scenario.Dbx, &map[string]any{})
 				userAccountCount := MustCountAllCtx(t, ctx, UserAccount, scenario.Dbx, &map[string]any{})
-				assert.Equal(t, int64(10), res)
+				assert.Equal(t, int64(0), res)
 				assert.Equal(t, int64(10), userCount)
-				assert.Equal(t, int64(0), userAccountCount)
+				assert.Equal(t, int64(10), userAccountCount)
 			},
 		},
 	}
@@ -224,7 +249,8 @@ func TestRepositoryDelete_Team(t *testing.T) {
 	// t.Parallel()
 	scenarios := []*DeleteScenario[models.Team]{
 		{
-			Name: "10 teams, delete all by without where",
+			Name:    "10 teams, delete without where is refused",
+			WantErr: true,
 			ArgsFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.Team]) *map[string]any {
 				var teamArgs []models.Team
 				for i := range 10 {
@@ -241,8 +267,8 @@ func TestRepositoryDelete_Team(t *testing.T) {
 			TestFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.Team], res int64) {
 				t.Helper()
 				count := MustCountAllCtx(t, ctx, scenario.Repo, scenario.Dbx, &map[string]any{})
-				assert.Equal(t, int64(10), res)
-				assert.Equal(t, int64(0), count)
+				assert.Equal(t, int64(0), res)
+				assert.Equal(t, int64(10), count)
 			},
 		},
 		{
@@ -339,7 +365,8 @@ func TestRepositoryDelete_TeamMember(t *testing.T) {
 			},
 		},
 		{
-			Name: "10 team members, delete all by without where, users and teams remain",
+			Name:    "10 team members, delete without where is refused, users and teams remain",
+			WantErr: true,
 			ArgsFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.TeamMember]) *map[string]any {
 				dbx := scenario.Dbx
 				var userArgs []models.User
@@ -379,8 +406,8 @@ func TestRepositoryDelete_TeamMember(t *testing.T) {
 				userCount := MustCountAllCtx(t, ctx, User, scenario.Dbx, &map[string]any{})
 				teamCount := MustCountAllCtx(t, ctx, Team, scenario.Dbx, &map[string]any{})
 				teamMemberCount := MustCountAllCtx(t, ctx, TeamMember, scenario.Dbx, &map[string]any{})
-				assert.Equal(t, int64(10), res)
-				assert.Equal(t, int64(0), teamMemberCount)
+				assert.Equal(t, int64(0), res)
+				assert.Equal(t, int64(10), teamMemberCount)
 				assert.Equal(t, int64(10), teamCount)
 				assert.Equal(t, int64(10), userCount)
 			},
@@ -455,7 +482,8 @@ func TestRepositoryDelete_TeamInvitation(t *testing.T) {
 			},
 		},
 		{
-			Name: "creating 10 team invitations from 1 team, 1 user and 1 owner. delete all by without where",
+			Name:    "creating 10 team invitations from 1 team, 1 user and 1 owner. delete without where is refused",
+			WantErr: true,
 			ArgsFunc: func(t testing.TB, ctx context.Context, scenario *DeleteScenario[models.TeamInvitation]) *map[string]any {
 				dbx := scenario.Dbx
 				teams := MustCreateOneCtx(t, ctx, Team, dbx, &models.Team{
@@ -498,8 +526,8 @@ func TestRepositoryDelete_TeamInvitation(t *testing.T) {
 				teamCount := MustCountAllCtx(t, ctx, Team, scenario.Dbx, &map[string]any{})
 				teamMemberCount := MustCountAllCtx(t, ctx, TeamMember, scenario.Dbx, &map[string]any{})
 				userCount := MustCountAllCtx(t, ctx, User, scenario.Dbx, &map[string]any{})
-				assert.Equal(t, int64(10), res)
-				assert.Equal(t, int64(0), invitationCOunt)
+				assert.Equal(t, int64(0), res)
+				assert.Equal(t, int64(10), invitationCOunt)
 				assert.Equal(t, int64(1), teamCount)
 				assert.Equal(t, int64(1), teamMemberCount)
 				assert.Equal(t, int64(1), userCount)

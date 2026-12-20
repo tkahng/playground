@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -154,7 +155,11 @@ func NewError(status int, msg string, errs ...error) StatusError {
 }
 
 func WriteErr(w http.ResponseWriter, r *http.Request, status int, msg string, errs ...error) {
-	var err = NewError(status, msg, errs...)
+	public, hidden := WithoutDatabaseErrors(errs)
+	if hidden {
+		slog.ErrorContext(r.Context(), "internal error hidden from response", slog.String("detail", msg), slog.Any("error", errors.Join(errs...)))
+	}
+	var err = NewError(status, msg, public...)
 	if writeErr := render.Render(w, r, err); writeErr != nil {
 		slog.ErrorContext(r.Context(), "could not write error response", slog.Any("error", writeErr))
 	}

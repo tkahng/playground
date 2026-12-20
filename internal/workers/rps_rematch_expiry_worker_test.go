@@ -10,7 +10,6 @@ import (
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/jobs"
 	"github.com/tkahng/playground/internal/models"
-	"github.com/tkahng/playground/internal/tools/types"
 )
 
 // mockRematchSvc wraps mockRpsGameService to track ExpireRematches calls separately.
@@ -117,7 +116,7 @@ func TestSeedRpsRematchExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
 		}
 
 		rows, err := repository.Job.Get(ctx, db, &map[string]any{
-			"kind": RpsRematchExpirySweepKind,
+			"kind": map[string]any{"_eq": RpsRematchExpirySweepKind},
 		}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("get job rows: %v", err)
@@ -143,7 +142,7 @@ func TestSeedRpsRematchExpiryJob_Idempotent(t *testing.T) {
 			}
 		}
 		rows, err := repository.Job.Get(ctx, db, &map[string]any{
-			"kind": RpsRematchExpirySweepKind,
+			"kind": map[string]any{"_eq": RpsRematchExpirySweepKind},
 		}, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("get job rows: %v", err)
@@ -158,7 +157,7 @@ func TestRpsRematchExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 	ctx := context.Background()
 	db := newTestDb(t)
 	t.Cleanup(func() {
-		repository.Job.Delete(ctx, db, &map[string]any{"kind": RpsRematchExpirySweepKind}) //nolint:errcheck
+		repository.Job.Delete(ctx, db, &map[string]any{"kind": map[string]any{"_eq": RpsRematchExpirySweepKind}}) //nolint:errcheck
 	})
 
 	svc := &mockRematchSvc{processed: 1}
@@ -183,8 +182,8 @@ func TestRpsRematchExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 	}
 
 	rows, err := repository.Job.Get(ctx, db, &map[string]any{
-		"kind":       RpsRematchExpirySweepKind,
-		"unique_key": types.Pointer(RpsRematchExpirySweepKind),
+		"kind":       map[string]any{"_eq": RpsRematchExpirySweepKind},
+		"unique_key": map[string]any{"_eq": RpsRematchExpirySweepKind},
 	}, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("find re-enqueued job: %v", err)

@@ -1,8 +1,11 @@
 package repository
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 )
@@ -252,6 +255,156 @@ func TestSQLBuilder_Models_WhereError(t *testing.T) {
 			wantErr: false,
 			want:    "SELECT public.a.id,public.a.age FROM public.a WHERE (public.a.id = $1 AND public.a.age = $2)",
 		},
+		{
+			name:    "a: field and _or",
+			builder: ABuilder,
+			where: &map[string]any{
+				"id":  map[string]any{"_eq": "x"},
+				"_or": []map[string]any{{"id": map[string]any{"_eq": "a"}}, {"age": map[string]any{"_eq": 1}}},
+			},
+			args: &[]any{},
+			want: "SELECT public.a.id,public.a.age FROM public.a WHERE public.a.id = $1 AND (public.a.id = $2 OR public.a.age = $3)",
+		},
+		{
+			name:    "a: field and _and",
+			builder: ABuilder,
+			where: &map[string]any{
+				"id":   map[string]any{"_eq": "x"},
+				"_and": []map[string]any{{"age": map[string]any{"_gt": 1}}, {"age": map[string]any{"_lt": 9}}},
+			},
+			args: &[]any{},
+			want: "SELECT public.a.id,public.a.age FROM public.a WHERE public.a.id = $1 AND (public.a.age > $2 AND public.a.age < $3)",
+		},
+		{
+			name:    "a: field and _not",
+			builder: ABuilder,
+			where: &map[string]any{
+				"id":   map[string]any{"_eq": "x"},
+				"_not": map[string]any{"age": map[string]any{"_eq": 1}},
+			},
+			args: &[]any{},
+			want: "SELECT public.a.id,public.a.age FROM public.a WHERE public.a.id = $1 AND NOT (public.a.age = $2)",
+		},
+		{
+			name:    "a: _and, _or and _not together",
+			builder: ABuilder,
+			where: &map[string]any{
+				"_not": map[string]any{"id": map[string]any{"_eq": "x"}},
+				"_or":  []map[string]any{{"id": map[string]any{"_eq": "a"}}, {"id": map[string]any{"_eq": "b"}}},
+				"_and": []map[string]any{{"age": map[string]any{"_gt": 1}}},
+			},
+			args: &[]any{},
+			want: "SELECT public.a.id,public.a.age FROM public.a WHERE (public.a.age > $1) AND (public.a.id = $2 OR public.a.id = $3) AND NOT (public.a.id = $4)",
+		},
+		{
+			name:    "a: several operators on one field",
+			builder: ABuilder,
+			where: &map[string]any{
+				"age": map[string]any{"_lt": 9, "_gt": 1},
+			},
+			args: &[]any{},
+			want: "SELECT public.a.id,public.a.age FROM public.a WHERE public.a.age > $1 AND public.a.age < $2",
+		},
+		{
+			name:    "a: several fields of one relation",
+			builder: ABuilder,
+			where: &map[string]any{
+				"cs": map[string]any{"id": map[string]any{"_eq": "c"}, "a_id": map[string]any{"_eq": "a"}},
+			},
+			args: &[]any{},
+			want: "SELECT public.a.id,public.a.age FROM public.a WHERE public.a.id IN (SELECT public.c.a_id FROM public.c WHERE public.c.id = $1 AND public.c.a_id = $2)",
+		},
+		{
+			name:    "a: error: unknown operator",
+			builder: ABuilder,
+			where:   &map[string]any{"id": map[string]any{"eq": "x"}},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: plain value",
+			builder: ABuilder,
+			where:   &map[string]any{"id": "x"},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: no operator",
+			builder: ABuilder,
+			where:   &map[string]any{"id": map[string]any{}},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: empty relation",
+			builder: ABuilder,
+			where:   &map[string]any{"cs": map[string]any{}},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: _or with the wrong type",
+			builder: ABuilder,
+			where:   &map[string]any{"_or": "x"},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: _and with the wrong type",
+			builder: ABuilder,
+			where:   &map[string]any{"_and": "x"},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: _not with the wrong type",
+			builder: ABuilder,
+			where:   &map[string]any{"_not": "x"},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: empty _or",
+			builder: ABuilder,
+			where:   &map[string]any{"_or": []map[string]any{}},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: empty _and",
+			builder: ABuilder,
+			where:   &map[string]any{"_and": []map[string]any{}},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: empty _not",
+			builder: ABuilder,
+			where:   &map[string]any{"_not": map[string]any{}},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: _or with an empty filter",
+			builder: ABuilder,
+			where:   &map[string]any{"_or": []map[string]any{{}}},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: nil value next to a good filter",
+			builder: ABuilder,
+			where:   &map[string]any{"id": map[string]any{"_eq": "x"}, "age": map[string]any{"_eq": nil}},
+			args:    &[]any{},
+			wantErr: true,
+		},
+		{
+			name:    "a: error: bad filter next to a good one",
+			builder: ABuilder,
+			where:   &map[string]any{"id": map[string]any{"_eq": "x"}, "age": map[string]any{"eq": 1}},
+			args:    &[]any{},
+			wantErr: true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -264,15 +417,48 @@ func testWhere[A any](t *testing.T, tt builderWhereTest[A]) {
 	query := fmt.Sprintf("SELECT %s FROM %s", tt.builder.QualifiedColumnNamesJoined(), tt.builder.TableName())
 	got, gotErr := tt.builder.WhereError(context.Background(), tt.where, tt.args)
 	query += fmt.Sprintf(" WHERE %s", got)
-	if gotErr != nil {
-		if !tt.wantErr {
-			t.Errorf("WhereError() failed: %v", gotErr)
-		}
-	}
 	if tt.wantErr {
-		t.Fatal("WhereError() succeeded unexpectedly")
+		if gotErr == nil {
+			t.Fatalf("WhereError() = %q, want an error", got)
+		}
+		return
+	}
+	if gotErr != nil {
+		t.Fatalf("WhereError() failed: %v", gotErr)
 	}
 	if query != tt.want {
 		t.Errorf("WhereError() = %v, want %v", query, tt.want)
 	}
+}
+
+// A broken filter is only visible after a deploy if it is logged.
+func TestWhereError_LogsBrokenFilters(t *testing.T) {
+	logs := captureLogs(t)
+	if _, err := ABuilder.WhereError(t.Context(), &map[string]any{"id": map[string]any{"eq": "secret value"}}, &[]any{}); err == nil {
+		t.Fatal("WhereError() succeeded, want an error")
+	}
+	if got := logs.String(); !strings.Contains(got, "unknown operator eq on id") {
+		t.Errorf("log = %q, want it to name the operator and field", got)
+	} else if strings.Contains(got, "secret value") {
+		t.Errorf("log = %q, want no filter values", got)
+	}
+}
+
+func TestDelete_LogsMissingFilter(t *testing.T) {
+	logs := captureLogs(t)
+	if _, err := User.Delete(t.Context(), nil, nil); err == nil {
+		t.Fatal("Delete() succeeded, want an error")
+	}
+	if got := logs.String(); !strings.Contains(got, "a filter is required") {
+		t.Errorf("log = %q, want the refusal", got)
+	}
+}
+
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return &logs
 }
