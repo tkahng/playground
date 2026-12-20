@@ -469,7 +469,6 @@ func TestDbRpsGameService_ExpireGamesAndRefundBets_RefundsBothEscrows(t *testing
 		if err != nil {
 			t.Fatalf("RequestGame() error = %v", err)
 		}
-		expireGameInDb(t, ctx, db, game.RpsGame.ID)
 
 		// Manually create a guest pending escrow (normally impossible on a pending game)
 		// and inject it onto the game row to simulate the edge-case state.
