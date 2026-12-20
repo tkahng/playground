@@ -1,4 +1,5 @@
 import { Providers } from "@/components/providers";
+import { client } from "@/lib/client";
 import { routeTree } from "@/routeTree.gen";
 import { mockUserTokens } from "@/test/test-utils";
 import {
@@ -9,8 +10,18 @@ import {
 import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// The app signs users out when their token cannot be read or refreshed.
+const signedInUser = {
+  ...mockUserTokens,
+  tokens: {
+    ...mockUserTokens.tokens,
+    access_token: `e30.${btoa(JSON.stringify({ exp: 4102444800 }))}.sig`,
+  },
+};
+
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
+  vi.spyOn(client, "GET").mockRejectedValue(new Error("offline"));
+  vi.spyOn(client, "POST").mockResolvedValue({ data: signedInUser } as never);
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addListener() {},
@@ -23,6 +34,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -54,9 +66,12 @@ describe("redirect to sign in", () => {
   });
 
   it("keeps the admin page a user without access asked for", async () => {
-    localStorage.setItem("currentUser", JSON.stringify(mockUserTokens));
+    localStorage.setItem("currentUser", JSON.stringify(signedInUser));
     expect(await open("/admin/users")).toEqual({
       redirect_to: "/admin/users",
     });
+    // Still signed in, so the admin layout did the redirect.
+    expect(localStorage.getItem("currentUser")).not.toBe("null");
+    expect(localStorage.getItem("currentUser")).not.toBeNull();
   });
 });
