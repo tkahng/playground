@@ -1111,3 +1111,62 @@ func runTeamSeatsJobs(t testing.TB, app *core.BaseApp) {
 		require.NoError(t, app.JobManager().PollOnce(ctx))
 	}
 }
+
+// TestApi_MemberChange_DuringRemoval removes the member after the request has read them and
+// before it saves.
+func TestApi_MemberChange_DuringRemoval(t *testing.T) {
+	tests := []struct {
+		name string
+		url  string
+		body any
+	}{
+		{
+			name: "role change",
+			url:  "/team-members/%s",
+			body: apis.UpdateTeamMemberDto{Role: apis.TeamMemberRoleGuest},
+		},
+		{
+			name: "billing reassignment",
+			url:  "/team-members/%s/reassign-billing-access",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+				testApi := apis.SetupApi(t, ctx, db)
+				app := testApi.App
+				core.CreateProductsAndPrices(t, app)
+				owner := CreateTeamAndOwner(t, app)
+				member := CreateTeamMember(t, app, &owner.Team, core.TeamWithRole(models.TeamMemberRoleOwner), core.TeamWithBilling(false))
+				header := core.CreateTokenHeader(t, app, owner.User.Email)
+				findMember := func(id uuid.UUID) *models.TeamMember {
+					return repository.MustFindOneCtx(t, ctx, repository.TeamMember, db, &map[string]any{"id": map[string]any{"_eq": id}})
+				}
+
+				teamMembers := core.ExtractAdapterDecorator(t, app).TeamMemberFunc
+				teamMembers.UpdateActiveTeamMemberFunc = func(txCtx context.Context, id uuid.UUID, columns map[string]any) error {
+					_, err := database.Exec(ctx, db, "UPDATE org.team_members SET active = false, user_id = NULL WHERE id = $1", member.Member.ID)
+					if err != nil {
+						return err
+					}
+					return teamMembers.Delegate.UpdateActiveTeamMember(txCtx, id, columns)
+				}
+
+				args := []any{header}
+				if tt.body != nil {
+					args = append(args, tt.body)
+				}
+				resp := testApi.TestApi.Put(fmt.Sprintf(tt.url, member.Member.ID), args...)
+
+				assert.Equal(t, http.StatusConflict, resp.Code, resp.Body.String())
+				assert.Contains(t, resp.Body.String(), "no longer in the team")
+				removed := findMember(member.Member.ID)
+				assert.False(t, removed.Active)
+				assert.Nil(t, removed.UserID)
+				assert.Equal(t, models.TeamMemberRoleOwner, removed.Role)
+				assert.False(t, removed.HasBillingAccess)
+				assert.True(t, findMember(owner.Member.ID).HasBillingAccess)
+			})
+		})
+	}
+}

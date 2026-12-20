@@ -50,6 +50,9 @@ type DbTeamMemberStoreInterface interface {
 	FindTeamMembersByUserID(ctx context.Context, userId uuid.UUID, paginate *TeamMemberListInput) ([]*models.TeamMember, error)
 	UpdateTeamMember(ctx context.Context, member *models.TeamMember) (*models.TeamMember, error)
 	UpdateTeamMemberSelectedAt(ctx context.Context, teamId uuid.UUID, userId uuid.UUID) error
+	// UpdateActiveTeamMember changes only the given columns. It returns a conflict if the
+	// member has left the team, so that a change can't bring them back.
+	UpdateActiveTeamMember(ctx context.Context, id uuid.UUID, columns map[string]any) error
 	DeactivateTeamMembersByUserID(ctx context.Context, userId uuid.UUID) ([]uuid.UUID, error)
 	CreateTeamMemberFromUserAndSlug(ctx context.Context, user *models.User, slug string, role models.TeamMemberRole) (*models.TeamMember, error)
 	// VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, adapter StorageAdapterInterface, teamId uuid.UUID) (int64, error)
@@ -477,6 +480,23 @@ func (s *DbTeamMemberStore) UpdateTeamMemberSelectedAt(ctx context.Context, team
 
 	_, err := database.ExecWithBuilder(ctx, s.db, qquery.PlaceholderFormat(squirrel.Dollar))
 	return err
+}
+
+// UpdateActiveTeamMember implements DbTeamMemberStoreInterface.
+func (s *DbTeamMemberStore) UpdateActiveTeamMember(ctx context.Context, id uuid.UUID, columns map[string]any) error {
+	updated, err := database.ExecWithBuilder(ctx, s.db, squirrel.Update("org.team_members").
+		SetMap(columns).
+		Set(models.TeamMemberTable.UpdatedAt, squirrel.Expr("clock_timestamp()")).
+		Where(squirrel.Eq{models.TeamMemberTable.ID: id}).
+		Where(squirrel.Eq{models.TeamMemberTable.Active: true}).
+		PlaceholderFormat(squirrel.Dollar))
+	if err != nil {
+		return err
+	}
+	if updated == 0 {
+		return apierrors.Conflict("This person is no longer in the team.")
+	}
+	return nil
 }
 
 // DeactivateTeamMembersByUserID takes the user out of all their teams. It returns the IDs of

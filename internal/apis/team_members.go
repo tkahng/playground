@@ -335,8 +335,9 @@ func (api *Api) UpdateTeamMemberBind(humaApi huma.API) {
 				}
 			}
 			// update member
-			member.Role = role
-			_, err = api.App().Adapter().TeamMember().UpdateTeamMember(ctx, member)
+			err = api.App().Adapter().TeamMember().UpdateActiveTeamMember(ctx, member.ID, map[string]any{
+				models.TeamMemberTable.Role: role,
+			})
 			if err != nil {
 				return nil, err
 			}
@@ -396,9 +397,10 @@ func (api *Api) DeactivateTeamMemberBind(humaApi huma.API) {
 				if err := api.App().Team().EnsureMemberIsNotBillingOwner(txCtx, member.ID); err != nil {
 					return err
 				}
-				member.Active = false
-				member.UserID = nil
-				_, err = api.App().Adapter().TeamMember().UpdateTeamMember(txCtx, member)
+				err := api.App().Adapter().TeamMember().UpdateActiveTeamMember(txCtx, member.ID, map[string]any{
+					models.TeamMemberTable.Active: false,
+					models.TeamMemberTable.UserID: nil,
+				})
 				if err != nil {
 					return err
 				}
@@ -444,9 +446,10 @@ func (api *Api) LeaveTeam(humaApi huma.API) {
 				if err := api.App().Team().EnsureMemberIsNotBillingOwner(txCtx, teamInfo.Member.ID); err != nil {
 					return err
 				}
-				teamInfo.Member.Active = false
-				teamInfo.Member.UserID = nil
-				_, err := api.App().Adapter().TeamMember().UpdateTeamMember(txCtx, &teamInfo.Member)
+				err := api.App().Adapter().TeamMember().UpdateActiveTeamMember(txCtx, teamInfo.Member.ID, map[string]any{
+					models.TeamMemberTable.Active: false,
+					models.TeamMemberTable.UserID: nil,
+				})
 				if err != nil {
 					return err
 				}
@@ -509,17 +512,15 @@ func (api *Api) ReassignBillingAccess(humaApi huma.API) {
 			}
 			// update member
 			txErr := api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
-				currentBillingOwner := &teamInfo.Member
-				newBillingOwner := memberToAssign
-
-				currentBillingOwner.HasBillingAccess = false
-				newBillingOwner.HasBillingAccess = true
-
-				_, err := api.App().Adapter().TeamMember().UpdateTeamMember(txCtx, currentBillingOwner)
+				err := api.App().Adapter().TeamMember().UpdateActiveTeamMember(txCtx, teamInfo.Member.ID, map[string]any{
+					models.TeamMemberTable.HasBillingAccess: false,
+				})
 				if err != nil {
 					return err
 				}
-				_, err = api.App().Adapter().TeamMember().UpdateTeamMember(txCtx, newBillingOwner)
+				err = api.App().Adapter().TeamMember().UpdateActiveTeamMember(txCtx, memberToAssign.ID, map[string]any{
+					models.TeamMemberTable.HasBillingAccess: true,
+				})
 				if err != nil {
 					return err
 				}
