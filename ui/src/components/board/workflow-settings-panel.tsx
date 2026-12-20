@@ -16,6 +16,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
+import { useTeamPermission } from "@/hooks/use-team-permission";
 import {
   workflowStatusCreate,
   workflowStatusDelete,
@@ -126,17 +127,25 @@ function SortableStatusRow({
   );
 }
 
-export function WorkflowSettingsPanel({
-  teamId,
-  workflowId,
-  statuses,
-  queryKey,
-}: {
+type WorkflowSettingsPanelProps = {
   teamId: string;
   workflowId: string;
   statuses: WorkflowStatus[];
   queryKey: object;
-}) {
+};
+
+/** Column settings, shown only to members who can manage columns. */
+export function WorkflowSettingsPanel(props: WorkflowSettingsPanelProps) {
+  const canManageColumns = useTeamPermission("manageColumns");
+  return canManageColumns ? <WorkflowSettings {...props} /> : null;
+}
+
+function WorkflowSettings({
+  teamId,
+  workflowId,
+  statuses,
+  queryKey,
+}: WorkflowSettingsPanelProps) {
   const { user } = useAuthProvider();
   const queryClient = useQueryClient();
   const [localStatuses, setLocalStatuses] = useState<WorkflowStatus[]>(statuses);

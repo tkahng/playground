@@ -8,7 +8,6 @@ import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useOnboardingProgress } from "@/hooks/use-onboarding-progress";
 import { useProject } from "@/hooks/use-project";
 import { useTeam } from "@/hooks/use-team";
-import { useTeamPermission } from "@/hooks/use-team-permission";
 import {
   BOARD_COLUMN_LIMIT,
   boardTaskList,
@@ -41,8 +40,6 @@ export default function ProjectEdit() {
   const { user } = useAuthProvider();
   const { markStep } = useOnboardingProgress();
   const { team } = useTeam();
-  const canManageColumns = useTeamPermission("manageColumns");
-  const canEditProject = useTeamPermission("editProject");
 
   useEffect(() => {
     markStep("hasProject");
@@ -96,7 +93,8 @@ export default function ProjectEdit() {
   if (isProjectLoading || isWorkflowLoading) return <CenteredSpinner />;
   if (error) return <p>Error: {error.message}</p>;
   if (!project) return <p>Project not found</p>;
-  // A failed refresh keeps the columns that are already loaded.
+  // A failed refresh keeps the columns that are already loaded, so the board
+  // stays usable; only a first load that fails shows the error.
   if (workflowError && !workflowStatuses)
     return <p>Could not load the board: {workflowError.message}</p>;
   if (isTasksLoading) return <CenteredSpinner />;
@@ -115,7 +113,7 @@ export default function ProjectEdit() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">{project.name}</h1>
         <div className="flex items-center gap-2">
-          {canManageColumns && project.workflow_id && (
+          {project.workflow_id && (
             <WorkflowSettingsPanel
               teamId={project.team_id}
               workflowId={project.workflow_id}
@@ -123,17 +121,15 @@ export default function ProjectEdit() {
               queryKey={workflowQueryKey}
             />
           )}
-          {canEditProject && (
-            <ProjectEditDialog
-              project={{
-                description: project.description || "",
-                id: project.id,
-                name: project.name,
-                rank: project.rank,
-                status: project.status,
-              }}
-            />
-          )}
+          <ProjectEditDialog
+            project={{
+              description: project.description || "",
+              id: project.id,
+              name: project.name,
+              rank: project.rank,
+              status: project.status,
+            }}
+          />
         </div>
       </div>
       <div>{project.description}</div>

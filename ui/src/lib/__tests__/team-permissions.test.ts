@@ -8,7 +8,6 @@ const allowed: Record<TeamAction, Record<TeamMemberRole, boolean>> = {
   editProject: { owner: true, member: true, guest: false },
   deleteProject: { owner: true, member: true, guest: false },
   editTask: { owner: true, member: true, guest: false },
-  deleteTask: { owner: true, member: false, guest: false },
   manageColumns: { owner: true, member: false, guest: false },
   manageMembers: { owner: true, member: false, guest: false },
   inviteMember: { owner: true, member: false, guest: false },

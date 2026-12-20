@@ -111,8 +111,9 @@ function TeamNotification() {
         const status = await requestTicket();
         if (!active) return;
         accessInDoubt = status === 403;
-        // A 401 is an expired sign-in, or a membership that was replaced when
-        // the user joined the team again. One check per sign-in tells which.
+        // A 403 also comes when the user joined the team again and has a new
+        // membership, which the check saves. A 401 is an expired sign-in: check
+        // once per sign-in.
         if (!accessInDoubt && (status !== 401 || signInFailed)) return;
       }
       await checkAccess();

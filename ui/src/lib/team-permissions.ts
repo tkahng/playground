@@ -9,7 +9,6 @@ const rolesByAction = {
   deleteProject: ["owner", "member"],
   // Adding, moving and editing.
   editTask: ["owner", "member"],
-  deleteTask: ["owner"],
   manageColumns: ["owner"],
   manageMembers: ["owner"],
   inviteMember: ["owner"],
