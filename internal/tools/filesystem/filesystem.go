@@ -166,23 +166,40 @@ const binaryContentType = "application/octet-stream"
 // user can upload, so types that can run scripts when opened directly, such as
 // HTML, SVG and XML, must stay out of this list.
 var servedContentTypes = map[string]bool{
+	"image/apng":      true,
 	"image/avif":      true,
 	"image/bmp":       true,
 	"image/gif":       true,
 	"image/jpeg":      true,
 	"image/png":       true,
 	"image/webp":      true,
+	"audio/aac":       true,
 	"audio/aiff":      true,
+	"audio/flac":      true,
 	"audio/mpeg":      true,
-	"audio/wave":      true,
+	"audio/ogg":       true,
 	"audio/wav":       true,
+	"audio/x-m4a":     true,
 	"application/ogg": true,
-	"video/avi":       true,
 	"video/mp4":       true,
+	"video/ogg":       true,
 	"video/quicktime": true,
 	"video/webm":      true,
+	"video/x-m4v":     true,
+	"video/x-msvideo": true,
 	"application/pdf": true,
 	"text/plain":      true,
+}
+
+// detectContentType returns the type and usual extension of the content. The file
+// name is not used, because the uploader controls it.
+func detectContentType(b []byte) (string, string) {
+	mt := mimetype.Detect(b)
+	if mt.Is(binaryContentType) {
+		// The standard library knows a few files that mimetype does not.
+		return http.DetectContentType(b), mt.Extension()
+	}
+	return mt.String(), mt.Extension()
 }
 
 // servedContentType returns the type to store an upload with. Types that are not
@@ -201,16 +218,15 @@ func (fs *S3FileSystem) PutFileFromBytes(ctx context.Context, b []byte, name str
 	if size == 0 {
 		return nil, errors.New("cannot create an empty file")
 	}
-	mimeType := http.DetectContentType(b)
+	detected, detectedExt := detectContentType(b)
+	mimeType := servedContentType(detected)
 	ext := path.Ext(name)
 	if ext == "" {
-		mt := mimetype.Detect(b)
-		ext = mt.Extension()
-		mimeType = mt.String()
+		ext = detectedExt
 	}
 	key := "media/" + id.String() + ext
 
-	err := fs.PutFile(ctx, fs.cfg.BucketName, key, servedContentType(mimeType), bytes.NewReader(b))
+	err := fs.PutFile(ctx, fs.cfg.BucketName, key, mimeType, bytes.NewReader(b))
 	if err != nil {
 		return nil, err
 	}

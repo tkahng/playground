@@ -144,6 +144,8 @@ func TestFilesystem_ServedContentType(t *testing.T) {
 		svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`)
 		xmlSvg := append([]byte(`<?xml version="1.0"?>`), svg...)
 
+		pad := func(header string) []byte { return append([]byte(header), make([]byte, 64)...) }
+
 		tests := []struct {
 			name     string
 			filename string
@@ -159,7 +161,21 @@ func TestFilesystem_ServedContentType(t *testing.T) {
 			{"html without extension", "page", html, binary},
 			{"html named as image", "image.png", html, binary},
 			{"svg without extension", "icon", svg, binary},
+			{"svg", "icon.svg", svg, binary},
+			{"svg named as image", "image.png", svg, binary},
 			{"svg with xml header", "icon.svg", xmlSvg, binary},
+			// Browsers show text/plain as text, so markup in it does not run.
+			{"markup seen as text", "page.html", []byte("<img src=x onerror=alert(1)>"), "text/plain; charset=utf-8"},
+			{"avif", "a.avif", pad("\x00\x00\x00\x1cftypavif\x00\x00\x00\x00avifmif1miaf"), "image/avif"},
+			{"avif without extension", "a", pad("\x00\x00\x00\x1cftypavif\x00\x00\x00\x00avifmif1miaf"), "image/avif"},
+			{"bmp", "a.bmp", pad("BM"), "image/bmp"},
+			{"mov", "a.mov", pad("\x00\x00\x00\x14ftypqt  \x00\x00\x00\x00qt  "), "video/quicktime"},
+			{"mp4", "a.mp4", pad("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2"), "video/mp4"},
+			{"avi", "a.avi", pad("RIFF\x40\x00\x00\x00AVI LIST"), "video/x-msvideo"},
+			{"avi without extension", "a", pad("RIFF\x40\x00\x00\x00AVI LIST"), "video/x-msvideo"},
+			{"wav", "a.wav", pad("RIFF\x40\x00\x00\x00WAVEfmt "), "audio/wav"},
+			{"mp3 with tag", "a.mp3", pad("ID3\x03\x00\x00\x00\x00\x00\x00"), "audio/mpeg"},
+			{"mp3 without tag", "a.mp3", pad("\xff\xfb\x90\x00"), "audio/mpeg"},
 			{"unknown", "data.bin", []byte{0, 1, 2, 3}, binary},
 		}
 
@@ -188,12 +204,14 @@ func TestFilesystem_ServedContentType(t *testing.T) {
 				dto, err := fs.PutFileFromBytes(ctx, tt.content, tt.filename)
 				require.NoError(t, err)
 				assert.Equal(t, tt.want, servedType(t, dto.PublicURL))
+				assert.Equal(t, tt.want, dto.MimeType, "saved type should match the served type")
 			})
 			t.Run(tt.name+" from url", func(t *testing.T) {
 				query := url.Values{"case": {tt.name}}.Encode()
 				dto, err := fs.PutNewFileFromURL(ctx, source.URL+"/"+tt.filename+"?"+query)
 				require.NoError(t, err)
 				assert.Equal(t, tt.want, servedType(t, dto.PublicURL))
+				assert.Equal(t, tt.want, dto.MimeType, "saved type should match the served type")
 			})
 		}
 	})
