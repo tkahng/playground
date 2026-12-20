@@ -9,6 +9,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"syscall"
 	"testing"
 
 	"github.com/google/uuid"
@@ -42,6 +44,19 @@ func buildMultipart(t testing.TB, fieldName, filename string, content []byte) (*
 	require.NoError(t, err)
 	require.NoError(t, w.Close())
 	return buf, w.FormDataContentType()
+}
+
+// openDeletedFiles counts files of at least minSize bytes that this process
+// still holds open after they were deleted. Their disk space is not freed.
+func openDeletedFiles(minSize int64) int {
+	count := 0
+	for fd := range 1024 {
+		var st syscall.Stat_t
+		if syscall.Fstat(fd, &st) == nil && st.Nlink == 0 && st.Size >= minSize {
+			count++
+		}
+	}
+	return count
 }
 
 // buildMedium constructs a Medium model from a filesystem FileDto and a user ID.
@@ -134,6 +149,8 @@ func TestApi_UploadMedia_Unauthenticated(t *testing.T) {
 
 func TestApi_UploadMedia_SizeLimit(t *testing.T) {
 	// Does not require a real MinIO — the size check fires before any S3 call.
+	tempDir := t.TempDir()
+	t.Setenv("TMPDIR", tempDir)
 	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
@@ -143,6 +160,7 @@ func TestApi_UploadMedia_SizeLimit(t *testing.T) {
 		// 51 MB — one byte over the 50 MB limit.
 		oversize := make([]byte, 51*1024*1024)
 		body, ct := buildMultipart(t, "files", "big.bin", oversize)
+		hugeBody, hugeCt := buildMultipart(t, "files", "huge.bin", make([]byte, 101*1024*1024))
 
 		tests := []apis.ApiScenario{
 			{
@@ -155,6 +173,24 @@ func TestApi_UploadMedia_SizeLimit(t *testing.T) {
 				TestAppFactory:  func(t testing.TB) *apis.TestApi { return testApi },
 				BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 					scenario.Headers = []string{header, "Content-Type: " + ct}
+				},
+				AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
+					leftover, err := filepath.Glob(filepath.Join(tempDir, "multipart-*"))
+					require.NoError(t, err)
+					assert.Empty(t, leftover)
+					assert.Zero(t, openDeletedFiles(int64(len(oversize))), "uploaded file was not closed")
+				},
+			},
+			{
+				Name:            "request over 100 MB is rejected with 413 before the file check",
+				Method:          http.MethodPost,
+				URL:             "/media",
+				Body:            hugeBody,
+				ExpectedStatus:  http.StatusRequestEntityTooLarge,
+				ExpectedContent: []string{"request body is too large", "104857600"},
+				TestAppFactory:  func(t testing.TB) *apis.TestApi { return testApi },
+				BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
+					scenario.Headers = []string{header, "Content-Type: " + hugeCt}
 				},
 			},
 		}

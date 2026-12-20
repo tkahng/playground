@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/tkahng/playground/internal/middleware/humamiddleware"
 	"github.com/tkahng/playground/internal/shared"
 )
 
@@ -22,7 +23,9 @@ func bindMediaApi(appApi *Api) {
 			Security: []map[string][]string{{
 				shared.BearerAuthSecurityKey: {},
 			}},
-			Errors: []int{http.StatusUnauthorized, http.StatusBadRequest, http.StatusInternalServerError},
+			Errors:       []int{http.StatusUnauthorized, http.StatusBadRequest, http.StatusInternalServerError},
+			MaxBodyBytes: maxUploadRequestBytes,
+			Middlewares:  huma.Middlewares{humamiddleware.RemoveMultipartFiles},
 		},
 		appApi.UploadMedia,
 	)

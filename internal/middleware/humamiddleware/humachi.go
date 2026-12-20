@@ -1,6 +1,7 @@
 package humamiddleware
 
 import (
+	"log/slog"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -40,4 +41,21 @@ func HumaOperationSecurityMiddleware() func(ctx huma.Context, next func(huma.Con
 		ctx = humachi.NewContext(ctx.Operation(), r, w)
 		next(ctx)
 	}
+}
+
+// RemoveMultipartFiles deletes the temp files of a parsed multipart form once
+// the operation is done. net/http only cleans up the original request, not the
+// copies our middlewares make with WithContext. Set it on the operation itself
+// so it sees the same request that huma parses.
+func RemoveMultipartFiles(ctx huma.Context, next func(huma.Context)) {
+	r, _ := humachi.Unwrap(ctx)
+	defer func() {
+		if r.MultipartForm == nil {
+			return
+		}
+		if err := r.MultipartForm.RemoveAll(); err != nil {
+			slog.ErrorContext(r.Context(), "failed to remove multipart temp files", slog.Any("error", err))
+		}
+	}()
+	next(ctx)
 }
