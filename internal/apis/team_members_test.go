@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -592,10 +593,10 @@ func TestApi_UpdateTeamMember(t *testing.T) {
 func TestApi_DeactivateTeamMember(t *testing.T) {
 	tests := []apis.ApiScenario{
 		{
-			Name:           "fail: unknown error from payment client. rollback everything.",
+			Name:           "success: seats are updated later if stripe fails",
 			Method:         http.MethodDelete,
 			URL:            "/team-members/{team-member-id}",
-			ExpectedStatus: http.StatusInternalServerError,
+			ExpectedStatus: http.StatusNoContent,
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 				core.CreateProductsAndPrices(t, app)
 				team1Owner1 := CreateTeamAndOwner(t, app)
@@ -609,12 +610,9 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 				header := core.CreateTokenHeader(t, app, team1Owner1.User.Email)
 				scenario.Headers = append(scenario.Headers, header)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
-				paymentClient.UpdateItemQuantityFunc = func(itemId string, count int64) (*stripe.SubscriptionItem, error) {
+				paymentClient.UpdateItemQuantityFunc = func(_ context.Context, itemId string, count int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
 					return nil, errors.New("unknown error")
 				}
-			},
-			ExpectedContent: []string{
-				"unknown error",
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				ctx := t.Context()
@@ -628,6 +626,14 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 					return false
 				})
 				assert.Nil(t, item)
+				runTeamSeatsJobs(t, app)
+				paymentClient.UpdateItemQuantityFunc = nil
+				runTeamSeatsJobs(t, app)
+				item = paymentClient.GetUpdateSubscriptionInput(func(si *stripe.SubscriptionItem) bool {
+					return si.ID == sub.ItemID
+				})
+				require.NotNil(t, item)
+				assert.Equal(t, int64(1), item.Quantity)
 				count := repository.MustCountAllCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"team_id": map[string]any{
 						"_eq": team1Member1.Team.ID,
@@ -636,14 +642,14 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 						"_eq": true,
 					},
 				})
-				assert.Equal(t, int64(2), count)
+				assert.Equal(t, int64(1), count)
 				member := repository.MustFindOneCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"id": map[string]any{
 						"_eq": team1Member1.Member.ID,
 					},
 				})
-				assert.Equal(t, true, member.Active)
-				assert.NotNil(t, member.UserID)
+				assert.Equal(t, false, member.Active)
+				assert.Nil(t, member.UserID)
 			},
 		},
 		{
@@ -666,6 +672,7 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				ctx := t.Context()
+				runTeamSeatsJobs(t, app)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
 				sub := scenario.Store.Get("subscription").(*models.StripeSubscription)
 				team1Member1 := scenario.Store.Get("team1Member1").(*models.TeamInfoModel)
@@ -752,10 +759,10 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 func TestApi_LeaveTeam(t *testing.T) {
 	tests := []apis.ApiScenario{
 		{
-			Name:           "fail: unknown error from payment client. rollback everything.",
+			Name:           "success: seats are updated later if stripe fails",
 			Method:         http.MethodDelete,
 			URL:            "/team/{team-id}/leave",
-			ExpectedStatus: http.StatusInternalServerError,
+			ExpectedStatus: http.StatusNoContent,
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 				core.CreateProductsAndPrices(t, app)
 				team1Owner1 := CreateTeamAndOwner(t, app)
@@ -769,12 +776,9 @@ func TestApi_LeaveTeam(t *testing.T) {
 				header := core.CreateTokenHeader(t, app, team1Member1.User.Email)
 				scenario.Headers = append(scenario.Headers, header)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
-				paymentClient.UpdateItemQuantityFunc = func(itemId string, count int64) (*stripe.SubscriptionItem, error) {
+				paymentClient.UpdateItemQuantityFunc = func(_ context.Context, itemId string, count int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
 					return nil, errors.New("unknown error")
 				}
-			},
-			ExpectedContent: []string{
-				"unknown error",
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				ctx := t.Context()
@@ -788,6 +792,14 @@ func TestApi_LeaveTeam(t *testing.T) {
 					return false
 				})
 				assert.Nil(t, item)
+				runTeamSeatsJobs(t, app)
+				paymentClient.UpdateItemQuantityFunc = nil
+				runTeamSeatsJobs(t, app)
+				item = paymentClient.GetUpdateSubscriptionInput(func(si *stripe.SubscriptionItem) bool {
+					return si.ID == sub.ItemID
+				})
+				require.NotNil(t, item)
+				assert.Equal(t, int64(1), item.Quantity)
 				count := repository.MustCountAllCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"team_id": map[string]any{
 						"_eq": team1Member1.Team.ID,
@@ -796,14 +808,14 @@ func TestApi_LeaveTeam(t *testing.T) {
 						"_eq": true,
 					},
 				})
-				assert.Equal(t, int64(2), count)
+				assert.Equal(t, int64(1), count)
 				member := repository.MustFindOneCtx(t, ctx, repository.TeamMember, app.Db(), &map[string]any{
 					"id": map[string]any{
 						"_eq": team1Member1.Member.ID,
 					},
 				})
-				assert.Equal(t, true, member.Active)
-				assert.NotNil(t, member.UserID)
+				assert.Equal(t, false, member.Active)
+				assert.Nil(t, member.UserID)
 			},
 		},
 		{
@@ -826,6 +838,7 @@ func TestApi_LeaveTeam(t *testing.T) {
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				ctx := t.Context()
+				runTeamSeatsJobs(t, app)
 				paymentClient := core.ExtractTestPaymentClient(t, app)
 				sub := scenario.Store.Get("subscription").(*models.StripeSubscription)
 				team1Member1 := scenario.Store.Get("team1Member1").(*models.TeamInfoModel)
@@ -1087,4 +1100,192 @@ func TestApi_ReassignBillingAccess_Success_AssignToOwner(t *testing.T) {
 		}
 		testScenario.Test(t)
 	})
+}
+
+// runTeamSeatsJobs runs each waiting seat job once, without its retry delay.
+func runTeamSeatsJobs(t testing.TB, app *core.BaseApp) {
+	t.Helper()
+	ctx := t.Context()
+	waiting, err := database.Exec(ctx, app.Db(), "UPDATE app.jobs SET run_after = 'epoch' WHERE kind = 'team_seats_job' AND status = 'pending'")
+	require.NoError(t, err)
+	for range waiting {
+		require.NoError(t, app.JobManager().PollOnce(ctx))
+	}
+}
+
+func TestApi_DeactivateTeamMember_FailedSaveLeavesNoSeatJob(t *testing.T) {
+	// Separate connections, so a job saved outside the transaction would stay.
+	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		app := testApi.App
+		core.CreateProductsAndPrices(t, app)
+		owner := CreateTeamAndOwner(t, app)
+		member := CreateTeamMember(t, app, &owner.Team)
+		// Fails when the transaction commits, after the job is queued.
+		_, err := db.Exec(ctx, `
+			CREATE FUNCTION fail_save() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'save failed'; END $$;
+			CREATE CONSTRAINT TRIGGER fail_save AFTER UPDATE ON org.team_members
+				DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION fail_save();
+		`)
+		require.NoError(t, err)
+
+		resp := testApi.TestApi.Delete(fmt.Sprintf("/team-members/%s", member.Member.ID), core.CreateTokenHeader(t, app, owner.User.Email))
+
+		assert.Equal(t, http.StatusInternalServerError, resp.Code, resp.Body.String())
+		assert.True(t, findMember(t, ctx, db, member.Member.ID).Active)
+		var jobCount int
+		require.NoError(t, db.QueryRow(ctx, "SELECT count(*) FROM app.jobs WHERE kind = 'team_seats_job'").Scan(&jobCount))
+		assert.Zero(t, jobCount)
+	})
+}
+
+func findMember(t *testing.T, ctx context.Context, db database.Dbx, id uuid.UUID) *models.TeamMember {
+	t.Helper()
+	return repository.MustFindOneCtx(t, ctx, repository.TeamMember, db, &map[string]any{"id": map[string]any{"_eq": id}})
+}
+
+// TestApi_MemberChange_DuringRemoval removes the member after the request has read them and
+// before it locks them.
+func TestApi_MemberChange_DuringRemoval(t *testing.T) {
+	tests := []struct {
+		name       string
+		url        string
+		body       any
+		wantStatus int
+		wantError  string
+	}{
+		{
+			name:       "role change",
+			url:        "/team-members/%s",
+			body:       apis.UpdateTeamMemberDto{Role: apis.TeamMemberRoleGuest},
+			wantStatus: http.StatusConflict,
+			wantError:  "no longer in the team",
+		},
+		{
+			name:       "billing reassignment",
+			url:        "/team-members/%s/reassign-billing-access",
+			wantStatus: http.StatusBadRequest,
+			wantError:  "member to assign is not active",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+				testApi := apis.SetupApi(t, ctx, db)
+				app := testApi.App
+				core.CreateProductsAndPrices(t, app)
+				owner := CreateTeamAndOwner(t, app)
+				member := CreateTeamMember(t, app, &owner.Team, core.TeamWithRole(models.TeamMemberRoleOwner), core.TeamWithBilling(false))
+				args := []any{core.CreateTokenHeader(t, app, owner.User.Email)}
+				if tt.body != nil {
+					args = append(args, tt.body)
+				}
+				teamMembers := core.ExtractAdapterDecorator(t, app).TeamMemberFunc
+				teamMembers.LockTeamMembersFunc = func(txCtx context.Context, ids ...uuid.UUID) error {
+					if _, err := db.Exec(ctx, "UPDATE org.team_members SET active = false, user_id = NULL WHERE id = $1", member.Member.ID); err != nil {
+						return err
+					}
+					return teamMembers.Delegate.LockTeamMembers(txCtx, ids...)
+				}
+
+				resp := testApi.TestApi.Put(fmt.Sprintf(tt.url, member.Member.ID), args...)
+
+				assert.Equal(t, tt.wantStatus, resp.Code, resp.Body.String())
+				assert.Contains(t, resp.Body.String(), tt.wantError)
+				removed := findMember(t, ctx, db, member.Member.ID)
+				assert.False(t, removed.Active)
+				assert.Nil(t, removed.UserID)
+				assert.Equal(t, models.TeamMemberRoleOwner, removed.Role)
+				assert.False(t, removed.HasBillingAccess)
+				assert.True(t, findMember(t, ctx, db, owner.Member.ID).HasBillingAccess)
+			})
+		})
+	}
+}
+
+// TestApi_BillingReassignment_DuringMemberChange starts a second request while the first one is
+// handing billing to another owner. Both requests have read the members before the handover.
+func TestApi_BillingReassignment_DuringMemberChange(t *testing.T) {
+	const managesBilling = "This person manages billing"
+	tests := []struct {
+		name string
+		// call sends the second request. from has billing access, to is receiving it, and
+		// other is a third owner.
+		call       func(t *testing.T, api *apis.TestApi, from, to, other *models.TeamInfoModel) *httptest.ResponseRecorder
+		wantStatus int
+		wantError  string
+	}{
+		{
+			name: "new billing owner is removed",
+			call: func(t *testing.T, api *apis.TestApi, _, to, other *models.TeamInfoModel) *httptest.ResponseRecorder {
+				return api.TestApi.Delete(fmt.Sprintf("/team-members/%s", to.Member.ID), core.CreateTokenHeader(t, api.App, other.User.Email))
+			},
+			wantStatus: http.StatusBadRequest,
+			wantError:  managesBilling,
+		},
+		{
+			name: "new billing owner leaves",
+			call: func(t *testing.T, api *apis.TestApi, _, to, _ *models.TeamInfoModel) *httptest.ResponseRecorder {
+				return api.TestApi.Delete(fmt.Sprintf("/team/%s/leave", to.Team.ID), core.CreateTokenHeader(t, api.App, to.User.Email))
+			},
+			wantStatus: http.StatusBadRequest,
+			wantError:  managesBilling,
+		},
+		{
+			name: "new billing owner is demoted",
+			call: func(t *testing.T, api *apis.TestApi, _, to, other *models.TeamInfoModel) *httptest.ResponseRecorder {
+				return api.TestApi.Put(fmt.Sprintf("/team-members/%s", to.Member.ID), core.CreateTokenHeader(t, api.App, other.User.Email),
+					apis.UpdateTeamMemberDto{Role: apis.TeamMemberRoleMember})
+			},
+			wantStatus: http.StatusBadRequest,
+			wantError:  managesBilling,
+		},
+		{
+			name: "billing is handed to someone else too",
+			call: func(t *testing.T, api *apis.TestApi, from, _, other *models.TeamInfoModel) *httptest.ResponseRecorder {
+				return api.TestApi.Put(fmt.Sprintf("/team-members/%s/reassign-billing-access", other.Member.ID), core.CreateTokenHeader(t, api.App, from.User.Email))
+			},
+			wantStatus: http.StatusConflict,
+			wantError:  "You no longer manage billing",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+				testApi := apis.SetupApi(t, ctx, db)
+				app := testApi.App
+				core.CreateProductsAndPrices(t, app)
+				from := CreateTeamAndOwner(t, app)
+				asOwner := []core.TeamOptionFunc{core.TeamWithRole(models.TeamMemberRoleOwner), core.TeamWithBilling(false)}
+				to := CreateTeamMember(t, app, &from.Team, asOwner...)
+				other := CreateTeamMember(t, app, &from.Team, asOwner...)
+				header := core.CreateTokenHeader(t, app, from.User.Email)
+				second := make(chan *httptest.ResponseRecorder, 1)
+				// Runs near the end of the handover, before it commits.
+				core.ExtractTestPaymentClient(t, app).UpdateCustomerFunc = func(string, *stripe.CustomerParams) (*stripe.Customer, error) {
+					go func() { second <- tt.call(t, testApi, from, to, other) }()
+					select {
+					case resp := <-second:
+						t.Errorf("second request did not wait: %d %s", resp.Code, resp.Body.String())
+						second <- resp
+					case <-time.After(500 * time.Millisecond):
+					}
+					return nil, nil
+				}
+
+				first := testApi.TestApi.Put(fmt.Sprintf("/team-members/%s/reassign-billing-access", to.Member.ID), header)
+				resp := <-second
+
+				assert.Equal(t, http.StatusNoContent, first.Code, first.Body.String())
+				assert.Equal(t, tt.wantStatus, resp.Code, resp.Body.String())
+				assert.Contains(t, resp.Body.String(), tt.wantError)
+				assert.False(t, findMember(t, ctx, db, from.Member.ID).HasBillingAccess)
+				assert.False(t, findMember(t, ctx, db, other.Member.ID).HasBillingAccess)
+				newOwner := findMember(t, ctx, db, to.Member.ID)
+				assert.True(t, newOwner.HasBillingAccess)
+				assert.True(t, newOwner.Active)
+				assert.Equal(t, models.TeamMemberRoleOwner, newOwner.Role)
+			})
+		})
+	}
 }

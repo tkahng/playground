@@ -34,23 +34,20 @@ type TeamInvitationService interface {
 var _ TeamInvitationService = (*InvitationService)(nil)
 
 type InvitationService struct {
-	adapter        stores.StorageAdapterInterface
-	settings       conf.EnvConfig
-	jobService     JobService
-	paymentService PaymentService
+	adapter    stores.StorageAdapterInterface
+	settings   conf.EnvConfig
+	jobService JobService
 }
 
 func NewInvitationService(
 	adapter stores.StorageAdapterInterface,
 	settings conf.EnvConfig,
 	jobService JobService,
-	paymentService PaymentService,
 ) TeamInvitationService {
 	return &InvitationService{
-		settings:       settings,
-		adapter:        adapter,
-		jobService:     jobService,
-		paymentService: paymentService,
+		settings:   settings,
+		adapter:    adapter,
+		jobService: jobService,
 	}
 }
 
@@ -144,7 +141,7 @@ func (i *InvitationService) AcceptInvitation(ctx2 context.Context, userId uuid.U
 		if err != nil {
 			return err
 		}
-		err = i.paymentService.VerifyAndUpdateTeamSubscriptionQuantity(txCtx, teamMember.TeamID)
+		err = i.jobService.EnqueueTeamSeatsJob(txCtx, &workers.TeamSeatsJobArgs{TeamID: teamMember.TeamID})
 		if err != nil {
 			return err
 		}

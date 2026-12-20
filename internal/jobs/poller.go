@@ -59,6 +59,10 @@ func WithSize(size int) PollerOptsFunc {
 	}
 }
 
+// saveTimeout limits saving a job's result. It is separate from the job's own limit, so a job
+// that used up all its time is still retried.
+const saveTimeout = 10 * time.Second
+
 type Poller interface {
 	Run(ctx context.Context) error
 	PollOnce(ctx context.Context) error
@@ -111,6 +115,9 @@ func (p *DbPoller) PollOnce(ctx context.Context) error {
 
 	var claimedJobs []*models.JobRow
 	err := p.Store.RunInTx(firstCancelCtx, func(js JobStore) error {
+		if err := js.ReleaseStuckJobs(firstCancelCtx); err != nil {
+			return fmt.Errorf("release stuck jobs: %w", err)
+		}
 		jobs, err := js.ClaimPendingJobs(firstCancelCtx, p.opts.Size)
 		if err != nil {
 			return fmt.Errorf("claim jobs: %w", err)
@@ -140,23 +147,26 @@ func (p *DbPoller) PollOnce(ctx context.Context) error {
 
 			dispatchErr := p.Dispatcher.Dispatch(jobTimeoutCtx, job)
 
+			saveCtx, cancelSave := context.WithTimeout(context.WithoutCancel(gctx), saveTimeout)
+			defer cancelSave()
+
 			// Use new transaction to mark result
-			markErr := p.Store.RunInTx(jobTimeoutCtx, func(js JobStore) error {
+			markErr := p.Store.RunInTx(saveCtx, func(js JobStore) error {
 				if dispatchErr != nil {
-					slog.ErrorContext(jobTimeoutCtx, "job failed", "error", dispatchErr, "job_id", job.ID.String())
+					slog.ErrorContext(saveCtx, "job failed", "error", dispatchErr, "job_id", job.ID.String())
 
 					if job.Attempts >= job.MaxAttempts {
-						return js.MarkFailed(jobTimeoutCtx, job.ID, dispatchErr.Error())
+						return js.MarkFailed(saveCtx, job.ID, dispatchErr.Error())
 					}
 					// Reschedule with exponential backoff
 					delay := time.Duration(math.Pow(2, float64(job.Attempts))) * time.Second
-					return js.RescheduleJob(jobTimeoutCtx, job.ID, delay)
+					return js.RescheduleJob(saveCtx, job.ID, delay)
 				}
 
-				return js.MarkDone(jobTimeoutCtx, job.ID)
+				return js.MarkDone(saveCtx, job.ID)
 			})
 			if markErr != nil {
-				slog.ErrorContext(jobTimeoutCtx, "error updating job status", "error", markErr, "job_id", job.ID.String())
+				slog.ErrorContext(saveCtx, "error updating job status", "error", markErr, "job_id", job.ID.String())
 			}
 
 			return nil // always return nil to allow others to proceed

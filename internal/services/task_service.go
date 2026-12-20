@@ -33,7 +33,6 @@ type TaskService interface {
 
 	// CreateTaskWithChildren(ctx context.Context, teamID uuid.UUID, projectID uuid.UUID, memberID uuid.UUID, input *shared.CreateTaskWithChildrenDTO) (*models.Task, error)
 	UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error
-	CalculateNewPosition(ctx context.Context, groupID uuid.UUID, status models.TaskStatus, targetIndex int64, excludeID uuid.UUID) (float64, error)
 	ValidateTaskReferences(ctx context.Context, teamID uuid.UUID, projectID uuid.UUID, currentTaskID *uuid.UUID, assigneeID *uuid.UUID, reporterID *uuid.UUID, parentID *uuid.UUID) error
 }
 type taskService struct {
@@ -144,47 +143,6 @@ type UpdateTaskDto struct {
 
 func (s *taskService) UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error {
 	return s.adapter.Task().UpdateTaskRankStatus(ctx, taskID, position, status, workflowStatusID)
-}
-
-func (s *taskService) CalculateNewPosition(ctx context.Context, groupID uuid.UUID, status models.TaskStatus, targetIndex int64, excludeID uuid.UUID) (float64, error) {
-	count, err := s.adapter.Task().CountItems(ctx, groupID, status, excludeID)
-	if err != nil {
-		return 0, fmt.Errorf("failed to count items: %w", err)
-	}
-
-	if count == 0 {
-		return 1000.0, nil
-	}
-
-	if targetIndex <= 0 {
-		// Insert at beginning
-		firstPos, err := s.adapter.Task().GetTaskFirstPosition(ctx, groupID, status, excludeID)
-		if err != nil {
-			return 0, fmt.Errorf("failed to get first rank: %w", err)
-		}
-		return firstPos - 1000.0, nil
-	}
-
-	if targetIndex >= count {
-		// Insert at end
-		lastPos, err := s.adapter.Task().GetTaskLastPosition(ctx, groupID, status, excludeID)
-		if err != nil {
-			return 0, fmt.Errorf("failed to get last rank: %w", err)
-		}
-		return lastPos + 1000.0, nil
-	}
-
-	// Insert between two ranks
-	ranks, err := s.adapter.Task().GetTaskPositions(ctx, groupID, status, excludeID, targetIndex-1)
-	if err != nil {
-		return 0, fmt.Errorf("failed to get ranks: %w", err)
-	}
-
-	if len(ranks) < 2 {
-		return 0, fmt.Errorf("insufficient ranks returned")
-	}
-
-	return (ranks[0] + ranks[1]) / 2.0, nil
 }
 
 // // CreateTaskWithChildren implements TaskService.

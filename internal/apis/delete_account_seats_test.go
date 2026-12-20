@@ -56,7 +56,7 @@ func TestApi_DeleteAccount_FreesTeamSeats(t *testing.T) {
 						}
 					}
 					sent := map[string]int64{}
-					core.ExtractTestPaymentClient(t, app).UpdateItemQuantityFunc = func(itemId string, count int64) (*stripe.SubscriptionItem, error) {
+					core.ExtractTestPaymentClient(t, app).UpdateItemQuantityFunc = func(_ context.Context, itemId string, count int64, _ models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
 						if stripeFails {
 							return nil, errors.New("stripe unavailable")
 						}
@@ -73,13 +73,11 @@ func TestApi_DeleteAccount_FreesTeamSeats(t *testing.T) {
 					require.NoError(t, err)
 					found, err := app.Adapter().User().FindUserByID(ctx, user.User.ID)
 					require.NoError(t, err)
-					if stripeFails {
-						assert.Equal(t, http.StatusInternalServerError, resp.Code, resp.Body.String())
-						assert.Equal(t, int64(24), members)
-						assert.NotNil(t, found)
-						return
-					}
 					assert.Equal(t, http.StatusNoContent, resp.Code, resp.Body.String())
+					assert.Empty(t, sent, "stripe is called by the job, not by the request")
+					runTeamSeatsJobs(t, app)
+					stripeFails = false
+					runTeamSeatsJobs(t, app)
 					assert.Equal(t, map[string]int64{"item_0": 1, "item_1": 1}, sent)
 					assert.Equal(t, int64(12), members)
 					assert.Nil(t, found)

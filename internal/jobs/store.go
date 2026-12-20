@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,10 +31,14 @@ type Enqueuer interface {
 
 const maxBatchSize = 1000
 
+// stuckAfter is well above the poller's 30 second limit per job, so running jobs are left alone.
+const stuckAfter = 5 * time.Minute
+
 type JobStore interface {
 	SaveJob(ctx context.Context, args *EnqueueParams) error
 	SaveManyJobs(ctx context.Context, jobs ...*EnqueueParams) error
 	ClaimPendingJobs(ctx context.Context, limit int) ([]*models.JobRow, error)
+	ReleaseStuckJobs(ctx context.Context) error
 	MarkDone(ctx context.Context, id uuid.UUID) error
 	MarkFailed(ctx context.Context, id uuid.UUID, reason string) error
 	RescheduleJob(ctx context.Context, id uuid.UUID, delay time.Duration) error
@@ -210,6 +215,25 @@ func (s *DbJobStore) ClaimPendingJobs(ctx context.Context, limit int) ([]*models
 		jobs = append(jobs, &row)
 	}
 	return jobs, rows.Err()
+}
+
+// ReleaseStuckJobs puts jobs back in the queue when the app stopped while running them. A
+// job with no attempts left fails instead, so one that crashes the app can't loop forever.
+func (s *DbJobStore) ReleaseStuckJobs(ctx context.Context) error {
+	released, err := database.Exec(ctx, s.db, `
+		UPDATE app.jobs SET
+			status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'pending' END::app.job_status,
+			last_error = 'interrupted while running',
+			updated_at = clock_timestamp()
+		WHERE status = 'processing' AND updated_at < clock_timestamp() - $1::interval
+	`, stuckAfter)
+	if err != nil {
+		return err
+	}
+	if released > 0 {
+		slog.WarnContext(ctx, "released stuck jobs", slog.Int64("count", released))
+	}
+	return nil
 }
 
 func (s *DbJobStore) MarkDone(ctx context.Context, id uuid.UUID) error {

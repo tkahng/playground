@@ -108,6 +108,7 @@ func (a *Assembler) registerWorkers(app *BaseApp) {
 		app.RpsGame(),
 		app.Adapter(),
 		app.PlayerNotificationPublisher(),
+		app.Payment(),
 	)
 }
 
@@ -169,8 +170,8 @@ func (a *Assembler) setIntegrationServices(app *BaseApp) {
 
 	client := app.paymentClient
 	app.payment = services.NewPaymentService(client, adapter, app.ledger)
-	app.teamInvitation = services.NewInvitationService(adapter, *cfg, jobService, app.payment)
-	app.user = services.NewUserService(adapter, app.team, app.payment)
+	app.teamInvitation = services.NewInvitationService(adapter, *cfg, jobService)
+	app.user = services.NewUserService(adapter, app.team, jobService)
 
 	app.auth = auth.NewAuthService(cfg, logger, adapter, hashService, jwtService, tokenService, jobService, enc)
 }
