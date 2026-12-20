@@ -1,24 +1,11 @@
 package stores
 
 import (
-	"cmp"
-	"slices"
-
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/models"
 )
 
 const taskRankGap = 1000
-
-// compareTaskRank orders the tasks of a board column. New tasks can share a rank,
-// so the creation time and ID decide between them.
-func compareTaskRank(a, b *models.Task) int {
-	return cmp.Or(
-		cmp.Compare(a.Rank, b.Rank),
-		a.CreatedAt.Compare(b.CreatedAt),
-		slices.Compare(a.ID[:], b.ID[:]),
-	)
-}
 
 // ranksForMove returns the ranks to save so that the task ends up at the given
 // position among others, the column's other tasks in order. Usually that is only

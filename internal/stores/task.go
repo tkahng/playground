@@ -691,6 +691,15 @@ func (s *DbTaskStore) CreateTask(ctx context.Context, task *models.Task) (*model
 	}
 	task.Status = status
 	task.WorkflowStatusID = workflowStatusID
+	if task.Rank == 0 { // not sent
+		column, err := s.listColumnTasks(ctx, task.ProjectID, status, workflowStatusID)
+		if err != nil {
+			return nil, err
+		}
+		if len(column) > 0 {
+			task.Rank = column[len(column)-1].Rank + taskRankGap
+		}
+	}
 	return repository.Task.PostOne(ctx, s.db, task)
 }
 
@@ -977,25 +986,16 @@ func ListTasksOrderByFunc(input *TaskFilter) *map[string]string {
 
 // ListTasks implements AdminCrudActions.
 func (s *DbTaskStore) ListTasks(ctx context.Context, input *TaskFilter) ([]*models.Task, error) {
-	iimit, offset := pagination(input)
-	order := ListTasksOrderByFunc(input)
-	where := s.taskWhere(input)
-	data, err := repository.Task.Get(
+	limit, offset := pagination(input)
+	return repository.Task.GetWithOptions(
 		ctx,
 		s.db,
-		where,
-		order,
-		&iimit,
-		&offset,
+		repository.WithWhere(s.taskWhere(input)),
+		repository.WithOrder(ListTasksOrderByFunc(input)),
+		repository.WithTieBreaker("id"),
+		repository.WithLimit(limit),
+		repository.WithOffset(offset),
 	)
-	if err != nil {
-		return nil, err
-	}
-	// Show equal ranks in the order that moving a task assumes.
-	if sortBy, sortOrder := input.Sort(); sortBy == "rank" && strings.EqualFold(sortOrder, "asc") {
-		slices.SortFunc(data, compareTaskRank)
-	}
-	return data, nil
 }
 
 // CountTasks implements AdminCrudActions.
@@ -1553,23 +1553,21 @@ func (s *DbTaskStore) remapTaskWorkflowStatuses(ctx context.Context, taskProject
 	return err
 }
 
-// listOtherColumnTasks returns the other tasks of a board column in order.
-func (s *DbTaskStore) listOtherColumnTasks(ctx context.Context, task *models.Task, status models.TaskStatus, workflowStatusID *uuid.UUID) ([]*models.Task, error) {
-	where := map[string]any{
-		"project_id": map[string]any{"_eq": task.ProjectID},
-		"id":         map[string]any{"_neq": task.ID},
-	}
+// listColumnTasks returns the tasks of a board column in order.
+func (s *DbTaskStore) listColumnTasks(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, workflowStatusID *uuid.UUID) ([]*models.Task, error) {
+	where := map[string]any{"project_id": map[string]any{"_eq": projectID}}
 	if workflowStatusID != nil {
 		where["workflow_status_id"] = map[string]any{"_eq": *workflowStatusID}
 	} else {
 		where["status"] = map[string]any{"_eq": status}
 	}
-	tasks, err := repository.Task.Get(ctx, s.db, &where, nil, nil, nil)
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(tasks, compareTaskRank)
-	return tasks, nil
+	return repository.Task.GetWithOptions(
+		ctx,
+		s.db,
+		repository.WithWhere(&where),
+		repository.WithOrder(&map[string]string{"rank": "ASC"}),
+		repository.WithTieBreaker("id"),
+	)
 }
 
 func (s *DbTaskStore) updateTaskRanks(ctx context.Context, ranks map[uuid.UUID]float64) error {
@@ -1579,7 +1577,7 @@ func (s *DbTaskStore) updateTaskRanks(ctx context.Context, ranks map[uuid.UUID]f
 		ids = append(ids, id)
 		values = append(values, rank)
 	}
-	_, err := s.db.Exec(ctx, `
+	_, err := database.Exec(ctx, s.db, `
 		UPDATE task.tasks t SET rank = v.rank
 		FROM unnest($1::uuid[], $2::float8[]) AS v(id, rank)
 		WHERE t.id = v.id`, ids, values)
@@ -1587,6 +1585,17 @@ func (s *DbTaskStore) updateTaskRanks(ctx context.Context, ranks map[uuid.UUID]f
 }
 
 func (s *DbTaskStore) UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error {
+	if workflowStatusID == nil && status == "" {
+		return apierrors.BadRequest("task status or workflow status is required")
+	}
+	return s.db.RunInTx(ctx, func(tx database.Dbx) error {
+		return s.WithTx(tx).moveTask(ctx, taskID, position, status, workflowStatusID)
+	})
+}
+
+// moveTask must run in a transaction. It locks the project, so that moves on one
+// board wait for each other.
+func (s *DbTaskStore) moveTask(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error {
 	task, err := s.FindTaskByID(ctx, taskID)
 	if err != nil {
 		return err
@@ -1594,17 +1603,26 @@ func (s *DbTaskStore) UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID
 	if task == nil {
 		return apierrors.NotFound("task not found")
 	}
-	if workflowStatusID == nil && status == "" {
-		return apierrors.BadRequest("task status or workflow status is required")
+	if _, err := repository.TaskProject.GetOneForUpdate(ctx, s.db, &map[string]any{"id": map[string]any{"_eq": task.ProjectID}}); err != nil {
+		return err
+	}
+	// Read the task again, because it may have changed while waiting.
+	task, err = s.FindTaskByIDForUpdate(ctx, taskID)
+	if err != nil {
+		return err
+	}
+	if task == nil {
+		return apierrors.NotFound("task not found")
 	}
 	status, resolvedWorkflowStatusID, err := s.resolveTaskWorkflowStatus(ctx, task.ProjectID, workflowStatusID, status)
 	if err != nil {
 		return err
 	}
-	others, err := s.listOtherColumnTasks(ctx, task, status, resolvedWorkflowStatusID)
+	others, err := s.listColumnTasks(ctx, task.ProjectID, status, resolvedWorkflowStatusID)
 	if err != nil {
 		return err
 	}
+	others = slices.DeleteFunc(others, func(other *models.Task) bool { return other.ID == task.ID })
 	ranks := ranksForMove(others, task.ID, position)
 	if err := s.updateTaskRanks(ctx, ranks); err != nil {
 		return err
