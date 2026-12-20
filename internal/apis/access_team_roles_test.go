@@ -216,10 +216,11 @@ func TestTeamAccess_ByRole(t *testing.T) {
 						case as == asSignedOut:
 							assert.Equal(t, http.StatusUnauthorized, response.Code, got)
 						case as == asOutsider || as == asRemoved:
-							// Some routes answer as if the team didn't exist.
-							assert.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound}, response.Code, got)
+							// Some routes answer as if the team didn't exist. A signed-in user
+							// never gets 401, which the UI could take as being signed out.
+							assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, response.Code, got)
 						default:
-							assert.Contains(t, []int{http.StatusUnauthorized, http.StatusForbidden}, response.Code, got)
+							assert.Equal(t, http.StatusForbidden, response.Code, got)
 						}
 						assert.False(t, changed, "a refused request must not change anything")
 					})
@@ -247,7 +248,8 @@ func TestTeamAccess_IdsOfDifferentTeams(t *testing.T) {
 				params[names[0]] = env.outsiderParams[names[0]]
 				before := env.data(t, f)
 				response := env.send(t, asOutsider, operation, params, "", rule.requestBody(f))
-				assert.GreaterOrEqual(t, response.Code, http.StatusBadRequest, response.Body.String())
+				// A validation error would hide whether the IDs are checked against each other.
+				assert.Contains(t, []int{http.StatusForbidden, http.StatusNotFound}, response.Code, response.Body.String())
 				assert.Equal(t, before, env.data(t, f), "a refused request must not change anything")
 			})
 		}

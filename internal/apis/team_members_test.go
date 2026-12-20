@@ -41,9 +41,9 @@ func TestApi_FindTeamMemberByID(t *testing.T) {
 				Name:           "fail: team2owner find team1member1",
 				Method:         http.MethodGet,
 				URL:            "/teams/{team-id}/team-members/{team-member-id}",
-				ExpectedStatus: http.StatusUnprocessableEntity,
+				ExpectedStatus: http.StatusNotFound,
 				ExpectedContent: []string{
-					"team member's team_id does not match team_id in path",
+					"team member not found",
 				},
 				TestAppFactory: func(t testing.TB) *apis.TestApi {
 					return testApi

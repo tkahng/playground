@@ -165,8 +165,9 @@ func (api *Api) FindTeamMemberByIDBind(aapi huma.API) {
 			if member == nil {
 				return nil, huma.Error404NotFound("team member not found")
 			}
+			// A member of another team is reported as missing.
 			if member.TeamID != teamInfo.Team.ID {
-				return nil, huma.Error422UnprocessableEntity("team member's team_id does not match team_id in path")
+				return nil, huma.Error404NotFound("team member not found")
 			}
 			member.Team = &teamInfo.Team
 			if member.UserID != nil {

@@ -292,10 +292,10 @@ func TestApi_TeamRoles_Comments(t *testing.T) {
 				before, err := comments.ListTaskComments(ctx, f.task.ID)
 				require.NoError(t, err)
 
-				assert.Equal(t, http.StatusUnauthorized, f.do(t, user, http.MethodGet, commentsPath, nil).Code)
-				assert.Equal(t, http.StatusUnauthorized, f.do(t, user, http.MethodPost, commentsPath, body).Code)
-				assert.Equal(t, http.StatusUnauthorized, f.do(t, user, http.MethodPut, path, body).Code)
-				assert.Equal(t, http.StatusUnauthorized, f.do(t, user, http.MethodDelete, path, nil).Code)
+				assert.Equal(t, http.StatusForbidden, f.do(t, user, http.MethodGet, commentsPath, nil).Code)
+				assert.Equal(t, http.StatusForbidden, f.do(t, user, http.MethodPost, commentsPath, body).Code)
+				assert.Equal(t, http.StatusForbidden, f.do(t, user, http.MethodPut, path, body).Code)
+				assert.Equal(t, http.StatusForbidden, f.do(t, user, http.MethodDelete, path, nil).Code)
 
 				after, err := comments.ListTaskComments(ctx, f.task.ID)
 				require.NoError(t, err)

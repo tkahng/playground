@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
@@ -89,11 +90,9 @@ func (i *InvitationService) CancelInvitation(
 	if err != nil {
 		return err
 	}
-	if invitation == nil {
-		return fmt.Errorf("invitation not found")
-	}
-	if invitation.TeamID != teamId {
-		return fmt.Errorf("invitation does not match team")
+	// An invitation of another team is reported as missing.
+	if invitation == nil || invitation.TeamID != teamId {
+		return apierrors.NotFound("invitation not found")
 	}
 	invitation.Status = models.TeamInvitationStatusCanceled
 
