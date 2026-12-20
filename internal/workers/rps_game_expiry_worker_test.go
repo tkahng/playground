@@ -11,6 +11,7 @@ import (
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/jobs"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // --- mocks ---
@@ -165,7 +166,7 @@ func TestRpsGameExpiryWorker_Work_EnqueueError_DoesNotSurfaceError(t *testing.T)
 // --- SeedRpsGameExpiryJob ---
 
 func TestSeedRpsGameExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		manager := jobs.NewDbJobManager(db)
 
 		if err := SeedRpsGameExpiryJob(ctx, manager); err != nil {
@@ -194,7 +195,7 @@ func TestSeedRpsGameExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
 }
 
 func TestSeedRpsGameExpiryJob_Idempotent(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		manager := jobs.NewDbJobManager(db)
 
 		// Two calls should not create two rows.

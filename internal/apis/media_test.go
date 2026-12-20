@@ -22,6 +22,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/filesystem"
 )
 
@@ -82,7 +83,7 @@ func TestApi_UploadMedia(t *testing.T) {
 	skipContainer(t)
 
 	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -120,7 +121,7 @@ func TestApi_UploadMedia(t *testing.T) {
 }
 
 func TestApi_UploadMedia_Unauthenticated(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		body, ct := buildMultipart(t, "files", "file.txt", []byte("data"))
 
@@ -151,7 +152,7 @@ func TestApi_UploadMedia_SizeLimit(t *testing.T) {
 	// Does not require a real MinIO — the size check fires before any S3 call.
 	tempDir := t.TempDir()
 	t.Setenv("TMPDIR", tempDir)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
@@ -206,7 +207,7 @@ func TestApi_GetMedia(t *testing.T) {
 	skipContainer(t)
 
 	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -275,7 +276,7 @@ func TestApi_UpdateMedia_Ownership(t *testing.T) {
 	skipContainer(t)
 
 	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -362,7 +363,7 @@ func TestApi_DeleteMedia_Ownership(t *testing.T) {
 	skipContainer(t)
 
 	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -449,7 +450,7 @@ func TestApi_MediaList_IsolatedByUser(t *testing.T) {
 	skipContainer(t)
 
 	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 
@@ -538,7 +539,7 @@ func TestApi_MediaList(t *testing.T) {
 	skipContainer(t)
 
 	filesystem.WithMinioContainer(t, func(fsCtx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			testApi.App.SetFs(fs)
 

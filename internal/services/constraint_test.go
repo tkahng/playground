@@ -12,12 +12,13 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestConstraintCheckerService_CannotHaveValidSubscription(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, tx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, tx database.Dbx) {
 		adapter := stores.NewStorageAdapter(tx)
 		userStore := adapter.User()
 
@@ -97,7 +98,7 @@ func TestConstraintCheckerService_CannotHaveValidSubscription(t *testing.T) {
 }
 func TestConstraintCheckerService_CannotBeAdminOrBasicName(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, dbx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbx)
 		type args struct {
 			permissionName string
@@ -145,7 +146,7 @@ func TestConstraintCheckerService_CannotBeAdminOrBasicName(t *testing.T) {
 }
 func TestConstraintCheckerService_CannotBeAdminOrBasicRoleAndPermissionName(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, dbx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbx)
 		type args struct {
 			roleName       string
@@ -211,7 +212,7 @@ func TestConstraintCheckerService_CannotBeAdminOrBasicRoleAndPermissionName(t *t
 }
 func TestConstraintCheckerService_CannotBeSuperUserEmailAndRoleName(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, dbx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbx)
 		type args struct {
 			email    string
@@ -277,7 +278,7 @@ func TestConstraintCheckerService_CannotBeSuperUserEmailAndRoleName(t *testing.T
 }
 func TestConstraintCheckerService_CannotBeSuperUserID(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, tx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, tx database.Dbx) {
 		adapter := stores.NewStorageAdapter(tx)
 		rbacStore := adapter.Rbac()
 		userStore := adapter.User()
@@ -373,7 +374,7 @@ func TestConstraintCheckerService_CannotBeSuperUserID(t *testing.T) {
 }
 func TestConstraintCheckerService_CannotBeSuperUserEmail(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, dbx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbx)
 
 		type args struct {

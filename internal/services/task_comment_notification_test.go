@@ -21,6 +21,7 @@ import (
 	"github.com/tkahng/playground/internal/notification"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/workers"
 )
 
@@ -76,7 +77,7 @@ func setupCommentNotifyFixture(t *testing.T, ctx context.Context, db database.Db
 // TestNotifyTaskCommentCreated_SkipsAuthor ensures the author does not receive
 // a notification for their own comment.
 func TestNotifyTaskCommentCreated_SkipsAuthor(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
 		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
@@ -101,7 +102,7 @@ func TestNotifyTaskCommentCreated_SkipsAuthor(t *testing.T) {
 // TestNotifyTaskCommentCreated_PayloadFields verifies the stored payload has
 // the expected task_id, comment_id, author_id, task_name, and excerpt fields.
 func TestNotifyTaskCommentCreated_PayloadFields(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
 		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
@@ -128,7 +129,7 @@ func TestNotifyTaskCommentCreated_PayloadFields(t *testing.T) {
 // TestNotifyTaskCommentMention_SendsToMentioned verifies that the mentioned
 // member receives a notification and the author does not.
 func TestNotifyTaskCommentMention_SendsToMentioned(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, mentioned, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
 		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
@@ -153,7 +154,7 @@ func TestNotifyTaskCommentMention_SendsToMentioned(t *testing.T) {
 // TestNotifyTaskCommentMention_SelfMentionNoOp verifies that self-mentions
 // produce no notification.
 func TestNotifyTaskCommentMention_SelfMentionNoOp(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, _, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
 		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
@@ -171,7 +172,7 @@ func TestNotifyTaskCommentMention_SelfMentionNoOp(t *testing.T) {
 // TestTaskCommentCreatedWorker_RoutesArgs verifies that the worker passes args
 // to NotifyTaskCommentCreated in the correct positions.
 func TestTaskCommentCreatedWorker_RoutesArgs(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
 		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
@@ -203,7 +204,7 @@ func TestTaskCommentCreatedWorker_RoutesArgs(t *testing.T) {
 // TestNotifyTaskCommentCreated_TruncatesLongExcerpt verifies that comments longer
 // than 100 runes are truncated to 100 runes with a trailing "..." in the excerpt.
 func TestNotifyTaskCommentCreated_TruncatesLongExcerpt(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, _ := setupCommentNotifyFixture(t, ctx, db)
 
 		longContent := "a"
@@ -238,7 +239,7 @@ func TestNotifyTaskCommentCreated_TruncatesLongExcerpt(t *testing.T) {
 // TestNotifyTaskCommentMention_TruncatesLongExcerpt verifies the same truncation
 // behaviour for mention notifications.
 func TestNotifyTaskCommentMention_TruncatesLongExcerpt(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, mentioned, task, _ := setupCommentNotifyFixture(t, ctx, db)
 
 		longContent := "x"
@@ -272,7 +273,7 @@ func TestNotifyTaskCommentMention_TruncatesLongExcerpt(t *testing.T) {
 // TestTaskCommentMentionWorker_RoutesArgs verifies that the worker passes args
 // to NotifyTaskCommentMention in the correct positions.
 func TestTaskCommentMentionWorker_RoutesArgs(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, mentioned, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
 		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)

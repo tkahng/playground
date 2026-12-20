@@ -19,6 +19,7 @@ import (
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
@@ -38,7 +39,7 @@ func TestApi_DeleteAccount_FreesTeamSeats(t *testing.T) {
 	for _, route := range routes {
 		for _, stripeFails := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, stripe fails: %t", route.name, stripeFails), func(t *testing.T) {
-				database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+				testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 					api := apis.SetupApi(t, ctx, db)
 					app := api.App
 					core.CreateProductsAndPrices(t, app)

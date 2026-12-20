@@ -24,6 +24,7 @@ import (
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/store"
 	"github.com/tkahng/playground/internal/tools/utils"
 )
@@ -120,7 +121,7 @@ func TestApi_CreateInvitation(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			SeedKnownTeamRolePermissions(t, testApi.App)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
@@ -355,7 +356,7 @@ func TestApi_AcceptInvitation(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			SeedKnownTeamRolePermissions(t, testApi.App)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
@@ -477,7 +478,7 @@ func TestApi_CancelInvitation(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			SeedKnownTeamRolePermissions(t, testApi.App)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
@@ -594,7 +595,7 @@ func TestApi_RejectInvitation(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -716,7 +717,7 @@ func TestApi_FindUserInvitations(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -835,7 +836,7 @@ func TestApi_FindInvitations(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi

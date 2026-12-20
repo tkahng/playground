@@ -12,10 +12,11 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestPoller_Run(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, dbx database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 		t.Run("Poller.Run", func(t *testing.T) {
 			wg := &sync.WaitGroup{}
 			args := EmailJobArgs{
@@ -62,7 +63,7 @@ func (removedJobArgs) Kind() string { return "removed_job" }
 
 // A job kind can be removed while jobs of that kind are still queued.
 func TestPoller_JobWithoutWorkerDoesNotStopOthers(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, dbx database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 		testJobs := setupJobs(dbx)
 		worked := false
 		testJobs.Worker.WorkFunc = func(ctx context.Context, job *Job[EmailJobArgs]) error {
@@ -97,7 +98,7 @@ func TestPoller_JobWithoutWorkerDoesNotStopOthers(t *testing.T) {
 
 // A job that uses up its time limit still has to save its result, or it stays stuck.
 func TestPoller_TimedOutJobIsRetried(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, dbx database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 		testJobs := setupJobs(dbx)
 		testJobs.Worker.WorkFunc = func(ctx context.Context, job *Job[EmailJobArgs]) error {
 			<-ctx.Done()
@@ -116,7 +117,7 @@ func TestPoller_TimedOutJobIsRetried(t *testing.T) {
 }
 
 func TestPoller_RunsStuckJob(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, dbx database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 		testJobs := setupJobs(dbx)
 		worked := false
 		testJobs.Worker.WorkFunc = func(ctx context.Context, job *Job[EmailJobArgs]) error {

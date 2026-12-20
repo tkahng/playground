@@ -9,10 +9,11 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestLedgerService_PostTransfer_RejectsOverdraft(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()
@@ -46,7 +47,7 @@ func TestLedgerService_PostTransfer_RejectsOverdraft(t *testing.T) {
 }
 
 func TestLedgerService_CreatePendingTransfer_RejectsWhenAvailableBalanceInsufficient(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()
@@ -92,7 +93,7 @@ func TestLedgerService_CreatePendingTransfer_RejectsWhenAvailableBalanceInsuffic
 }
 
 func TestLedgerService_PostTransfer_RejectsZeroAmount(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 
@@ -122,7 +123,7 @@ func TestLedgerService_PostTransfer_RejectsZeroAmount(t *testing.T) {
 }
 
 func TestLedgerService_PostTransfer_RejectsNegativeAmount(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 
@@ -152,7 +153,7 @@ func TestLedgerService_PostTransfer_RejectsNegativeAmount(t *testing.T) {
 }
 
 func TestLedgerService_CreatePendingTransfer_RejectsZeroAmount(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 
@@ -187,7 +188,7 @@ func TestLedgerService_CreatePendingTransfer_RejectsZeroAmount(t *testing.T) {
 // on ledger.accounts fires when a direct balance update would overdraft a wallet account,
 // bypassing the application-layer checkDebitConstraint.
 func TestLedgerService_DbConstraint_RejectsOverdraft(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()
@@ -217,7 +218,7 @@ func TestLedgerService_DbConstraint_RejectsOverdraft(t *testing.T) {
 func TestLedgerService_IssuanceAccount_CreditsMustNotExceedDebits_IsNotEnforced(t *testing.T) {
 	t.Skip("known bug: AccountConstraintCreditsMustNotExceedDebits is not enforced in checkDebitConstraint")
 
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 

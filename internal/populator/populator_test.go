@@ -10,11 +10,12 @@ import (
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestPopulateTask(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		team := repository.MustCreateOneCtx(t, ctx, repository.Team, db, &models.Team{
 			Name: "team1",
 			Slug: "team1",
@@ -89,7 +90,7 @@ func TestPopulateTask(t *testing.T) {
 	})
 }
 func TestPopulateMember(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		team := repository.MustCreateOneCtx(t, ctx, repository.Team, db, &models.Team{
 			Name: "team1",
 			Slug: "team1",
@@ -156,7 +157,7 @@ func TestPopulateMember(t *testing.T) {
 	})
 }
 func TestPopulateMember_Users_Loaded(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		team := repository.MustCreateOneCtx(t, ctx, repository.Team, db, &models.Team{
 			Name: "team1",
 			Slug: "team1",

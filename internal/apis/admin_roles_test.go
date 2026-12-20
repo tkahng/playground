@@ -16,12 +16,13 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestApi_AdminRolesList(t *testing.T) {
 	// t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		repository.CreateRolesAndPermissions(t, ctx, db, shared.KnownRoleNamesPermissionsMap)
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(
@@ -186,7 +187,7 @@ func TestApi_AdminRolesList(t *testing.T) {
 
 func TestApi_AdminUserRolesDelete(t *testing.T) {
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		repository.CreateRolesAndPermissions(t, ctx, db, shared.KnownRoleNamesPermissionsMap)
 		testApi := apis.SetupApi(t, ctx, db)
 		rbac := testApi.App.Adapter().Rbac()

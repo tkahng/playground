@@ -8,13 +8,14 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestDbUserReactionStore_CountUserReactions(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDbUserReactionStore(db)
 		var reactions []*models.UserReaction
 		for range 10 {
@@ -64,7 +65,7 @@ func TestNewDbUserReactionStore(t *testing.T) {
 func TestDbUserReactionStore_CreateUserReaction(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDbUserReactionStore(db)
 		_, err := store.CreateUserReaction(ctx, &models.UserReaction{
 			Reaction:  types.Pointer("hello"),
@@ -82,7 +83,7 @@ func TestDbUserReactionStore_CreateUserReaction(t *testing.T) {
 func TestDbUserReactionStore_CountByCountry(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		store := NewDbUserReactionStore(db)
 		var reactions []*models.UserReaction
 		for range 10 {

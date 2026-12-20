@@ -9,12 +9,13 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestAccountStore_CRUD(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		userStore := NewDbUserStore(dbxx)
 		user, err := userStore.CreateUser(ctx, &models.User{
 			Email: "test@example.com",
@@ -77,7 +78,7 @@ func TestAccountStore_CRUD(t *testing.T) {
 func TestAccountStore_GetUserAccounts(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		userStore := NewDbUserStore(dbxx)
 		store := NewDbAccountStore(dbxx)
 		user1, err := userStore.CreateUser(ctx, &models.User{Email: "user1@example.com"})
@@ -102,7 +103,7 @@ func TestAccountStore_GetUserAccounts(t *testing.T) {
 func TestAccountStore_UpdateUserPassword(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		userStore := NewDbUserStore(dbxx)
 		store := NewDbAccountStore(dbxx)
 		user, err := userStore.CreateUser(ctx, &models.User{Email: "pwuser@example.com"})

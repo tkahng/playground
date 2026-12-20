@@ -19,6 +19,7 @@ import (
 	"github.com/tkahng/playground/internal/notification"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func setupRateLimitFixture(t *testing.T, ctx context.Context, db database.Dbx) (
@@ -55,7 +56,7 @@ func setupRateLimitFixture(t *testing.T, ctx context.Context, db database.Dbx) (
 // already received the maximum allowed notifications of a type within the
 // sliding window does not receive additional notifications.
 func TestRateLimit_MemberSuppressedAfterThreshold(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, member, assigner := setupRateLimitFixture(t, ctx, db)
 
 		project, err := adapter.Task().CreateTaskProject(ctx, &stores.CreateTaskProjectDTO{
@@ -103,7 +104,7 @@ func TestRateLimit_MemberSuppressedAfterThreshold(t *testing.T) {
 // TestRateLimit_DifferentTypeNotSuppressed verifies that the rate limit is
 // per-type: receiving the max of one type does not suppress a different type.
 func TestRateLimit_DifferentTypeNotSuppressed(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, member, assigner := setupRateLimitFixture(t, ctx, db)
 
 		project, err := adapter.Task().CreateTaskProject(ctx, &stores.CreateTaskProjectDTO{

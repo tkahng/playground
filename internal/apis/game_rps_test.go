@@ -17,11 +17,11 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
-
 func Test_FindCurrentPlayersRpsGames(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		registeredPlayer := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		registeredPlayer2 := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -72,7 +72,7 @@ func Test_FindCurrentPlayersRpsGames(t *testing.T) {
 }
 
 func Test_SubmitMoveWithToken_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		playerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		unregisteredPlayer := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(false))
@@ -126,7 +126,7 @@ func Test_SubmitMoveWithToken_Success(t *testing.T) {
 	})
 }
 func Test_VerifyRpsGameInvite_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		playerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		unregisteredPlayer := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(false))
@@ -175,7 +175,7 @@ func Test_VerifyRpsGameInvite_Success(t *testing.T) {
 	})
 }
 func Test_SubmitMove_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		playerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		otherPlayerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -231,7 +231,7 @@ func Test_SubmitMove_Success(t *testing.T) {
 	})
 }
 func Test_SendGameRequestToUnRegisteredPlayer_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		playerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		unregisteredPlayer := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(false))
@@ -283,7 +283,7 @@ func Test_SendGameRequestToUnRegisteredPlayer_Success(t *testing.T) {
 // --- Betting API tests ---
 
 func Test_RequestGame_WithBetAmount_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -332,7 +332,7 @@ func Test_RequestGame_WithBetAmount_Success(t *testing.T) {
 }
 
 func Test_RequestGame_WithBetAmount_InsufficientBalance(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -362,7 +362,7 @@ func Test_RequestGame_WithBetAmount_InsufficientBalance(t *testing.T) {
 }
 
 func Test_RequestGame_WithBetAmountZero_ValidationError(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -391,7 +391,7 @@ func Test_RequestGame_WithBetAmountZero_ValidationError(t *testing.T) {
 }
 
 func Test_SubmitMove_WithActiveBet_GuestWins(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -469,7 +469,7 @@ func Test_SubmitMove_WithActiveBet_GuestWins(t *testing.T) {
 }
 
 func Test_SubmitMove_WithActiveBet_GuestInsufficientBalance(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -527,7 +527,7 @@ func Test_SubmitMove_WithActiveBet_GuestInsufficientBalance(t *testing.T) {
 // has no BetAmount field, and SendRpsGameRequestToUnregisteredPlayer never forwards
 // one to RequestGame. A game created via this endpoint always has bet_amount nil.
 func Test_SendGameRequestToUnregisteredPlayer_NoBetSupport(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		playerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		unregisteredPlayer := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(false))
@@ -562,7 +562,7 @@ func Test_SendGameRequestToUnregisteredPlayer_NoBetSupport(t *testing.T) {
 }
 
 func Test_SendGameRequestToRegisteredPlayer_Success(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		playerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		otherPlayerWithUser := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -603,7 +603,7 @@ func Test_SendGameRequestToRegisteredPlayer_Success(t *testing.T) {
 }
 
 func Test_SendGameRequest_BlockedPlayer_Fails(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -638,7 +638,7 @@ func Test_SendGameRequest_BlockedPlayer_Fails(t *testing.T) {
 }
 
 func Test_SendGameRequest_BlockedByTarget_Fails(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -677,7 +677,7 @@ func Test_SendGameRequest_BlockedByTarget_Fails(t *testing.T) {
 // The invite token is created directly so this test does not depend on the job
 // queue being committed within the test transaction.
 func Test_HostMoveHiddenWhenPending(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(false))
@@ -730,7 +730,7 @@ func Test_HostMoveHiddenWhenPending(t *testing.T) {
 // Test_HostMoveVisibleAfterCompletion verifies that after the game is complete,
 // both moves are returned to both players.
 func Test_HostMoveVisibleAfterCompletion(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -780,7 +780,7 @@ func Test_HostMoveVisibleAfterCompletion(t *testing.T) {
 // Test_HostMoveHiddenInGameList verifies that when the guest views the game list
 // on a pending game, the host's move is nil.
 func Test_HostMoveHiddenInGameList(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -822,7 +822,7 @@ func Test_HostMoveHiddenInGameList(t *testing.T) {
 // Test_SubmitMove_WithActiveBet_HostWins verifies that the host receives the
 // full bet payout when they win.
 func Test_SubmitMove_WithActiveBet_HostWins(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -900,7 +900,7 @@ func Test_SubmitMove_WithActiveBet_HostWins(t *testing.T) {
 
 // Test_SubmitMove_WithActiveBet_Tie verifies that both bets are refunded on a tie.
 func Test_SubmitMove_WithActiveBet_Tie(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -979,7 +979,7 @@ func Test_SubmitMove_WithActiveBet_Tie(t *testing.T) {
 // Test_SubmitMove_PendingStatusRejected verifies that submitting status="pending" is
 // rejected by the API schema (422 Unprocessable Entity) rather than reaching the service.
 func Test_SubmitMove_PendingStatusRejected(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -1017,7 +1017,7 @@ func Test_SubmitMove_PendingStatusRejected(t *testing.T) {
 
 // Test_CancelGame_HostCancel verifies that the host can cancel their own pending game.
 func Test_CancelGame_HostCancel(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -1055,7 +1055,7 @@ func Test_CancelGame_HostCancel(t *testing.T) {
 
 // Test_CancelGame_GuestForbidden verifies that the guest cannot cancel the host's game.
 func Test_CancelGame_GuestForbidden(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -1088,7 +1088,7 @@ func Test_CancelGame_GuestForbidden(t *testing.T) {
 
 // Test_CancelGame_AlreadyCompleted verifies that a completed game cannot be cancelled.
 func Test_CancelGame_AlreadyCompleted(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -1114,7 +1114,7 @@ func Test_CancelGame_AlreadyCompleted(t *testing.T) {
 
 // Test_CancelGame_WithBetRefunded verifies that a bet escrow is refunded when the host cancels.
 func Test_CancelGame_WithBetRefunded(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -1173,7 +1173,7 @@ func Test_CancelGame_WithBetRefunded(t *testing.T) {
 // Test_AcceptRematch_WithMove verifies that the accept rematch endpoint requires
 // a move, creates the new host participant as completed, and leaves the guest pending.
 func Test_AcceptRematch_WithMove(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))

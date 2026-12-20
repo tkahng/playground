@@ -10,12 +10,13 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestCreateMedia(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		userStore := stores.NewDbUserStore(dbxx)
 		mediaStore := stores.NewMediaStore(dbxx)
 		user, err := userStore.CreateUser(ctx, &models.User{
@@ -102,7 +103,7 @@ func TestCreateMedia(t *testing.T) {
 
 func TestFindMediaByID(t *testing.T) {
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		userStore := stores.NewDbUserStore(dbxx)
 		mediaStore := stores.NewMediaStore(dbxx)
 		user, err := userStore.CreateUser(ctx, &models.User{

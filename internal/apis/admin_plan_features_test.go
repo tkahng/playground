@@ -14,11 +14,12 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestApi_AdminPlanFeaturesList(t *testing.T) {
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(
 			t,
@@ -76,7 +77,7 @@ func TestApi_AdminPlanFeaturesList(t *testing.T) {
 
 func TestApi_AdminPlanFeaturesGet(t *testing.T) {
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(
 			t,
@@ -136,7 +137,7 @@ func TestApi_AdminPlanFeaturesGet(t *testing.T) {
 
 func TestApi_AdminPlanFeaturesUpsert(t *testing.T) {
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(
 			t,
@@ -239,7 +240,7 @@ func TestApi_AdminPlanFeaturesUpsert(t *testing.T) {
 
 func TestApi_AdminPlanFeaturesListPaginationMeta(t *testing.T) {
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(
 			t,

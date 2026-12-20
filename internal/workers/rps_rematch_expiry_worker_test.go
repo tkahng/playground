@@ -10,6 +10,7 @@ import (
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/jobs"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // mockRematchSvc wraps mockRpsGameService to track ExpireRematches calls separately.
@@ -108,7 +109,7 @@ func TestRpsRematchExpiryWorker_Work_EnqueueError_DoesNotSurfaceError(t *testing
 }
 
 func TestSeedRpsRematchExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		manager := jobs.NewDbJobManager(db)
 
 		if err := SeedRpsRematchExpiryJob(ctx, manager); err != nil {
@@ -134,7 +135,7 @@ func TestSeedRpsRematchExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
 }
 
 func TestSeedRpsRematchExpiryJob_Idempotent(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		manager := jobs.NewDbJobManager(db)
 		for range 3 {
 			if err := SeedRpsRematchExpiryJob(ctx, manager); err != nil {

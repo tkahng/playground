@@ -8,11 +8,12 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestBetting_NoPendingTransfers_AfterCancel(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -84,7 +85,7 @@ func TestBetting_NoPendingTransfers_AfterCancel(t *testing.T) {
 
 func TestBetting_NoPendingTransfers_AfterExpiry(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -155,7 +156,7 @@ func TestBetting_NoPendingTransfers_AfterExpiry(t *testing.T) {
 
 func TestBetting_NoPendingTransfers_AfterComplete_HostWins(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -229,7 +230,7 @@ func TestBetting_NoPendingTransfers_AfterComplete_HostWins(t *testing.T) {
 
 func TestBetting_NoPendingTransfers_AfterComplete_GuestWins(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -303,7 +304,7 @@ func TestBetting_NoPendingTransfers_AfterComplete_GuestWins(t *testing.T) {
 
 func TestBetting_NoPendingTransfers_AfterComplete_Tie(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -377,7 +378,7 @@ func TestBetting_NoPendingTransfers_AfterComplete_Tie(t *testing.T) {
 
 func TestBetting_GuestCanRetry_AfterInsufficientFunds(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)

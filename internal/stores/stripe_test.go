@@ -15,6 +15,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/types"
 )
@@ -22,7 +23,7 @@ import (
 func TestStripeStore_FindSubscriptionsWithPriceProductByIds(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "sub@example.com"})
 		if err != nil {
@@ -103,7 +104,7 @@ func TestStripeStore_FindSubscriptionsWithPriceProductByIds(t *testing.T) {
 func TestStripeStore_FindActiveSubscriptionsByTeamIds(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 
 		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "sub@example.com"})
@@ -233,7 +234,7 @@ func loadPricesWithProduct(t *testing.T, ctx context.Context, withPrice *models.
 func TestStripeStore_FindActiveSubscriptionByCustomerId(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "sub@example.com"})
 		if err != nil {
@@ -352,7 +353,7 @@ func TestStripeStore_FindSubscription_Precedence(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 				adapter := stores.NewStorageAdapter(dbxx)
 				user := stores.CreateUserWithOptions(t, adapter).User
 				team := stores.CreateTeamAndMemberWithOptions(t, adapter, &user).Team
@@ -412,7 +413,7 @@ func TestStripeStore_FindSubscription_Precedence(t *testing.T) {
 func TestStripeStore_IsFirstSubscription(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		product := &models.StripeProduct{ID: "prod_first", Active: true, Name: "First Product", Metadata: map[string]string{}}
 		if err := adapter.Product().UpsertProduct(ctx, product); err != nil {
@@ -791,7 +792,7 @@ func containsSQLColumn(sql, col string) bool {
 func TestListSubscriptions_ByOwner(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		require.NoError(t, adapter.Product().UpsertProduct(ctx, &models.StripeProduct{
 			ID: "prod_owner", Active: true, Name: "Product", Metadata: map[string]string{},

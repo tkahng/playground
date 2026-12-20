@@ -12,13 +12,14 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestSearchUserTasks(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		user := stores.CreateUser(adapter, ctx, "tkahng@gmail.com")
 		team := stores.CreateTeam(adapter, ctx, "TestTeam")
@@ -106,7 +107,7 @@ func TestSearchUserTasks(t *testing.T) {
 func TestGetUserTaskStats(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		taskStore := stores.NewDbTaskStore(dbxx)
 		user, err := adapter.User().CreateUser(ctx, &models.User{
@@ -203,7 +204,7 @@ func TestGetUserTaskStats(t *testing.T) {
 func TestLoadTaskProjectsTasks(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 
 		user, err := adapter.User().CreateUser(ctx, &models.User{
@@ -296,7 +297,7 @@ func TestLoadTaskProjectsTasks(t *testing.T) {
 func TestFindTaskByID(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		teamstore := adapter.TeamMember()
 		taskStore := adapter.Task()
@@ -392,7 +393,7 @@ func TestFindTaskByID(t *testing.T) {
 func TestFindLastTaskOrder(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 
 		user, err := adapter.User().CreateUser(
@@ -485,7 +486,7 @@ func TestFindLastTaskOrder(t *testing.T) {
 func TestDeleteTask(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		user, err := adapter.User().CreateUser(ctx, &models.User{
 			Email: "tkahng@gmail.com",
@@ -560,7 +561,7 @@ func TestDeleteTask(t *testing.T) {
 func TestFindTaskProjectByID(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		teamstore := adapter.TeamMember()
@@ -643,7 +644,7 @@ func TestFindTaskProjectByID(t *testing.T) {
 func TestDeleteTaskProject(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		teamstore := adapter.TeamMember()
@@ -709,7 +710,7 @@ func TestDeleteTaskProject(t *testing.T) {
 func TestListTasks(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		teamstore := adapter.TeamMember()
@@ -819,7 +820,7 @@ func TestListTasks(t *testing.T) {
 func TestCountTasks(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		teamstore := adapter.TeamMember()
@@ -907,7 +908,7 @@ func TestCountTasks(t *testing.T) {
 func TestListTaskProjects(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		teamstore := adapter.TeamMember()
@@ -1005,7 +1006,7 @@ func TestListTaskProjects(t *testing.T) {
 func TestCountTaskProjects(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		teamstore := adapter.TeamMember()
@@ -1081,7 +1082,7 @@ func TestCountTaskProjects(t *testing.T) {
 func TestCreateTaskProject(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		teamstore := adapter.TeamMember()
@@ -1160,7 +1161,7 @@ func TestCreateTaskProject(t *testing.T) {
 func TestCreateTaskProjectWithTasks(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		teamstore := adapter.TeamMember()
@@ -1286,7 +1287,7 @@ func TestCreateTaskProjectWithTasks(t *testing.T) {
 func TestCreateTaskFromInput(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		teamstore := adapter.TeamMember()
@@ -1377,7 +1378,7 @@ func TestCreateTaskFromInput(t *testing.T) {
 
 func TestFindAndUpdateTask(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		queries := adapter.Task()
@@ -1484,7 +1485,7 @@ func TestFindAndUpdateTask(t *testing.T) {
 
 func TestUpdateTaskProject(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		userStore := adapter.User()
 		queries := adapter.Task()
@@ -1588,7 +1589,7 @@ func TestUpdateTaskProject(t *testing.T) {
 
 func TestUpdateTaskPositionStatus(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		taskStore := adapter.Task()
 		userStore := adapter.User()

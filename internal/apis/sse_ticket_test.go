@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestApi_IssueSSETicket(t *testing.T) {
@@ -69,7 +70,7 @@ func TestApi_IssueSSETicket(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi { return testApi }
 			tt.Test(t)
@@ -111,7 +112,7 @@ func TestApi_SSETicketAuth_RejectsInvalidTicket(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi { return testApi }
 			tt.Test(t)

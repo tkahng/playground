@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/sse"
 )
 
@@ -21,7 +22,7 @@ func newTestNotifier(adapter stores.StorageAdapterInterface) services.Notifier {
 }
 
 func TestNotifyTaskOverdue_SkipsCompletedTask(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)
 
@@ -60,7 +61,7 @@ func TestNotifyTaskOverdue_SkipsCompletedTask(t *testing.T) {
 }
 
 func TestNotifyTaskOverdue_SkipsNotYetOverdue(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)
 
@@ -99,7 +100,7 @@ func TestNotifyTaskOverdue_SkipsNotYetOverdue(t *testing.T) {
 }
 
 func TestNotifyTaskOverdue_NotifiesAssigneeReporterCreator(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)
 

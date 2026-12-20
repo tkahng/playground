@@ -18,6 +18,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // createBlogPost is a test helper that creates a post directly through the store.
@@ -44,7 +45,7 @@ func createBlogPost(t testing.TB, app *core.BaseApp, authorID uuid.UUID, title, 
 // ── BlogPostList ──────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostList(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,
@@ -146,7 +147,7 @@ func TestApi_BlogPostList(t *testing.T) {
 // ── BlogPostGet ───────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostGet(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,
@@ -203,7 +204,7 @@ func TestApi_BlogPostGet(t *testing.T) {
 // ── BlogPostCreate ────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostCreate(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,
@@ -263,7 +264,7 @@ func TestApi_BlogPostCreate(t *testing.T) {
 // ── BlogPostUpdate ────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostUpdate(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,
@@ -313,7 +314,7 @@ func TestApi_BlogPostUpdate(t *testing.T) {
 // ── BlogPostPublish / Unpublish / Archive ─────────────────────────────────────
 
 func TestApi_BlogPostPublish(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,
@@ -362,7 +363,7 @@ func TestApi_BlogPostPublish(t *testing.T) {
 // ── BlogPostDelete ────────────────────────────────────────────────────────────
 
 func TestApi_BlogPostDelete(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,
@@ -397,7 +398,7 @@ func TestApi_BlogPostDelete(t *testing.T) {
 // ── BlogTagList / BlogTagCreate ───────────────────────────────────────────────
 
 func TestApi_BlogTags(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,
@@ -407,12 +408,12 @@ func TestApi_BlogTags(t *testing.T) {
 
 		tests := []apis.ApiScenario{
 			{
-				Name:            "create tag — idempotent on duplicate name",
-				Method:          http.MethodPost,
-				URL:             "/blog/tags",
-				Body:            strings.NewReader(`{"name":"Go"}`),
-				ExpectedStatus:  http.StatusOK,
-				TestAppFactory:  func(t testing.TB) *apis.TestApi { return testApi },
+				Name:           "create tag — idempotent on duplicate name",
+				Method:         http.MethodPost,
+				URL:            "/blog/tags",
+				Body:           strings.NewReader(`{"name":"Go"}`),
+				ExpectedStatus: http.StatusOK,
+				TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
 				BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 					header, _ := core.CreateAccessHeaderAndRefreshToken(t, app, admin.User.Email)
 					scenario.Headers = []string{header}
@@ -446,7 +447,7 @@ func TestApi_BlogTags(t *testing.T) {
 // ── FeaturedImageURL resolution ───────────────────────────────────────────────
 
 func TestApi_BlogPost_FeaturedImageURL(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		const publicURL = "https://pub.example.com/media/abc123.jpg"
@@ -520,7 +521,7 @@ func TestApi_BlogPost_FeaturedImageURL(t *testing.T) {
 // ── BlogPostGet by UUID ───────────────────────────────────────────────────────
 
 func TestApi_BlogPostGet_ByUUID(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,
@@ -573,7 +574,7 @@ func TestApi_BlogPostGet_ByUUID(t *testing.T) {
 // ── Nullable field clearing ───────────────────────────────────────────────────
 
 func TestApi_BlogPostUpdate_NullableFieldClearing(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,
@@ -667,7 +668,7 @@ func strPtr(s string) *string { return &s }
 // ── Slug uniqueness ───────────────────────────────────────────────────────────
 
 func TestApi_BlogPostSlugUnique(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 
 		admin := core.CreateUserWithOptions(t, testApi.App,

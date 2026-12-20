@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
@@ -93,7 +94,7 @@ func TestNewTokenRepositoryResource_FilterFunc(t *testing.T) {
 }
 
 func TestTokenRepositoryResource_Create(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		resource := NewTokenRepositoryResource(db)
 
 		t.Run("Create with valid data", func(t *testing.T) {
@@ -128,7 +129,7 @@ func TestTokenRepositoryResource_Create(t *testing.T) {
 }
 
 func TestTokenRepositoryResource_Filter(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		resource := NewTokenRepositoryResource(db)
 		userResource := NewUserRepositoryResource(db)
 		user, _ := userResource.Create(ctx, &models.User{

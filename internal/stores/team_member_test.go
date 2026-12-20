@@ -13,11 +13,12 @@ import (
 	"github.com/tkahng/playground/internal/populator"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestTeamStore_UpdateTeamMember(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		user, err := adapter.User().CreateUser(ctx, &models.User{
 			Email: "testuser@example.com",
@@ -86,11 +87,10 @@ func TestTeamStore_UpdateTeamMember(t *testing.T) {
 	})
 }
 
-
 func TestCreateTeamMember(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		teamStore := adapter.TeamGroup()
 		userStore := adapter.User()
@@ -124,7 +124,7 @@ func TestCreateTeamMember(t *testing.T) {
 func TestFindTeamMembersByUserID(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		teamStore := adapter.TeamMember()
 		userStore := adapter.User()
@@ -162,7 +162,7 @@ func TestFindTeamMembersByUserID(t *testing.T) {
 func TestFindLatestTeamMemberByUserID(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		teamStore := adapter.TeamGroup()
 		userStore := adapter.User()
@@ -237,7 +237,7 @@ func TestFindLatestTeamMemberByUserID(t *testing.T) {
 func TestUpdateTeamMemberUpdatedAt(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 
 		team, err := adapter.TeamGroup().CreateTeam(ctx, "UpdateMemberTeam", "update-member-team-slug")
@@ -291,7 +291,7 @@ func TestUpdateTeamMemberUpdatedAt(t *testing.T) {
 func TestUpdateTeamMemberSelectedAt(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		teamStore := adapter.TeamMember()
 		userStore := adapter.User()
@@ -347,7 +347,7 @@ func TestUpdateTeamMemberSelectedAt(t *testing.T) {
 
 func TestDbTeamMemberStore_LoadTeamMembersByUserAndTeamIds(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		user1, err := adapter.User().CreateUser(ctx, &models.User{
 			Email: "user1@example.com",
@@ -435,7 +435,7 @@ func TestDbTeamMemberStore_LoadTeamMembersByUserAndTeamIds(t *testing.T) {
 func TestDbTeamMemberStore_FindTeamMembers(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		user1 := stores.CreateUser(adapter, ctx, "user1@example.com")
 		user2 := stores.CreateUser(adapter, ctx, "user2@example.com")

@@ -13,12 +13,13 @@ import (
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestDbJobStore_SaveJob(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		type args struct {
 			ctx context.Context
 			job *EnqueueParams
@@ -86,7 +87,7 @@ func TestDbJobStore_SaveJob(t *testing.T) {
 func TestDbJobStore_SaveManyJobs(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		type args struct {
 			ctx  context.Context
 			jobs []*EnqueueParams
@@ -148,7 +149,7 @@ func TestDbJobStore_SaveManyJobs(t *testing.T) {
 func TestDbJobStore_ClaimPendingJobs(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		type args struct {
 			jobs  []*EnqueueParams
 			ctx   context.Context
@@ -218,7 +219,7 @@ func TestDbJobStore_ClaimPendingJobs(t *testing.T) {
 func TestDbJobStore_MarkDone(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		type args struct {
 			jobs []*EnqueueParams
 			ctx  context.Context
@@ -293,7 +294,7 @@ func TestDbJobStore_MarkDone(t *testing.T) {
 func TestDbJobStore_MarkFailed(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		type args struct {
 			jobs []*EnqueueParams
 			ctx  context.Context
@@ -368,7 +369,7 @@ func TestDbJobStore_MarkFailed(t *testing.T) {
 func TestDbJobStore_RescheduleJob(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		type args struct {
 			jobs  []*EnqueueParams
 			delay time.Duration
@@ -448,7 +449,7 @@ func TestDbJobStore_ClaimPendingJobs_Buffer(t *testing.T) {
 
 	t.Run("claims job within 200ms buffer", func(t *testing.T) {
 		t.Parallel()
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			s := &DbJobStore{db: db}
 			err := s.SaveJob(ctx, &EnqueueParams{
 				Args:        EmailJobArgs{Recipient: "r", Subject: "s", Body: "b"},
@@ -465,7 +466,7 @@ func TestDbJobStore_ClaimPendingJobs_Buffer(t *testing.T) {
 
 	t.Run("does not claim job beyond 200ms buffer", func(t *testing.T) {
 		t.Parallel()
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			s := &DbJobStore{db: db}
 			err := s.SaveJob(ctx, &EnqueueParams{
 				Args:        EmailJobArgs{Recipient: "r", Subject: "s", Body: "b"},
@@ -490,7 +491,7 @@ func (j testJob) Kind() string { return "test_job" }
 func TestEnqueuer(t *testing.T) {
 	t.Parallel()
 	t.Run("Enqueue single job", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, tx database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, tx database.Dbx) {
 			enqueuer := NewDbJobManager(tx)
 			job := testJob{Message: "hello"}
 			runAfter := time.Now().Add(1 * time.Hour)
@@ -514,7 +515,7 @@ func TestEnqueuer(t *testing.T) {
 	})
 
 	t.Run("Enqueue with unique key", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, tx database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, tx database.Dbx) {
 			enqueuer := NewDbJobManager(tx)
 			uniqueKey := "unique_123"
 			job := testJob{Message: "unique"}
@@ -550,7 +551,7 @@ func TestEnqueuer(t *testing.T) {
 	})
 
 	t.Run("EnqueueMany batch insert", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, tx database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, tx database.Dbx) {
 			enqueuer := NewDbJobManager(tx)
 			params := []*EnqueueParams{
 				{
@@ -595,7 +596,7 @@ func TestDbJobStore_ReleaseStuckJobs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				var id uuid.UUID
 				require.NoError(t, db.QueryRow(ctx, `
 					INSERT INTO app.jobs (kind, status, attempts, max_attempts, updated_at)

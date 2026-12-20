@@ -8,6 +8,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func seedStripeProduct(t testing.TB, ctx context.Context, adapter stores.StorageAdapterInterface, id string) {
@@ -26,7 +27,7 @@ func seedStripeProduct(t testing.TB, ctx context.Context, adapter stores.Storage
 func TestPlanFeaturesStore_UpsertAndFind(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		seedStripeProduct(t, ctx, adapter, "prod_pf_1")
 
@@ -60,7 +61,7 @@ func TestPlanFeaturesStore_UpsertAndFind(t *testing.T) {
 func TestPlanFeaturesStore_Upsert_UpdatesExisting(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		seedStripeProduct(t, ctx, adapter, "prod_pf_2")
 
@@ -88,7 +89,7 @@ func TestPlanFeaturesStore_Upsert_UpdatesExisting(t *testing.T) {
 func TestPlanFeaturesStore_InsertIfMissing_Idempotent(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		seedStripeProduct(t, ctx, adapter, "prod_pf_3")
 
@@ -123,7 +124,7 @@ func TestPlanFeaturesStore_InsertIfMissing_Idempotent(t *testing.T) {
 func TestPlanFeaturesStore_InsertIfMissing_InsertsWhenAbsent(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		seedStripeProduct(t, ctx, adapter, "prod_pf_4")
 
@@ -151,7 +152,7 @@ func TestPlanFeaturesStore_InsertIfMissing_InsertsWhenAbsent(t *testing.T) {
 func TestPlanFeaturesStore_FindByProductID_ReturnsNilWhenMissing(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		found, err := adapter.PlanFeatures().FindByProductID(ctx, "prod_does_not_exist")
@@ -167,7 +168,7 @@ func TestPlanFeaturesStore_FindByProductID_ReturnsNilWhenMissing(t *testing.T) {
 func TestPlanFeaturesStore_List(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		seedStripeProduct(t, ctx, adapter, "prod_list_1")
 		seedStripeProduct(t, ctx, adapter, "prod_list_2")
@@ -197,7 +198,7 @@ func TestPlanFeaturesStore_List(t *testing.T) {
 func TestPlanFeaturesStore_CountPlanFeatures(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		seedStripeProduct(t, ctx, adapter, "prod_count_1")
 		seedStripeProduct(t, ctx, adapter, "prod_count_2")
@@ -225,7 +226,7 @@ func TestPlanFeaturesStore_CountPlanFeatures(t *testing.T) {
 func TestPlanFeaturesStore_ListPagination(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		ids := []string{"prod_page_1", "prod_page_2", "prod_page_3"}
 		for _, id := range ids {

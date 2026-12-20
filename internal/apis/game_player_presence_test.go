@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/sse"
 )
 
@@ -51,7 +52,7 @@ func registerTestSseClient(t testing.TB, app *core.BaseApp, playerID string) fun
 // --- GET /players/{player-id}/online-status ---
 
 func Test_GetPlayerPresence_IsConnected_WhenSseClientRegistered(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		startTestSseManager(t, testApi.App)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -81,7 +82,7 @@ func Test_GetPlayerPresence_IsConnected_WhenSseClientRegistered(t *testing.T) {
 }
 
 func Test_GetPlayerPresence_NotConnected_WhenNoSseClient(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -106,7 +107,7 @@ func Test_GetPlayerPresence_NotConnected_WhenNoSseClient(t *testing.T) {
 }
 
 func Test_GetPlayerPresence_NotConnected_AfterClientDeregistered(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		startTestSseManager(t, testApi.App)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -135,7 +136,7 @@ func Test_GetPlayerPresence_NotConnected_AfterClientDeregistered(t *testing.T) {
 }
 
 func Test_GetPlayerPresence_LastSeenAt_NilWhenNeverSeen(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -160,7 +161,7 @@ func Test_GetPlayerPresence_LastSeenAt_NilWhenNeverSeen(t *testing.T) {
 }
 
 func Test_GetPlayerPresence_LastSeenAt_SetAfterActivity(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
@@ -187,7 +188,7 @@ func Test_GetPlayerPresence_LastSeenAt_SetAfterActivity(t *testing.T) {
 }
 
 func Test_GetPlayerPresence_Returns404ForUnknownPlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		requester := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 
@@ -208,7 +209,7 @@ func Test_GetPlayerPresence_Returns404ForUnknownPlayer(t *testing.T) {
 }
 
 func Test_GetPlayerPresence_Requires401WithoutAuth(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		target := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 

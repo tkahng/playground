@@ -16,11 +16,12 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestApi_TeamActiveSubscription_OptionalDates(t *testing.T) {
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		core.CreateProductsAndPrices(t, testApi.App)
 		owner := CreateTeamAndOwner(t, testApi.App)
@@ -79,7 +80,7 @@ func TestApi_TeamActiveSubscription_OptionalDates(t *testing.T) {
 
 func TestApi_TeamActiveSubscription_ReturnsUnpaidSubscription(t *testing.T) {
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		core.CreateProductsAndPrices(t, testApi.App)
 		owner := CreateTeamAndOwner(t, testApi.App)

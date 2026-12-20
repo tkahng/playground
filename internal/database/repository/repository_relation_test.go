@@ -9,12 +9,13 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestAuth_UserAccountRbac(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, dbx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbx database.Dbx) {
 		var (
 			roles             *[]*models.Role                = &[]*models.Role{}
 			permissions       *[]*models.Permission          = &[]*models.Permission{}
@@ -192,7 +193,7 @@ func TestAuth_UserAccountRbac(t *testing.T) {
 
 func TestMustCreateUserAndAccount(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		tests := []struct {
 			name string // description of this test case
 			// Named input parameters for target function.
@@ -295,7 +296,7 @@ func TestMustCreateUserAndAccount(t *testing.T) {
 }
 
 func TestMustCreateUserAndAccount_Randomize(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		var count int64 = 100
 		for range count {
 			MustCreateUserAndAccount(t, ctx, db)

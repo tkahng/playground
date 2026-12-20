@@ -17,6 +17,7 @@ import (
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	apphttp "github.com/tkahng/playground/internal/tools/http"
 	"github.com/tkahng/playground/internal/tools/types"
 )
@@ -24,7 +25,7 @@ import (
 func TestApi_AdminUsersList(t *testing.T) {
 	// t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("admin@k2dv.io"), core.UserWithPermission(shared.PermissionNameAdmin))
 		header := core.CreateTokenHeader(t, testApi.App, adminUser.User.Email)
@@ -110,7 +111,7 @@ func TestApi_AdminUsersList(t *testing.T) {
 func TestApi_AdminUsersCreate(t *testing.T) {
 	// t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("admin@k2dv.io"), core.UserWithPermission(shared.PermissionNameAdmin))
 		header := core.CreateTokenHeader(t, testApi.App, adminUser.User.Email)
@@ -205,7 +206,7 @@ func TestApi_AdminUsersCreate(t *testing.T) {
 func TestApi_AdminUsersDelete(t *testing.T) {
 	// t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("admin@k2dv.io"), core.UserWithPermission(shared.PermissionNameAdmin))
 		header := core.CreateTokenHeader(t, testApi.App, adminUser.User.Email)
@@ -273,7 +274,7 @@ func TestApi_AdminUsersDelete(t *testing.T) {
 func TestApi_AdminUsersUpdate(t *testing.T) {
 	// t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("admin@k2dv.io"), core.UserWithPermission(shared.PermissionNameAdmin))
 		header := core.CreateTokenHeader(t, testApi.App, adminUser.User.Email)
@@ -354,7 +355,7 @@ func TestApi_AdminUsersUpdate(t *testing.T) {
 func TestApi_AdminUsersUpdatePassword(t *testing.T) {
 	// t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("admin@k2dv.io"), core.UserWithPermission(shared.PermissionNameAdmin))
 		header := core.CreateTokenHeader(t, testApi.App, adminUser.User.Email)
@@ -427,7 +428,7 @@ func TestApi_AdminUsersUpdatePassword(t *testing.T) {
 func TestApi_AdminUsersGet(t *testing.T) {
 	// t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adminUser := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("admin@k2dv.io"), core.UserWithPermission(shared.PermissionNameAdmin))
 		header := core.CreateTokenHeader(t, testApi.App, adminUser.User.Email)

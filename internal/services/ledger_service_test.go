@@ -8,10 +8,11 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestDbLedgerService_FindTransfers_ReturnsMatchingTransfers(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()
@@ -47,7 +48,7 @@ func TestDbLedgerService_FindTransfers_ReturnsMatchingTransfers(t *testing.T) {
 }
 
 func TestDbLedgerService_FindTransfers_EmptyForUnknownAccount(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 
@@ -64,7 +65,7 @@ func TestDbLedgerService_FindTransfers_EmptyForUnknownAccount(t *testing.T) {
 }
 
 func TestDbLedgerService_CountTransfers_ReturnsCorrectCount(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()
@@ -112,7 +113,7 @@ func TestDbLedgerService_CountTransfers_ReturnsCorrectCount(t *testing.T) {
 // --- CreditPointsPurchase tests ---
 
 func TestLedgerService_CreditPointsPurchase_CreditsUserWallet(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()
@@ -137,7 +138,7 @@ func TestLedgerService_CreditPointsPurchase_CreditsUserWallet(t *testing.T) {
 }
 
 func TestLedgerService_CreditPointsPurchase_Idempotent_DuplicateWebhook(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()
@@ -173,7 +174,7 @@ func TestLedgerService_CreditPointsPurchase_Idempotent_DuplicateWebhook(t *testi
 }
 
 func TestLedgerService_CreditPointsPurchase_DifferentSessions_BothCredited(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		userID := uuid.New()

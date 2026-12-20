@@ -11,10 +11,11 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestNotifyTaskStatusChanged_NotifiesRelevantMembers(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)
 
@@ -86,7 +87,7 @@ func TestNotifyTaskStatusChanged_NotifiesRelevantMembers(t *testing.T) {
 }
 
 func TestNotifyTaskStatusChanged_NoMembersNoError(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 		notifier := newTestNotifier(adapter)
 

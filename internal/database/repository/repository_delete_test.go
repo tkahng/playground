@@ -11,6 +11,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
@@ -142,7 +143,7 @@ func TestRepositoryDelete_User(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				DeleteTestScenarioFunc(t, ctx, scenario)
 			})
@@ -237,7 +238,7 @@ func TestRepositoryDelete_UserAccount(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				DeleteTestScenarioFunc(t, ctx, scenario)
 			})
@@ -301,7 +302,7 @@ func TestRepositoryDelete_Team(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				DeleteTestScenarioFunc(t, ctx, scenario)
 			})
@@ -415,7 +416,7 @@ func TestRepositoryDelete_TeamMember(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				DeleteTestScenarioFunc(t, ctx, scenario)
 			})
@@ -536,7 +537,7 @@ func TestRepositoryDelete_TeamInvitation(t *testing.T) {
 	}
 	for _, scenario := range scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				scenario.Dbx = db
 				DeleteTestScenarioFunc(t, ctx, scenario)
 			})

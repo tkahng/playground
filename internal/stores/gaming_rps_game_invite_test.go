@@ -10,10 +10,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestDBGamingStore_CreateRpsGameInvitation(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		game, err := gameStore.CreateRpsGame(ctx, &models.RpsGame{
 			ExpiresAt: time.Now().UTC(),
@@ -61,7 +62,7 @@ func TestDBGamingStore_CreateRpsGameInvitation(t *testing.T) {
 }
 
 func TestDBGamingStore_UpdateRpsGameInvitation(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		game, err := gameStore.CreateRpsGame(ctx, &models.RpsGame{
 			ExpiresAt: time.Now().UTC(),
@@ -116,7 +117,7 @@ func TestDBGamingStore_UpdateRpsGameInvitation(t *testing.T) {
 }
 
 func TestDBGamingStore_DeleteRpsGameInvitation(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		gameStore := NewDBGamingStore(db)
 		game, err := gameStore.CreateRpsGame(ctx, &models.RpsGame{
 			ExpiresAt: time.Now().UTC(),

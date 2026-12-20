@@ -12,10 +12,11 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func Test_GetCurrentPlayerRpsStats_NewPlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 
@@ -43,7 +44,7 @@ func Test_GetCurrentPlayerRpsStats_NewPlayer(t *testing.T) {
 }
 
 func Test_GetCurrentPlayerRpsStats_AfterGames(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
 		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))

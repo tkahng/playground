@@ -65,7 +65,7 @@ func GetTestScenarioFunc[T any](t testing.TB, ctx context.Context, scenario *Get
 // 			CauseErr: nil,
 // 		},
 // 	}
-// 	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+// 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 // 		CreateRolesAndPermissions(t, ctx, db, knownRoleNamesPermissionsMap)
 // 		for _, scenario := range scenarios {
 // 			t.Run(scenario.Name, func(t *testing.T) {

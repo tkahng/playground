@@ -13,10 +13,11 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestSeedRoles(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		if err := cmd.SeedRoles(ctx, db); err != nil {
 			t.Fatalf("SeedRoles() error = %v", err)
 		}
@@ -79,7 +80,7 @@ func TestSeedUser(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				repository.CreateRolesAndPermissions(t, ctx, db, shared.KnownRoleNamesPermissionsMap)
 				app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 
@@ -111,7 +112,7 @@ func TestSeedUser(t *testing.T) {
 
 func TestSeedTeam(t *testing.T) {
 	t.Run("error on missing args", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 			err := cmd.SeedTeam(ctx, app, []string{"admin@example.com"})
 			if err == nil {
@@ -121,7 +122,7 @@ func TestSeedTeam(t *testing.T) {
 	})
 
 	t.Run("error on invalid email", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 			err := cmd.SeedTeam(ctx, app, []string{"not-an-email", "my-team"})
 			if err == nil {
@@ -131,7 +132,7 @@ func TestSeedTeam(t *testing.T) {
 	})
 
 	t.Run("error when user does not exist", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 			err := cmd.SeedTeam(ctx, app, []string{"nobody@example.com", "my-team"})
 			if err == nil {
@@ -141,7 +142,7 @@ func TestSeedTeam(t *testing.T) {
 	})
 
 	t.Run("creates team with owner", func(t *testing.T) {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			repository.CreateRolesAndPermissions(t, ctx, db, shared.KnownRoleNamesPermissionsMap)
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 

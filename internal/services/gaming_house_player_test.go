@@ -6,11 +6,12 @@ import (
 
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
 func TestSeedHousePlayer_CreatesOnFirstRun(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		if err := SeedHousePlayer(ctx, adapter); err != nil {
@@ -40,7 +41,7 @@ func TestSeedHousePlayer_CreatesOnFirstRun(t *testing.T) {
 }
 
 func TestSeedHousePlayer_IdempotentOnRepeatRuns(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		for range 3 {
@@ -63,7 +64,7 @@ func TestSeedHousePlayer_IdempotentOnRepeatRuns(t *testing.T) {
 }
 
 func TestGetHousePlayer_ReturnsHouseAfterSeed(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		if err := SeedHousePlayer(ctx, adapter); err != nil {
@@ -84,7 +85,7 @@ func TestGetHousePlayer_ReturnsHouseAfterSeed(t *testing.T) {
 }
 
 func TestGetHousePlayer_ErrorWhenNotSeeded(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		// Remove any pre-seeded house player within this transaction (rolled back after test).
@@ -100,7 +101,7 @@ func TestGetHousePlayer_ErrorWhenNotSeeded(t *testing.T) {
 }
 
 func TestIsHousePlayer(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		if err := SeedHousePlayer(ctx, adapter); err != nil {
@@ -126,7 +127,7 @@ func TestIsHousePlayer(t *testing.T) {
 }
 
 func TestExcludeHousePlayers_FilterHidesHouse(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 
 		if err := SeedHousePlayer(ctx, adapter); err != nil {

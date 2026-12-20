@@ -8,6 +8,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // TestBettingInvariant_MultiGame_TotalSystemConservation runs six games covering
@@ -16,7 +17,7 @@ import (
 // total points ever issued. No money is created or destroyed.
 func TestBettingInvariant_MultiGame_TotalSystemConservation(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -253,7 +254,7 @@ func TestBettingInvariant_MultiGame_TotalSystemConservation(t *testing.T) {
 // by another game's accounting.
 func TestBettingInvariant_EscrowNetsZeroAfterEachGame(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)
@@ -376,7 +377,7 @@ func TestBettingInvariant_EscrowNetsZeroAfterEachGame(t *testing.T) {
 // transfer table — stronger than checking balances alone.
 func TestBettingInvariant_NoOrphanPendingAfterAllPaths(t *testing.T) {
 	t.Parallel()
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
 		betting := NewDbBettingService(adapter, ledger)

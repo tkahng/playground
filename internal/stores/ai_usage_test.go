@@ -10,12 +10,13 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestAiUsageStore_CreateAndQuery(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		user := stores.CreateUser(adapter, ctx, "aiusage@example.com")
@@ -62,7 +63,7 @@ func TestAiUsageStore_CreateAndQuery(t *testing.T) {
 func TestAiUsageStore_MultipleUsageRows_Aggregates(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		user := stores.CreateUser(adapter, ctx, "aiusage2@example.com")
@@ -97,7 +98,7 @@ func TestAiUsageStore_MultipleUsageRows_Aggregates(t *testing.T) {
 func TestAiUsageStore_ZeroWhenNoRows(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		randomTeamID := uuid.New()
@@ -124,7 +125,7 @@ func TestAiUsageStore_ZeroWhenNoRows(t *testing.T) {
 func TestAiUsageStore_DayBoundary(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		user := stores.CreateUser(adapter, ctx, "aiusage3@example.com")
@@ -158,7 +159,7 @@ func TestAiUsageStore_DayBoundary(t *testing.T) {
 func TestAiUsageStore_ListAndCount(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		user := stores.CreateUser(adapter, ctx, "list@example.com")
@@ -197,7 +198,7 @@ func TestAiUsageStore_ListAndCount(t *testing.T) {
 func TestAiUsageStore_ListFilterByTeam(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		user := stores.CreateUser(adapter, ctx, "filter@example.com")
@@ -246,7 +247,7 @@ func TestAiUsageStore_ListFilterByTeam(t *testing.T) {
 func TestAiUsageStore_ListPagination(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
 		user := stores.CreateUser(adapter, ctx, "page@example.com")

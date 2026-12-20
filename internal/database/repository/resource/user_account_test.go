@@ -9,6 +9,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestNewUserAccountRepositoryResource_FilterFunc(t *testing.T) {
@@ -46,7 +47,7 @@ func TestNewUserAccountRepositoryResource_FilterFunc(t *testing.T) {
 }
 
 func TestUserAccountRepositoryResource_Create(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		userResource := User
 		accountResource := UserAccount
 
@@ -99,7 +100,7 @@ func TestUserAccountRepositoryResource_Create(t *testing.T) {
 }
 
 func TestUserAccountRepsository_find(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		userResource := User
 		user1, err := userResource.Create(ctx, db, &models.User{
 			Email: "test@example.com",

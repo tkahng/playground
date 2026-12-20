@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 	"github.com/tkahng/playground/internal/workers"
 )
@@ -34,7 +35,7 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 	}
 
 	t.Run("joining a team doesn't leave a paid seat", func(t *testing.T) {
-		database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			client := services.NewMockPaymentClient()
 			payment := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
@@ -76,7 +77,7 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 	})
 
 	t.Run("a new billing owner is not deleted", func(t *testing.T) {
-		database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
 			service := services.NewUserService(adapter, services.NewTeamService(adapter), services.NewJobService(jobs.NewDbJobManager(db)))
 			owner := stores.CreateUserWithOptions(t, adapter)

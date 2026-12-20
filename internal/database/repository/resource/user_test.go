@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
@@ -242,7 +243,7 @@ func TestNewUserRepositoryResource_PaginationFunc(t *testing.T) {
 }
 
 func TestUserRepository_create(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		userResource := NewUserRepositoryResource(db)
 		user, err := userResource.Create(ctx, &models.User{
 			Name:  types.Pointer("Test User"),
@@ -335,7 +336,7 @@ func TestUserRepository_create(t *testing.T) {
 }
 
 func TestUserRepsository_find(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		usersInput := []*models.User{
 			{
 				Name:            types.Pointer("Alpha User"),

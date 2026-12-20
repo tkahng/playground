@@ -19,6 +19,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func setupPreferenceFixture(t *testing.T, ctx context.Context, db database.Dbx) (
@@ -63,7 +64,7 @@ func setupPreferenceFixture(t *testing.T, ctx context.Context, db database.Dbx) 
 // TestPreferences_DisabledMemberSkipped verifies that a member who has opted out
 // of a notification type does not receive a notification.
 func TestPreferences_DisabledMemberSkipped(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, optedOut, _, noPreference, _ := setupPreferenceFixture(t, ctx, db)
 
 		require.NoError(t, adapter.Notification().UpsertNotificationPreference(ctx, optedOut.ID, "assigned_to_task", false))
@@ -102,7 +103,7 @@ func TestPreferences_DisabledMemberSkipped(t *testing.T) {
 // TestPreferences_DefaultEnabled verifies that a member with no preference row
 // (the default state) still receives notifications.
 func TestPreferences_DefaultEnabled(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, _, _, noPreference, _ := setupPreferenceFixture(t, ctx, db)
 
 		assignerUser, err := adapter.User().CreateUser(ctx, &models.User{Email: "pref-assigner2@example.com"})
@@ -138,7 +139,7 @@ func TestPreferences_DefaultEnabled(t *testing.T) {
 // TestPreferences_ExplicitlyEnabled verifies that a member who has explicitly
 // opted in still receives notifications.
 func TestPreferences_ExplicitlyEnabled(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, _, optedIn, _, _ := setupPreferenceFixture(t, ctx, db)
 
 		require.NoError(t, adapter.Notification().UpsertNotificationPreference(ctx, optedIn.ID, "assigned_to_task", true))
@@ -176,7 +177,7 @@ func TestPreferences_ExplicitlyEnabled(t *testing.T) {
 // TestPreferences_RejectsUnknownType verifies that upserting a preference for a
 // type string that is not in the canonical list returns an error immediately.
 func TestPreferences_RejectsUnknownType(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, optedOut, _, _, _ := setupPreferenceFixture(t, ctx, db)
 
 		err := adapter.Notification().UpsertNotificationPreference(ctx, optedOut.ID, "totally_fake_type", false)
@@ -188,7 +189,7 @@ func TestPreferences_RejectsUnknownType(t *testing.T) {
 // TestPreferences_FailClosedOnDbError verifies that a database error while loading
 // preferences causes sendToMembers to return an error instead of notifying everyone.
 func TestPreferences_FailClosedOnDbError(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		// Inject a failing FindDisabledMemberIDs — simulates a DB outage.
 		adapter.NotificationFunc.FindDisabledMemberIDsFunc = func(_ context.Context, _ []uuid.UUID, _ string) ([]uuid.UUID, error) {
@@ -230,7 +231,7 @@ func TestPreferences_FailClosedOnDbError(t *testing.T) {
 // TestPreferences_UpsertIsIdempotent verifies that upserting the same preference
 // multiple times does not create duplicate rows or cause errors.
 func TestPreferences_UpsertIsIdempotent(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, optedOut, _, _, _ := setupPreferenceFixture(t, ctx, db)
 
 		require.NoError(t, adapter.Notification().UpsertNotificationPreference(ctx, optedOut.ID, "task_completed", false))
@@ -247,7 +248,7 @@ func TestPreferences_UpsertIsIdempotent(t *testing.T) {
 // TestNotifications_TeamIDAndUserIDPopulated verifies that every persisted notification
 // carries the recipient's team_id and user_id so they can be queried without joins.
 func TestNotifications_TeamIDAndUserIDPopulated(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, _, _, noPreference, _ := setupPreferenceFixture(t, ctx, db)
 
 		assignerUser, err := adapter.User().CreateUser(ctx, &models.User{Email: "fields-assigner@example.com"})

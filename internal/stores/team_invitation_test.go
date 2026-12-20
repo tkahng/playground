@@ -12,12 +12,13 @@ import (
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestTeamStore_InvitationCRUD(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		store := stores.NewDbTeamInvitationStore(dbxx)
 		user, err := adapter.User().CreateUser(
@@ -130,7 +131,7 @@ func TestTeamStore_InvitationCRUD(t *testing.T) {
 func TestInvitationStore_CRUD(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		teamStore := stores.NewDbTeamInvitationStore(dbxx)
 
@@ -234,7 +235,7 @@ func TestInvitationStore_CRUD(t *testing.T) {
 func TestTeamStore_FindPendingInvitation(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	database.WithNewTestTx(t, func(ctx context.Context, dbxx database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
 		adapter := stores.NewStorageAdapter(dbxx)
 		invitationStore := stores.NewDbTeamInvitationStore(dbxx)
 

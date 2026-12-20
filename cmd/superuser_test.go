@@ -11,6 +11,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/shared"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 type testCase struct {
@@ -23,7 +24,7 @@ type testCase struct {
 }
 
 func TestCreateSuperuser(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 		repository.CreateRolesAndPermissions(t, ctx, db, shared.KnownRoleNamesPermissionsMap)
 		tests := []testCase{

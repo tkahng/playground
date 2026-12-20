@@ -13,10 +13,11 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestUpdateTaskRankStatus_PlacesTaskInItsColumn(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		board := newTestBoard(t, ctx, stores.NewStorageAdapter(db))
 		// Both columns have the same category, so only the workflow status tells them apart.
 		otherColumn := createColumn(t, ctx, board.adapter, *board.project.WorkflowID, "Other")
@@ -64,7 +65,7 @@ func TestUpdateTaskRankStatus_PlacesTaskInItsColumn(t *testing.T) {
 }
 
 func TestCreateTask_WithoutRankGoesLastInItsColumn(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		board := newTestBoard(t, ctx, stores.NewStorageAdapter(db))
 		a, b, c := board.create(t, "A", 0), board.create(t, "B", 0), board.create(t, "C", 0)
 		assert.Equal(t, "ABC", board.order(t))
@@ -83,7 +84,7 @@ func TestCreateTask_WithoutRankGoesLastInItsColumn(t *testing.T) {
 }
 
 func TestListTasks_PagesWithEqualRanksDoNotRepeatTasks(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		board := newTestBoard(t, ctx, stores.NewStorageAdapter(db))
 		var want []uuid.UUID
 		for range 120 {
@@ -110,7 +111,7 @@ func TestListTasks_PagesWithEqualRanksDoNotRepeatTasks(t *testing.T) {
 }
 
 func TestUpdateTaskRankStatus_ConcurrentMoves(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		board := newTestBoard(t, ctx, stores.NewStorageAdapter(db))
 		var ids []uuid.UUID
 		for range 8 {
@@ -140,7 +141,7 @@ func TestUpdateTaskRankStatus_ConcurrentMoves(t *testing.T) {
 }
 
 func TestCreateTask_ConcurrentTasksGetDifferentRanks(t *testing.T) {
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		board := newTestBoard(t, ctx, stores.NewStorageAdapter(db))
 		start := make(chan struct{})
 		var wg sync.WaitGroup

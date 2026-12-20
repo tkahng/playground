@@ -23,11 +23,12 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 // find-team-team-member-by-id
 func TestApi_FindTeamMemberByID(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		team1Member1 := CreateTeamMember(t, testApi.App, &team1.Team)
@@ -121,7 +122,7 @@ func TestApi_FindTeamMemberByID(t *testing.T) {
 	})
 }
 func TestApi_FindTeamTeamMembers(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		team1 := CreateTeamAndOwner(t, testApi.App)
 		team1Member1 := CreateTeamMember(t, testApi.App, &team1.Team)
@@ -268,7 +269,7 @@ func TestApi_FindTeamTeamMembers(t *testing.T) {
 	})
 }
 func TestApi_FindUserTeamMembers(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		adapter := testApi.App.Adapter()
 		user1 := stores.CreateUser(adapter, ctx, "user1@example.com")
@@ -580,7 +581,7 @@ func TestApi_UpdateTeamMember(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -747,7 +748,7 @@ func TestApi_DeactivateTeamMember(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -889,7 +890,7 @@ func TestApi_LeaveTeam(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			testApi := apis.SetupApi(t, ctx, db)
 			tt.TestAppFactory = func(t testing.TB) *apis.TestApi {
 				return testApi
@@ -900,7 +901,7 @@ func TestApi_LeaveTeam(t *testing.T) {
 }
 
 func TestApi_ReassignBillingAccess_Fail_NoTeamInfoFound(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Fail_NoTeamInfoFound",
@@ -933,7 +934,7 @@ func TestApi_ReassignBillingAccess_Fail_NoTeamInfoFound(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Fail_NoBillingAccess(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Fail_NoBillingAccess",
@@ -966,7 +967,7 @@ func TestApi_ReassignBillingAccess_Fail_NoBillingAccess(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Fail_AssignToNonOwner(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Fail_AssignToNonOwner",
@@ -997,7 +998,7 @@ func TestApi_ReassignBillingAccess_Fail_AssignToNonOwner(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Fail_AssignToDeactivated(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Fail_AssignToDeactivated",
@@ -1028,7 +1029,7 @@ func TestApi_ReassignBillingAccess_Fail_AssignToDeactivated(t *testing.T) {
 	})
 }
 func TestApi_ReassignBillingAccess_Success_AssignToOwner(t *testing.T) {
-	database.WithNewTestTx(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		appApi := apis.SetupApi(t, ctx, db)
 		testScenario := &apis.ApiScenario{
 			Name:           "Success_AssignToOwner",
@@ -1115,7 +1116,7 @@ func runTeamSeatsJobs(t testing.TB, app *core.BaseApp) {
 
 func TestApi_DeactivateTeamMember_FailedSaveLeavesNoSeatJob(t *testing.T) {
 	// Separate connections, so a job saved outside the transaction would stay.
-	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		app := testApi.App
 		core.CreateProductsAndPrices(t, app)
@@ -1170,7 +1171,7 @@ func TestApi_MemberChange_DuringRemoval(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 				testApi := apis.SetupApi(t, ctx, db)
 				app := testApi.App
 				core.CreateProductsAndPrices(t, app)
@@ -1251,7 +1252,7 @@ func TestApi_BillingReassignment_DuringMemberChange(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+			testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 				testApi := apis.SetupApi(t, ctx, db)
 				app := testApi.App
 				core.CreateProductsAndPrices(t, app)
