@@ -166,7 +166,7 @@ func TestRpsRematchExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 		svc := &mockRematchSvc{processed: 1}
 		manager := jobs.NewDbJobManager(db)
 		dispatcher := jobs.NewDispatcher()
-		poller := jobs.NewDbPoller(jobs.NewDbJobStore(db), dispatcher, jobs.WithIntervalMs(50), jobs.WithSize(1), jobs.WithTimeout(5))
+		poller := jobs.NewDbPoller(jobs.NewDbJobStore(db), dispatcher, jobs.WithSize(1), jobs.WithTimeout(5))
 
 		worker := NewRpsRematchExpiryWorker(svc, manager)
 		jobs.RegisterWorker(dispatcher, worker)
@@ -175,13 +175,12 @@ func TestRpsRematchExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 			t.Fatalf("SeedRpsRematchExpiryJob() error = %v", err)
 		}
 
-		runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		defer cancel()
-		go poller.Run(runCtx) //nolint:errcheck
-		<-runCtx.Done()
+		if err := poller.PollOnce(ctx); err != nil {
+			t.Fatalf("PollOnce() error = %v", err)
+		}
 
-		if svc.calls == 0 {
-			t.Error("ExpireRematches was never called")
+		if svc.calls != 1 {
+			t.Errorf("ExpireRematches called %d times, want 1", svc.calls)
 		}
 
 		rows, err := repository.Job.Get(ctx, db, &map[string]any{

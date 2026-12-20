@@ -459,5 +459,8 @@ func NewTestBaseApp(config *conf.EnvConfig, db database.Dbx) *BaseApp {
 	app.fs = filesystem.NewMockFileSystem(config.StorageConfig)
 	assembler := NewAssembler()
 	assembler.AssembleApp(app)
+	if rpsGame, ok := app.rpsGame.(*services.DbRpsGameService); ok {
+		rpsGame.WithHouseThinkDelay(0)
+	}
 	return app
 }

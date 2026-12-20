@@ -218,7 +218,7 @@ func TestRpsGameExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 
 		manager := jobs.NewDbJobManager(db)
 		dispatcher := jobs.NewDispatcher()
-		poller := jobs.NewDbPoller(jobs.NewDbJobStore(db), dispatcher, jobs.WithIntervalMs(50), jobs.WithSize(1), jobs.WithTimeout(5))
+		poller := jobs.NewDbPoller(jobs.NewDbJobStore(db), dispatcher, jobs.WithSize(1), jobs.WithTimeout(5))
 
 		worker := NewRpsGameExpiryWorker(svc, manager)
 		jobs.RegisterWorker(dispatcher, worker)
@@ -228,15 +228,13 @@ func TestRpsGameExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 			t.Fatalf("SeedRpsGameExpiryJob() error = %v", err)
 		}
 
-		// Run the poller briefly — long enough for one execution.
-		runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		defer cancel()
-		go poller.Run(runCtx) //nolint:errcheck
-		<-runCtx.Done()
+		if err := poller.PollOnce(ctx); err != nil {
+			t.Fatalf("PollOnce() error = %v", err)
+		}
 
 		// Service should have been called.
-		if svc.calls == 0 {
-			t.Error("ExpireGamesAndRefundBets was never called")
+		if svc.calls != 1 {
+			t.Errorf("ExpireGamesAndRefundBets called %d times, want 1", svc.calls)
 		}
 
 		// A new pending job should have been re-enqueued by the worker.

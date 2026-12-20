@@ -3,7 +3,6 @@ package services_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -21,15 +20,14 @@ import (
 func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 	t.Parallel()
 	// deleteDuring starts the deletion while change is done but not committed yet.
-	deleteDuring := func(t *testing.T, ctx context.Context, adapter *stores.StorageAdapterDecorator, service services.UserService, userID uuid.UUID, change func(txCtx context.Context) error) error {
+	deleteDuring := func(t *testing.T, ctx context.Context, db database.Dbx, adapter *stores.StorageAdapterDecorator, service services.UserService, userID uuid.UUID, change func(txCtx context.Context) error) error {
 		deleted := make(chan error, 1)
 		require.NoError(t, adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
 			if err := change(txCtx); err != nil {
 				return err
 			}
 			go func() { deleted <- service.DeleteUser(ctx, userID) }()
-			// Give the deletion time to check the teams before this change commits.
-			time.Sleep(300 * time.Millisecond)
+			testdb.WaitUntilBlocked(t, db, 1)
 			return nil
 		}))
 		return <-deleted
@@ -57,7 +55,7 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 			}))
 			user := stores.CreateUser(adapter, ctx, "joining@example.com")
 
-			err := deleteDuring(t, ctx, adapter, service, user.ID, func(txCtx context.Context) error {
+			err := deleteDuring(t, ctx, db, adapter, service, user.ID, func(txCtx context.Context) error {
 				stores.CreateTeamMember(adapter, txCtx, &team, user, models.TeamMemberRoleMember, false)
 				return jobService.EnqueueTeamSeatsJob(txCtx, &workers.TeamSeatsJobArgs{TeamID: team.ID})
 			})
@@ -86,7 +84,7 @@ func TestUserService_DeleteUser_DuringTeamChange(t *testing.T) {
 			user := stores.CreateUser(adapter, ctx, "new-owner@example.com")
 			member := stores.CreateTeamMember(adapter, ctx, &team, user, models.TeamMemberRoleOwner, false)
 
-			err := deleteDuring(t, ctx, adapter, service, user.ID, func(txCtx context.Context) error {
+			err := deleteDuring(t, ctx, db, adapter, service, user.ID, func(txCtx context.Context) error {
 				member.HasBillingAccess = true
 				_, err := adapter.TeamMember().UpdateTeamMember(txCtx, member)
 				return err
