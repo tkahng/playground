@@ -139,6 +139,31 @@ func TestUpdateTaskRankStatus_ConcurrentMoves(t *testing.T) {
 	})
 }
 
+func TestCreateTask_ConcurrentTasksGetDifferentRanks(t *testing.T) {
+	database.WithNewDatabase(t, func(ctx context.Context, db database.Dbx) {
+		board := newTestBoard(t, ctx, stores.NewStorageAdapter(db))
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for range 8 {
+			wg.Go(func() {
+				<-start
+				_, err := board.adapter.Task().CreateTask(ctx, &models.Task{
+					ProjectID: board.project.ID, TeamID: board.member.TeamID, Name: "task", WorkflowStatusID: &board.column,
+				})
+				assert.NoError(t, err)
+			})
+		}
+		close(start)
+		wg.Wait()
+
+		ranks := map[float64]bool{}
+		for _, task := range board.list(t) {
+			ranks[task.Rank] = true
+		}
+		assert.Len(t, ranks, 8)
+	})
+}
+
 // testBoard is a project with one column that tests add tasks to.
 type testBoard struct {
 	ctx     context.Context

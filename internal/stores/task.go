@@ -685,22 +685,45 @@ func (s *DbTaskStore) ensureWorkflowStatusUnused(ctx context.Context, workflowSt
 }
 
 func (s *DbTaskStore) CreateTask(ctx context.Context, task *models.Task) (*models.Task, error) {
+	var created *models.Task
+	err := s.db.RunInTx(ctx, func(tx database.Dbx) error {
+		var err error
+		created, err = s.WithTx(tx).createTask(ctx, task)
+		return err
+	})
+	return created, err
+}
+
+// createTask must run in a transaction. A task without a rank goes last in its column.
+func (s *DbTaskStore) createTask(ctx context.Context, task *models.Task) (*models.Task, error) {
+	if task.Rank == 0 { // not sent
+		if err := s.lockBoard(ctx, task.ProjectID); err != nil {
+			return nil, err
+		}
+	}
 	status, workflowStatusID, err := s.resolveTaskWorkflowStatus(ctx, task.ProjectID, task.WorkflowStatusID, task.Status)
 	if err != nil {
 		return nil, err
 	}
 	task.Status = status
 	task.WorkflowStatusID = workflowStatusID
-	if task.Rank == 0 { // not sent
-		column, err := s.listColumnTasks(ctx, task.ProjectID, status, workflowStatusID)
+	if task.Rank == 0 {
+		last, err := s.listColumnTasks(ctx, task.ProjectID, status, workflowStatusID, "DESC", repository.WithLimit(1))
 		if err != nil {
 			return nil, err
 		}
-		if len(column) > 0 {
-			task.Rank = column[len(column)-1].Rank + taskRankGap
+		if len(last) > 0 {
+			task.Rank = last[0].Rank + taskRankGap
 		}
 	}
 	return repository.Task.PostOne(ctx, s.db, task)
+}
+
+// lockBoard makes changes to the order of one project's tasks wait for each other
+// until the transaction ends.
+func (s *DbTaskStore) lockBoard(ctx context.Context, projectID uuid.UUID) error {
+	_, err := repository.TaskProject.GetOneForUpdate(ctx, s.db, &map[string]any{"id": map[string]any{"_eq": projectID}})
+	return err
 }
 
 func (s *DbTaskStore) FindTask(ctx context.Context, task *TaskFilter) (*models.Task, error) {
@@ -1553,21 +1576,20 @@ func (s *DbTaskStore) remapTaskWorkflowStatuses(ctx context.Context, taskProject
 	return err
 }
 
-// listColumnTasks returns the tasks of a board column in order.
-func (s *DbTaskStore) listColumnTasks(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, workflowStatusID *uuid.UUID) ([]*models.Task, error) {
+// listColumnTasks returns the tasks of a board column, ordered by rank.
+func (s *DbTaskStore) listColumnTasks(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, workflowStatusID *uuid.UUID, order string, options ...repository.QueryOptionFunc) ([]*models.Task, error) {
 	where := map[string]any{"project_id": map[string]any{"_eq": projectID}}
 	if workflowStatusID != nil {
 		where["workflow_status_id"] = map[string]any{"_eq": *workflowStatusID}
 	} else {
 		where["status"] = map[string]any{"_eq": status}
 	}
-	return repository.Task.GetWithOptions(
-		ctx,
-		s.db,
+	options = append(options,
 		repository.WithWhere(&where),
-		repository.WithOrder(&map[string]string{"rank": "ASC"}),
+		repository.WithOrder(&map[string]string{"rank": order}),
 		repository.WithTieBreaker("id"),
 	)
+	return repository.Task.GetWithOptions(ctx, s.db, options...)
 }
 
 func (s *DbTaskStore) updateTaskRanks(ctx context.Context, ranks map[uuid.UUID]float64) error {
@@ -1593,8 +1615,7 @@ func (s *DbTaskStore) UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID
 	})
 }
 
-// moveTask must run in a transaction. It locks the project, so that moves on one
-// board wait for each other.
+// moveTask must run in a transaction.
 func (s *DbTaskStore) moveTask(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error {
 	task, err := s.FindTaskByID(ctx, taskID)
 	if err != nil {
@@ -1603,7 +1624,7 @@ func (s *DbTaskStore) moveTask(ctx context.Context, taskID uuid.UUID, position i
 	if task == nil {
 		return apierrors.NotFound("task not found")
 	}
-	if _, err := repository.TaskProject.GetOneForUpdate(ctx, s.db, &map[string]any{"id": map[string]any{"_eq": task.ProjectID}}); err != nil {
+	if err := s.lockBoard(ctx, task.ProjectID); err != nil {
 		return err
 	}
 	// Read the task again, because it may have changed while waiting.
@@ -1618,7 +1639,7 @@ func (s *DbTaskStore) moveTask(ctx context.Context, taskID uuid.UUID, position i
 	if err != nil {
 		return err
 	}
-	others, err := s.listColumnTasks(ctx, task.ProjectID, status, resolvedWorkflowStatusID)
+	others, err := s.listColumnTasks(ctx, task.ProjectID, status, resolvedWorkflowStatusID, "ASC")
 	if err != nil {
 		return err
 	}
