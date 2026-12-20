@@ -1,6 +1,7 @@
 package services
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,26 +15,27 @@ import (
 	"github.com/stripe/stripe-go/v87/price"
 	"github.com/stripe/stripe-go/v87/product"
 	"github.com/stripe/stripe-go/v87/subscription"
-	"github.com/stripe/stripe-go/v87/subscriptionitem"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/models"
 )
 
 type StripeClient struct {
-	config *conf.StripeConfig
+	config     *conf.StripeConfig
+	seatClient *stripe.Client
 }
 
 // UpdateItemQuantity implements services.PaymentClient.
 func (c *StripeClient) UpdateItemQuantity(itemId string, count int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
-	return subscriptionitem.Update(itemId, itemQuantityParams(count, status))
+	return c.seatClient.V1SubscriptionItems.Update(context.Background(), itemId, itemQuantityParams(count, status))
 }
 
-// itemQuantityParams invoices the prorated change at once. Stripe's default waits
-// for the next invoice, which can be months away on a yearly plan. A removed seat
-// becomes a credit for later invoices, not a refund. The price is left out because the
-// saved one can be older than the plan in Stripe, and sending it would undo a plan switch.
-func itemQuantityParams(count int64, status models.StripeSubscriptionStatus) *stripe.SubscriptionItemParams {
-	params := &stripe.SubscriptionItemParams{
+// itemQuantityParams invoices the prorated change at once, except on unpaid and paused
+// plans. Stripe's default waits for the next invoice, which can be months away on a yearly
+// plan. A removed seat becomes a credit for later invoices, not a refund. The price is left
+// out because the saved one can be older than the plan in Stripe, and sending it would undo
+// a plan switch.
+func itemQuantityParams(count int64, status models.StripeSubscriptionStatus) *stripe.SubscriptionItemUpdateParams {
+	params := &stripe.SubscriptionItemUpdateParams{
 		Quantity: stripe.Int64(count),
 	}
 	switch status {
@@ -52,9 +54,17 @@ func NewPaymentClient(bld conf.StripeConfig) *StripeClient {
 	stripe.Key = bld.ApiKey
 	// Seat updates call Stripe inside a database transaction. Stripe's default of 80
 	// seconds would hold the connection for too long.
-	stripe.SetHTTPClient(&http.Client{Timeout: 10 * time.Second})
-	payment := &StripeClient{config: &bld}
-	return payment
+	httpClient := &http.Client{Timeout: 10 * time.Second}
+	stripe.SetHTTPClient(httpClient)
+	return &StripeClient{
+		config: &bld,
+		// The seat job retries by itself. Stripe's own retries would use up the job's time
+		// limit and hold up the jobs behind it.
+		seatClient: stripe.NewClient(bld.ApiKey, stripe.WithBackends(stripe.NewBackendsWithConfig(&stripe.BackendConfig{
+			HTTPClient:        httpClient,
+			MaxNetworkRetries: stripe.Int64(0),
+		}))),
+	}
 }
 
 func (c *StripeClient) UpdateCustomer(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error) {

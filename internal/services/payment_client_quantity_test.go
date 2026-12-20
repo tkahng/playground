@@ -1,10 +1,14 @@
 package services
 
 import (
+	"context"
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/stripe/stripe-go/v87"
+	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/models"
 )
 
@@ -27,4 +31,24 @@ func TestItemQuantityParams(t *testing.T) {
 			assert.Equal(t, tt.want, params.ProrationBehavior)
 		})
 	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// The seat job retries by itself. Retries inside one attempt would use up the job's time limit.
+func TestStripeClient_UpdateItemQuantity_TriesOnce(t *testing.T) {
+	transport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = transport })
+	requests := 0
+	http.DefaultTransport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		requests++
+		return nil, context.DeadlineExceeded
+	})
+
+	_, err := NewPaymentClient(conf.StripeConfig{ApiKey: "sk_test"}).UpdateItemQuantity("si_1", 2, models.StripeSubscriptionStatusActive)
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.Equal(t, 1, requests)
 }
