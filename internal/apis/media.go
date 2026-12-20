@@ -23,6 +23,10 @@ import (
 // are forwarded to object storage.
 const maxUploadBytes = 50 * 1024 * 1024 // 50 MB
 
+// maxUploadRequestBytes caps the whole upload request, which is written to a
+// temp file before the per-file check runs.
+const maxUploadRequestBytes = 100 * 1024 * 1024 // 100 MB
+
 func (api *Api) UploadMedia(ctx context.Context, input *struct {
 	RawBody huma.MultipartFormFiles[struct {
 		Files []huma.FormFile `form:"files" required:"false" description:"Files to upload"`
@@ -34,6 +38,9 @@ func (api *Api) UploadMedia(ctx context.Context, input *struct {
 		return nil, huma.Error401Unauthorized("unauthorized")
 	}
 	formData := input.RawBody.Data()
+	for _, file := range formData.Files {
+		defer file.Close() //nolint:errcheck
+	}
 
 	if formData.Files != nil {
 		for _, file := range formData.Files {
