@@ -176,7 +176,7 @@ func (c *StripeClient) CreateCheckoutSession(customerId, priceId string, quantit
 			Enabled: stripe.Bool(true),
 		},
 		Customer:                  stripe.String(customerId),
-		AllowedPaymentMethodTypes: stripe.StringSlice([]string{string(stripe.SubscriptionPaymentSettingsPaymentMethodTypeCard)}),
+		AllowedPaymentMethodTypes: stripe.StringSlice([]string{string(stripe.PaymentMethodTypeCard)}),
 		CustomerUpdate:            customerUpdateParams,
 		Mode:                      stripe.String(string(stripe.CheckoutSessionModeSubscription)),
 		SuccessURL:                stripe.String(c.config.StripeAppUrl + "/payment/success?sessionId={CHECKOUT_SESSION_ID}"),
@@ -190,8 +190,9 @@ func (c *StripeClient) CreateCheckoutSession(customerId, priceId string, quantit
 // userID and pointsAmount are stored in the session metadata for webhook fulfillment.
 func (c *StripeClient) CreatePointsCheckoutSession(customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
 	sessionParams := &stripe.CheckoutSessionParams{
-		Customer: stripe.String(customerID),
-		Mode:     stripe.String(string(stripe.CheckoutSessionModePayment)),
+		Customer:                  stripe.String(customerID),
+		AllowedPaymentMethodTypes: stripe.StringSlice([]string{string(stripe.PaymentMethodTypeCard)}),
+		Mode:                      stripe.String(string(stripe.CheckoutSessionModePayment)),
 		LineItems: []*stripe.CheckoutSessionLineItemParams{
 			{
 				Price:    stripe.String(priceID),
