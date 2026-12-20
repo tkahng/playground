@@ -151,11 +151,11 @@ func TestApi_TeamTaskList(t *testing.T) {
 			},
 		},
 		{
-			Name:            "fail: guest cannot list tasks (tasks.create required)",
+			Name:            "success: guest lists tasks",
 			Method:          http.MethodGet,
 			URL:             "/task-projects/{task-project-id}/tasks",
-			ExpectedStatus:  http.StatusForbidden,
-			ExpectedContent: []string{"Forbidden"},
+			ExpectedStatus:  http.StatusOK,
+			ExpectedContent: []string{`"total":0`},
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 				owner := core.CreateUserWithOptions(t, app, core.UserWithVerifiedNow())
 				team := core.CreateTeamAndMemberWithOptions(t, app, &owner.User)

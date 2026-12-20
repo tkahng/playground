@@ -135,7 +135,6 @@ func (api *Api) TeamTaskListBind(humaApi huma.API) {
 			}},
 			Middlewares: humamiddleware.HumaChiMiddlewares(
 				middleware.RequireTeamInfo(),
-				middleware.RequireTeamPermission(api.App(), shared.TeamPermissionTasksCreate),
 			),
 		},
 		func(ctx context.Context, input *TeamTaskListParams) (*TaskListResponse, error) {
