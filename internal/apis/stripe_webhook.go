@@ -11,6 +11,7 @@ import (
 	"github.com/stripe/stripe-go/v87/webhook"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/tools/utils"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 func (a *Api) bindStripeWebhook(api huma.API) {
@@ -104,6 +105,17 @@ func (api *Api) StripeWebhook(ctx context.Context, input *StripeWebhookInput) (*
 			err = payment.UpsertSubscriptionByIds(ctx, cs.Customer.ID, cs.Subscription.ID)
 			if err != nil {
 				return nil, webhookError(ctx, &event, "failed to upsert checkout session complete", err)
+			}
+			// Members can change while the checkout is open.
+			team, err := api.App().Adapter().TeamGroup().FindTeamByStripeCustomerId(ctx, cs.Customer.ID)
+			if err != nil {
+				return nil, webhookError(ctx, &event, "failed to find team of checkout session", err)
+			}
+			if team == nil {
+				return nil, nil
+			}
+			if err := api.App().JobService().EnqueueTeamSeatsJob(ctx, &workers.TeamSeatsJobArgs{TeamID: team.ID}); err != nil {
+				return nil, webhookError(ctx, &event, "failed to queue seat update", err)
 			}
 			return nil, nil
 		default:

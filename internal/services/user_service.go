@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 type UserService interface {
@@ -14,18 +15,18 @@ type UserService interface {
 }
 
 type DbUserService struct {
-	adapter        stores.StorageAdapterInterface
-	teamService    TeamService
-	paymentService PaymentService
+	adapter     stores.StorageAdapterInterface
+	teamService TeamService
+	jobService  JobService
 }
 
 var _ UserService = (*DbUserService)(nil)
 
-func NewUserService(adapter stores.StorageAdapterInterface, teamService TeamService, paymentService PaymentService) UserService {
+func NewUserService(adapter stores.StorageAdapterInterface, teamService TeamService, jobService JobService) UserService {
 	return &DbUserService{
-		adapter:        adapter,
-		teamService:    teamService,
-		paymentService: paymentService,
+		adapter:     adapter,
+		teamService: teamService,
+		jobService:  jobService,
 	}
 }
 
@@ -47,7 +48,7 @@ func (s *DbUserService) DeleteUser(ctx context.Context, userID uuid.UUID) error 
 			return err
 		}
 		for _, teamID := range teamIDs {
-			if err := s.paymentService.VerifyAndUpdateTeamSubscriptionQuantity(txCtx, teamID); err != nil {
+			if err := s.jobService.EnqueueTeamSeatsJob(txCtx, &workers.TeamSeatsJobArgs{TeamID: teamID}); err != nil {
 				return err
 			}
 		}
