@@ -23,6 +23,7 @@ type TeamMemberStoreDecorator struct {
 	UpdateTeamMemberFunc                        func(ctx context.Context, member *models.TeamMember) (*models.TeamMember, error)
 	UpdateTeamMemberSelectedAtFunc              func(ctx context.Context, teamId uuid.UUID, userId uuid.UUID) error
 	UpdateActiveTeamMemberFunc                  func(ctx context.Context, id uuid.UUID, columns map[string]any) error
+	LockTeamMembersFunc                         func(ctx context.Context, ids ...uuid.UUID) error
 	DeactivateTeamMembersByUserIDFunc           func(ctx context.Context, userId uuid.UUID) ([]uuid.UUID, error)
 	FindTeamMembersFunc                         func(ctx context.Context, filter *TeamMemberFilter) ([]*models.TeamMember, error)
 	CreateTeamMemberFromUserAndSlugFunc         func(ctx context.Context, user *models.User, slug string, role models.TeamMemberRole) (*models.TeamMember, error)
@@ -106,6 +107,7 @@ func (t *TeamMemberStoreDecorator) Cleanup() {
 	t.UpdateTeamMemberSelectedAtFunc = nil
 	t.DeactivateTeamMembersByUserIDFunc = nil
 	t.UpdateActiveTeamMemberFunc = nil
+	t.LockTeamMembersFunc = nil
 }
 
 // CountTeamMembers implements DbTeamMemberStoreInterface.
@@ -150,6 +152,17 @@ func (t *TeamMemberStoreDecorator) UpdateActiveTeamMember(ctx context.Context, i
 		return ErrDelegateNil
 	}
 	return t.Delegate.UpdateActiveTeamMember(ctx, id, columns)
+}
+
+// LockTeamMembers implements DbTeamMemberStoreInterface.
+func (t *TeamMemberStoreDecorator) LockTeamMembers(ctx context.Context, ids ...uuid.UUID) error {
+	if t.LockTeamMembersFunc != nil {
+		return t.LockTeamMembersFunc(ctx, ids...)
+	}
+	if t.Delegate == nil {
+		return ErrDelegateNil
+	}
+	return t.Delegate.LockTeamMembers(ctx, ids...)
 }
 
 // DeactivateTeamMembersByUserID implements DbTeamMemberStoreInterface.

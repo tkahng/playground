@@ -295,7 +295,7 @@ func (api *Api) UpdateTeamMemberBind(humaApi huma.API) {
 			Summary:     "update-team-member",
 			Description: "update a team member",
 			Tags:        []string{"Team Members"},
-			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest},
+			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest, http.StatusConflict},
 			Security: []map[string][]string{{
 				shared.BearerAuthSecurityKey: {},
 			}},
@@ -329,19 +329,20 @@ func (api *Api) UpdateTeamMemberBind(humaApi huma.API) {
 				return nil, huma.Error400BadRequest("cannot update inactive user.")
 			}
 			role := models.TeamMemberRole(input.Body.Role)
-			if role != models.TeamMemberRoleOwner {
-				if err := api.App().Team().EnsureMemberIsNotBillingOwner(ctx, member.ID); err != nil {
-					return nil, err
-				}
-			}
 			// update member
-			err = api.App().Adapter().TeamMember().UpdateActiveTeamMember(ctx, member.ID, map[string]any{
-				models.TeamMemberTable.Role: role,
+			txErr := api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+				if role != models.TeamMemberRoleOwner {
+					if err := api.App().Team().EnsureMemberIsNotBillingOwner(txCtx, member.ID); err != nil {
+						return err
+					}
+				}
+				return api.App().Adapter().TeamMember().UpdateActiveTeamMember(txCtx, member.ID, map[string]any{
+					models.TeamMemberTable.Role: role,
+				})
 			})
-			if err != nil {
-				return nil, err
+			if txErr != nil {
+				return nil, txErr
 			}
-
 			return nil, nil
 		},
 	)
@@ -361,7 +362,7 @@ func (api *Api) DeactivateTeamMemberBind(humaApi huma.API) {
 			Summary:     "delete-team-member",
 			Description: "delete a team member",
 			Tags:        []string{"Team Members"},
-			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest},
+			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest, http.StatusConflict},
 			Security: []map[string][]string{{
 				shared.BearerAuthSecurityKey: {},
 			}},
@@ -428,7 +429,7 @@ func (api *Api) LeaveTeam(humaApi huma.API) {
 			Summary:     "leave-team",
 			Description: "leave a team",
 			Tags:        []string{"Team"},
-			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest},
+			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest, http.StatusConflict},
 			Security: []map[string][]string{{
 				shared.BearerAuthSecurityKey: {},
 			}},
@@ -473,7 +474,7 @@ func (api *Api) ReassignBillingAccess(humaApi huma.API) {
 			Summary:     "reassign-billing-access",
 			Description: "reassign billing access to a user. only owners with billing access can do this to other owners. the owner performing this action will lose billing access.",
 			Tags:        []string{"Team"},
-			Errors:      []int{http.StatusInternalServerError, http.StatusUnauthorized, http.StatusBadRequest},
+			Errors:      []int{http.StatusInternalServerError, http.StatusUnauthorized, http.StatusBadRequest, http.StatusConflict},
 			Security: []map[string][]string{{
 				shared.BearerAuthSecurityKey: {},
 			}},
@@ -494,31 +495,46 @@ func (api *Api) ReassignBillingAccess(humaApi huma.API) {
 			if memberToAssign == nil {
 				return nil, huma.Error400BadRequest("member to assign not found")
 			}
-			// must be owner role
-			if memberToAssign.Role != models.TeamMemberRoleOwner {
-				return nil, huma.Error400BadRequest("member to assign is not an owner")
-			}
-			// must not have billing access
-			if memberToAssign.HasBillingAccess {
-				return nil, huma.Error403Forbidden("member to assign already has billing access")
-			}
-			// must be active
-			if !memberToAssign.Active {
-				return nil, huma.Error400BadRequest("member to assign is not active")
-			}
-			// must have userId
-			if memberToAssign.UserID == nil {
-				return nil, huma.Error400BadRequest("member to assign does not have a user ID")
-			}
 			// update member
 			txErr := api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
-				err := api.App().Adapter().TeamMember().UpdateActiveTeamMember(txCtx, teamInfo.Member.ID, map[string]any{
+				ids := []uuid.UUID{teamInfo.Member.ID, memberToAssign.ID}
+				if err := api.App().Adapter().TeamMember().LockTeamMembers(txCtx, ids...); err != nil {
+					return err
+				}
+				members, err := api.App().Adapter().TeamMember().LoadTeamMembersByIds(txCtx, ids...)
+				if err != nil {
+					return err
+				}
+				current, next := members[0], members[1]
+				if current == nil || !current.Active || !current.HasBillingAccess {
+					return huma.Error409Conflict("You no longer manage billing for this team.")
+				}
+				if next == nil {
+					return huma.Error400BadRequest("member to assign not found")
+				}
+				// must be owner role
+				if next.Role != models.TeamMemberRoleOwner {
+					return huma.Error400BadRequest("member to assign is not an owner")
+				}
+				// must not have billing access
+				if next.HasBillingAccess {
+					return huma.Error403Forbidden("member to assign already has billing access")
+				}
+				// must be active
+				if !next.Active {
+					return huma.Error400BadRequest("member to assign is not active")
+				}
+				// must have userId
+				if next.UserID == nil {
+					return huma.Error400BadRequest("member to assign does not have a user ID")
+				}
+				err = api.App().Adapter().TeamMember().UpdateActiveTeamMember(txCtx, current.ID, map[string]any{
 					models.TeamMemberTable.HasBillingAccess: false,
 				})
 				if err != nil {
 					return err
 				}
-				err = api.App().Adapter().TeamMember().UpdateActiveTeamMember(txCtx, memberToAssign.ID, map[string]any{
+				err = api.App().Adapter().TeamMember().UpdateActiveTeamMember(txCtx, next.ID, map[string]any{
 					models.TeamMemberTable.HasBillingAccess: true,
 				})
 				if err != nil {
