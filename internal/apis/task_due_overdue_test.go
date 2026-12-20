@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
@@ -100,7 +101,7 @@ func TestApi_TaskUpdate_EnquesDueDateJobs(t *testing.T) {
 			Rank:      0,
 		})
 
-		dueDate := time.Now().Add(48 * time.Hour)
+		dueDate := time.Now().UTC().Add(48 * time.Hour).Truncate(time.Microsecond) // browsers send UTC, Postgres keeps microseconds
 		newDueDate := dueDate.Add(24 * time.Hour)
 
 		tests := []apis.ApiScenario{
@@ -152,6 +153,9 @@ func TestApi_TaskUpdate_EnquesDueDateJobs(t *testing.T) {
 				ExpectedStatus: http.StatusNoContent,
 				TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
 				BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
+					// A finished job does not block a new one with the same unique key.
+					_, err := db.Exec(ctx, "update app.jobs set status = 'done'")
+					require.NoError(t, err)
 					header, _ := core.CreateAccessHeaderAndRefreshToken(t, app, team.User.Email)
 					scenario.Headers = []string{header}
 					// same due date as previous — no change

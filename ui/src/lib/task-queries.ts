@@ -216,6 +216,40 @@ export const taskList = async (
   return data;
 };
 
+export const BOARD_COLUMN_LIMIT = 100;
+
+// Loads the tasks of a board. If they don't fit in one page, each column is loaded
+// on its own, so that a full column can't push the tasks of another one off the page.
+// Small boards keep to one request, because the API limits requests per minute.
+export const boardTaskList = async (
+  token: string,
+  taskProjectId: string,
+  workflowStatusIds: string[],
+  q: string,
+) => {
+  const args = {
+    sort_by: "rank",
+    sort_order: "asc" as const,
+    per_page: BOARD_COLUMN_LIMIT,
+    q,
+  };
+  const board = await taskList(token, taskProjectId, args);
+  if (board.meta.total <= BOARD_COLUMN_LIMIT) {
+    return { tasks: board.data ?? [], hasHiddenTasks: false };
+  }
+  const columns = await Promise.all(
+    workflowStatusIds.map((id) =>
+      taskList(token, taskProjectId, { ...args, workflow_status_ids: [id] }),
+    ),
+  );
+  return {
+    tasks: columns.flatMap((column) => column.data ?? []),
+    hasHiddenTasks: columns.some(
+      (column) => column.meta.total > BOARD_COLUMN_LIMIT,
+    ),
+  };
+};
+
 export const createTask = async (
   token: string,
   taskProjectId: string,

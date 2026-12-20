@@ -10,8 +10,6 @@ import (
 
 type TaskDecorator struct {
 	Delegate                        *DbTaskStore
-	CalculateTaskRankStatusFunc     func(ctx context.Context, taskId uuid.UUID, taskProjectId uuid.UUID, status models.TaskStatus, currentRank float64, position int64) (float64, error)
-	CountItemsFunc                  func(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (int64, error)
 	CountTaskProjectsFunc           func(ctx context.Context, filter *TaskProjectsFilter) (int64, error)
 	CountTasksFunc                  func(ctx context.Context, filter *TaskFilter) (int64, error)
 	CreateTaskFunc                  func(ctx context.Context, task *models.Task) (*models.Task, error)
@@ -27,9 +25,6 @@ type TaskDecorator struct {
 	FindWorkflowByIDFunc             func(ctx context.Context, id uuid.UUID) (*models.Workflow, error)
 	FindWorkflowStatusByIDFunc       func(ctx context.Context, id uuid.UUID) (*models.WorkflowStatus, error)
 	FindWorkflowStatusesByIDsFunc    func(ctx context.Context, ids ...uuid.UUID) ([]*models.WorkflowStatus, error)
-	GetTaskFirstPositionFunc        func(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (float64, error)
-	GetTaskLastPositionFunc         func(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (float64, error)
-	GetTaskPositionsFunc            func(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID, offset int64) ([]float64, error)
 	ListWorkflowsFunc               func(ctx context.Context, filter *WorkflowFilter) ([]*models.Workflow, error)
 	ListTaskProjectsFunc            func(ctx context.Context, input *TaskProjectsFilter) ([]*models.TaskProject, error)
 	ListTasksFunc                   func(ctx context.Context, input *TaskFilter) ([]*models.Task, error)
@@ -202,39 +197,6 @@ func (t *TaskDecorator) FindWorkflowStatusesByIDs(ctx context.Context, ids ...uu
 		return nil, ErrDelegateNil
 	}
 	return t.Delegate.FindWorkflowStatusesByIDs(ctx, ids...)
-}
-
-// GetTaskFirstPosition implements DbTaskStoreInterface.
-func (t *TaskDecorator) GetTaskFirstPosition(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (float64, error) {
-	if t.GetTaskFirstPositionFunc != nil {
-		return t.GetTaskFirstPositionFunc(ctx, projectID, status, excludeID)
-	}
-	if t.Delegate == nil {
-		return 0, ErrDelegateNil
-	}
-	return t.Delegate.GetTaskFirstPosition(ctx, projectID, status, excludeID)
-}
-
-// GetTaskLastPosition implements DbTaskStoreInterface.
-func (t *TaskDecorator) GetTaskLastPosition(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (float64, error) {
-	if t.GetTaskLastPositionFunc != nil {
-		return t.GetTaskLastPositionFunc(ctx, projectID, status, excludeID)
-	}
-	if t.Delegate == nil {
-		return 0, ErrDelegateNil
-	}
-	return t.Delegate.GetTaskLastPosition(ctx, projectID, status, excludeID)
-}
-
-// GetTaskPositions implements DbTaskStoreInterface.
-func (t *TaskDecorator) GetTaskPositions(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID, offset int64) ([]float64, error) {
-	if t.GetTaskPositionsFunc != nil {
-		return t.GetTaskPositionsFunc(ctx, projectID, status, excludeID, offset)
-	}
-	if t.Delegate == nil {
-		return nil, ErrDelegateNil
-	}
-	return t.Delegate.GetTaskPositions(ctx, projectID, status, excludeID, offset)
 }
 
 func (t *TaskDecorator) ListWorkflows(ctx context.Context, filter *WorkflowFilter) ([]*models.Workflow, error) {
@@ -444,28 +406,6 @@ func (t *TaskDecorator) WithTx(dbx database.Dbx) *DbTaskStore {
 		return nil
 	}
 	return t.Delegate.WithTx(dbx)
-}
-
-// CalculateTaskRankStatus implements DbTaskStoreInterface.
-func (t *TaskDecorator) CalculateTaskRankStatus(ctx context.Context, taskId uuid.UUID, taskProjectId uuid.UUID, status models.TaskStatus, currentRank float64, position int64) (float64, error) {
-	if t.CalculateTaskRankStatusFunc != nil {
-		return t.CalculateTaskRankStatusFunc(ctx, taskId, taskProjectId, status, currentRank, position)
-	}
-	if t.Delegate == nil {
-		return 0, ErrDelegateNil
-	}
-	return t.Delegate.CalculateTaskRankStatus(ctx, taskId, taskProjectId, status, currentRank, position)
-}
-
-// CountItems implements DbTaskStoreInterface.
-func (t *TaskDecorator) CountItems(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (int64, error) {
-	if t.CountItemsFunc != nil {
-		return t.CountItemsFunc(ctx, projectID, status, excludeID)
-	}
-	if t.Delegate == nil {
-		return 0, ErrDelegateNil
-	}
-	return t.Delegate.CountItems(ctx, projectID, status, excludeID)
 }
 
 // CountTaskProjects implements DbTaskStoreInterface.

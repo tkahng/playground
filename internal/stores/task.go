@@ -20,8 +20,6 @@ import (
 )
 
 type DbTaskStoreInterface interface { // size=16 (0x10)
-	CalculateTaskRankStatus(ctx context.Context, taskId uuid.UUID, taskProjectId uuid.UUID, status models.TaskStatus, currentRank float64, position int64) (float64, error)
-	CountItems(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (int64, error)
 	CountTaskProjects(ctx context.Context, filter *TaskProjectsFilter) (int64, error)
 	CountTasks(ctx context.Context, filter *TaskFilter) (int64, error)
 	CreateTask(ctx context.Context, task *models.Task) (*models.Task, error)
@@ -38,9 +36,6 @@ type DbTaskStoreInterface interface { // size=16 (0x10)
 	FindWorkflowByID(ctx context.Context, id uuid.UUID) (*models.Workflow, error)
 	FindWorkflowStatusByID(ctx context.Context, id uuid.UUID) (*models.WorkflowStatus, error)
 	FindWorkflowStatusesByIDs(ctx context.Context, ids ...uuid.UUID) ([]*models.WorkflowStatus, error)
-	GetTaskFirstPosition(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (float64, error)
-	GetTaskLastPosition(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (float64, error)
-	GetTaskPositions(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID, offset int64) ([]float64, error)
 	ListWorkflows(ctx context.Context, filter *WorkflowFilter) ([]*models.Workflow, error)
 	ListTaskProjects(ctx context.Context, input *TaskProjectsFilter) ([]*models.TaskProject, error)
 	ListTasks(ctx context.Context, input *TaskFilter) ([]*models.Task, error)
@@ -690,13 +685,45 @@ func (s *DbTaskStore) ensureWorkflowStatusUnused(ctx context.Context, workflowSt
 }
 
 func (s *DbTaskStore) CreateTask(ctx context.Context, task *models.Task) (*models.Task, error) {
+	var created *models.Task
+	err := s.db.RunInTx(ctx, func(tx database.Dbx) error {
+		var err error
+		created, err = s.WithTx(tx).createTask(ctx, task)
+		return err
+	})
+	return created, err
+}
+
+// createTask must run in a transaction. A task without a rank goes last in its column.
+func (s *DbTaskStore) createTask(ctx context.Context, task *models.Task) (*models.Task, error) {
+	if task.Rank == 0 { // not sent
+		if err := s.lockBoard(ctx, task.ProjectID); err != nil {
+			return nil, err
+		}
+	}
 	status, workflowStatusID, err := s.resolveTaskWorkflowStatus(ctx, task.ProjectID, task.WorkflowStatusID, task.Status)
 	if err != nil {
 		return nil, err
 	}
 	task.Status = status
 	task.WorkflowStatusID = workflowStatusID
+	if task.Rank == 0 {
+		last, err := s.listColumnTasks(ctx, task.ProjectID, status, workflowStatusID, "DESC", repository.WithLimit(1))
+		if err != nil {
+			return nil, err
+		}
+		if len(last) > 0 {
+			task.Rank = last[0].Rank + taskRankGap
+		}
+	}
 	return repository.Task.PostOne(ctx, s.db, task)
+}
+
+// lockBoard makes changes to the order of one project's tasks wait for each other
+// until the transaction ends.
+func (s *DbTaskStore) lockBoard(ctx context.Context, projectID uuid.UUID) error {
+	_, err := repository.TaskProject.GetOneForUpdate(ctx, s.db, &map[string]any{"id": map[string]any{"_eq": projectID}})
+	return err
 }
 
 func (s *DbTaskStore) FindTask(ctx context.Context, task *TaskFilter) (*models.Task, error) {
@@ -842,93 +869,6 @@ func (s *DbTaskStore) UpdateTask(ctx context.Context, task *models.Task) error {
 	return err
 }
 
-func (s *DbTaskStore) CountItems(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (int64, error) {
-	return repository.Task.Count(
-		ctx,
-		s.db,
-		&map[string]any{
-			"project_id": map[string]any{
-				"_eq": projectID,
-			},
-			"status": map[string]any{
-				"_eq": status,
-			},
-			"id": map[string]any{
-				"_neq": excludeID,
-			},
-		},
-	)
-}
-
-type rankRow struct {
-	Rank float64 `db:"rank"`
-}
-
-func (s *DbTaskStore) GetTaskFirstPosition(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (float64, error) {
-	q := squirrel.Select("rank").
-		From(repository.TaskBuilder.TableName()).
-		Where(squirrel.Eq{
-			"project_id": projectID,
-			"status":     status,
-		}).
-		Where(squirrel.NotEq{"id": excludeID}).
-		OrderBy("rank ASC").
-		Limit(1).
-		PlaceholderFormat(squirrel.Dollar)
-
-	rows, err := database.QueryWithBuilder[rankRow](ctx, s.db, q)
-	if err != nil {
-		return 0, err
-	}
-	if len(rows) == 0 {
-		return 0, nil
-	}
-	return rows[0].Rank, nil
-}
-
-func (s *DbTaskStore) GetTaskLastPosition(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID) (float64, error) {
-	q := squirrel.Select("rank").
-		From(repository.TaskBuilder.TableName()).
-		Where(squirrel.Eq{
-			"project_id": projectID,
-			"status":     status,
-		}).
-		Where(squirrel.NotEq{"id": excludeID}).
-		OrderBy("rank DESC").
-		Limit(1).
-		PlaceholderFormat(squirrel.Dollar)
-
-	rows, err := database.QueryWithBuilder[rankRow](ctx, s.db, q)
-	if err != nil {
-		return 0, err
-	}
-	if len(rows) == 0 {
-		return 0, nil
-	}
-	return rows[0].Rank, nil
-}
-
-func (s *DbTaskStore) GetTaskPositions(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, excludeID uuid.UUID, offset int64) ([]float64, error) {
-	q := squirrel.Select("rank").
-		From(repository.TaskBuilder.TableName()).
-		Where(squirrel.Eq{
-			"project_id": projectID,
-			"status":     status,
-		}).
-		Where(squirrel.NotEq{"id": excludeID}).
-		OrderBy("rank ASC").
-		Limit(2).
-		Offset(uint64(offset)).
-		PlaceholderFormat(squirrel.Dollar)
-
-	rows, err := database.QueryWithBuilder[rankRow](ctx, s.db, q)
-	if err != nil {
-		return nil, err
-	}
-	return mapper.Map(rows, func(row rankRow) float64 {
-		return row.Rank
-	}), nil
-}
 func NewDbTaskStore(db database.Dbx) *DbTaskStore {
 	return &DbTaskStore{
 		db: db,
@@ -1069,21 +1009,16 @@ func ListTasksOrderByFunc(input *TaskFilter) *map[string]string {
 
 // ListTasks implements AdminCrudActions.
 func (s *DbTaskStore) ListTasks(ctx context.Context, input *TaskFilter) ([]*models.Task, error) {
-	iimit, offset := pagination(input)
-	order := ListTasksOrderByFunc(input)
-	where := s.taskWhere(input)
-	data, err := repository.Task.Get(
+	limit, offset := pagination(input)
+	return repository.Task.GetWithOptions(
 		ctx,
 		s.db,
-		where,
-		order,
-		&iimit,
-		&offset,
+		repository.WithWhere(s.taskWhere(input)),
+		repository.WithOrder(ListTasksOrderByFunc(input)),
+		repository.WithTieBreaker("id"),
+		repository.WithLimit(limit),
+		repository.WithOffset(offset),
 	)
-	if err != nil {
-		return nil, err
-	}
-	return data, nil
 }
 
 // CountTasks implements AdminCrudActions.
@@ -1562,117 +1497,6 @@ func (s *DbTaskStore) CreateTaskFromInput(ctx context.Context, teamID uuid.UUID,
 	return task, nil
 }
 
-func (s *DbTaskStore) CalculateTaskRankStatus(ctx context.Context, taskId uuid.UUID, taskProjectId uuid.UUID, status models.TaskStatus, currentRank float64, position int64) (float64, error) {
-	if position == 0 {
-		res, err := repository.Task.Get(
-			ctx,
-			s.db,
-			&map[string]any{
-				"project_id": map[string]any{
-					"_eq": taskProjectId,
-				},
-				"status": map[string]any{
-					"_eq": status,
-				},
-			},
-			&map[string]string{
-				"rank": "ASC",
-			},
-			types.Pointer(1),
-			nil,
-		)
-		if err != nil {
-			return 0, err
-		}
-		if len(res) == 0 {
-			return 0, nil
-		}
-		response := res[0]
-
-		if response.ID == taskId {
-			return response.Rank, nil
-		}
-		return response.Rank - 1000, nil
-	}
-	ele, err := repository.Task.Get(
-		ctx,
-		s.db,
-		&map[string]any{
-			"project_id": map[string]any{
-				"_eq": taskProjectId,
-			},
-		},
-		&map[string]string{
-			"rank": "ASC",
-		},
-		types.Pointer(1),
-		types.Pointer(int(position)),
-	)
-	if err != nil {
-		return 0, err
-	}
-	if len(ele) == 0 {
-		return 0, nil
-	}
-	element := ele[0]
-
-	if element.ID == taskId {
-		return element.Rank, nil
-	}
-	if currentRank > element.Rank {
-		sideELe, err := repository.Task.Get(
-			ctx,
-			s.db,
-			&map[string]any{
-				"project_id": map[string]any{
-					"_eq": taskProjectId,
-				},
-				"status": map[string]any{
-					"_eq": status,
-				},
-			},
-			&map[string]string{
-				"rank": "ASC",
-			},
-			types.Pointer(1),
-			types.Pointer(int(position-1)),
-		)
-		if err != nil {
-			return 0, err
-		}
-		if len(sideELe) == 0 {
-			return element.Rank - 1000, nil
-		}
-		sideElements := sideELe[0]
-		return (element.Rank + sideElements.Rank) / 2, nil
-	}
-	sideele, err := repository.Task.Get(
-		ctx,
-		s.db,
-		&map[string]any{
-			"project_id": map[string]any{
-				"_eq": taskProjectId,
-			},
-			"status": map[string]any{
-				"_eq": status,
-			},
-		},
-		&map[string]string{
-			"rank": "ASC",
-		},
-		types.Pointer(1),
-		types.Pointer(int(position+1)),
-	)
-	if err != nil {
-		return 0, err
-	}
-	if len(sideele) == 0 {
-		return element.Rank + 1000, nil
-	}
-	sideElements := sideele[0]
-	return (element.Rank + sideElements.Rank) / 2, nil
-}
-
 func (s *DbTaskStore) UpdateTaskProjectUpdateDate(ctx context.Context, taskProjectID uuid.UUID) error {
 	q := squirrel.Update("task.task_projects").
 		Where("id = ?", taskProjectID).
@@ -1752,7 +1576,47 @@ func (s *DbTaskStore) remapTaskWorkflowStatuses(ctx context.Context, taskProject
 	return err
 }
 
+// listColumnTasks returns the tasks of a board column, ordered by rank.
+func (s *DbTaskStore) listColumnTasks(ctx context.Context, projectID uuid.UUID, status models.TaskStatus, workflowStatusID *uuid.UUID, order string, options ...repository.QueryOptionFunc) ([]*models.Task, error) {
+	where := map[string]any{"project_id": map[string]any{"_eq": projectID}}
+	if workflowStatusID != nil {
+		where["workflow_status_id"] = map[string]any{"_eq": *workflowStatusID}
+	} else {
+		where["status"] = map[string]any{"_eq": status}
+	}
+	options = append(options,
+		repository.WithWhere(&where),
+		repository.WithOrder(&map[string]string{"rank": order}),
+		repository.WithTieBreaker("id"),
+	)
+	return repository.Task.GetWithOptions(ctx, s.db, options...)
+}
+
+func (s *DbTaskStore) updateTaskRanks(ctx context.Context, ranks map[uuid.UUID]float64) error {
+	ids := make([]uuid.UUID, 0, len(ranks))
+	values := make([]float64, 0, len(ranks))
+	for id, rank := range ranks {
+		ids = append(ids, id)
+		values = append(values, rank)
+	}
+	_, err := database.Exec(ctx, s.db, `
+		UPDATE task.tasks t SET rank = v.rank
+		FROM unnest($1::uuid[], $2::float8[]) AS v(id, rank)
+		WHERE t.id = v.id`, ids, values)
+	return err
+}
+
 func (s *DbTaskStore) UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error {
+	if workflowStatusID == nil && status == "" {
+		return apierrors.BadRequest("task status or workflow status is required")
+	}
+	return s.db.RunInTx(ctx, func(tx database.Dbx) error {
+		return s.WithTx(tx).moveTask(ctx, taskID, position, status, workflowStatusID)
+	})
+}
+
+// moveTask must run in a transaction.
+func (s *DbTaskStore) moveTask(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error {
 	task, err := s.FindTaskByID(ctx, taskID)
 	if err != nil {
 		return err
@@ -1760,18 +1624,31 @@ func (s *DbTaskStore) UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID
 	if task == nil {
 		return apierrors.NotFound("task not found")
 	}
-	if workflowStatusID == nil && status == "" {
-		return apierrors.BadRequest("task status or workflow status is required")
+	if err := s.lockBoard(ctx, task.ProjectID); err != nil {
+		return err
+	}
+	// Read the task again, because it may have changed while waiting.
+	task, err = s.FindTaskByIDForUpdate(ctx, taskID)
+	if err != nil {
+		return err
+	}
+	if task == nil {
+		return apierrors.NotFound("task not found")
 	}
 	status, resolvedWorkflowStatusID, err := s.resolveTaskWorkflowStatus(ctx, task.ProjectID, workflowStatusID, status)
 	if err != nil {
 		return err
 	}
-	rank, err := s.CalculateTaskRankStatus(ctx, task.ID, task.ProjectID, status, task.Rank, position)
+	others, err := s.listColumnTasks(ctx, task.ProjectID, status, resolvedWorkflowStatusID, "ASC")
 	if err != nil {
 		return err
 	}
-	task.Rank = rank
+	others = slices.DeleteFunc(others, func(other *models.Task) bool { return other.ID == task.ID })
+	ranks := ranksForMove(others, task.ID, position)
+	if err := s.updateTaskRanks(ctx, ranks); err != nil {
+		return err
+	}
+	task.Rank = ranks[task.ID]
 	task.Status = status
 	task.WorkflowStatusID = resolvedWorkflowStatusID
 	_, err = repository.Task.PutOne(ctx, s.db, task)
