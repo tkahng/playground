@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"mime"
 	"net/http"
 	"path"
 	"regexp"
@@ -36,16 +38,22 @@ type S3FileSystem struct {
 	cfg           conf.StorageConfig
 }
 
-func (fs *S3FileSystem) PutFile(ctx context.Context, authority string, key string, file io.Reader) error {
+func (fs *S3FileSystem) PutFile(ctx context.Context, authority string, key string, contentType string, file io.Reader) error {
 	_, err := fs.storageClient.PutObject(ctx, &awss3.PutObjectInput{
-		Bucket: aws.String(authority),
-		Key:    aws.String(key),
-		Body:   file,
+		Bucket:      aws.String(authority),
+		Key:         aws.String(key),
+		Body:        file,
+		ContentType: aws.String(contentType),
 	})
 	return err
 }
 
 func NewFileSystem(ctx context.Context, cfg conf.StorageConfig) (FileSystem, error) {
+	if cfg.PublicBaseURL == "" {
+		slog.WarnContext(ctx, "STORAGE_PUBLIC_BASE_URL is not set: links to uploads use the storage endpoint and break if it is private",
+			slog.String("endpoint", cfg.EndpointUrl))
+	}
+
 	newConfig, err := config.LoadDefaultConfig(ctx,
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(cfg.ClientId, cfg.ClientSecret, "")),
 		config.WithRegion(cfg.Region),
@@ -144,7 +152,64 @@ func (fs *S3FileSystem) PutNewFileFromURL(ctx context.Context, url string) (*Fil
 			url, maxDownloadBytes/(1024*1024))
 	}
 
-	return fs.PutFileFromBytes(ctx, buf.Bytes(), path.Base(url))
+	// Use only the path: a query string in the storage key breaks the public link.
+	name := path.Base(req.URL.Path)
+	if name == "." || name == "/" {
+		name = "download"
+	}
+	return fs.PutFileFromBytes(ctx, buf.Bytes(), name)
+}
+
+const binaryContentType = "application/octet-stream"
+
+// servedContentTypes are the types that uploads may be served as. Any signed-in
+// user can upload, so types that can run scripts when opened directly, such as
+// HTML, SVG and XML, must stay out of this list.
+var servedContentTypes = map[string]bool{
+	"image/apng":      true,
+	"image/avif":      true,
+	"image/bmp":       true,
+	"image/gif":       true,
+	"image/jpeg":      true,
+	"image/png":       true,
+	"image/webp":      true,
+	"audio/aac":       true,
+	"audio/aiff":      true,
+	"audio/flac":      true,
+	"audio/mpeg":      true,
+	"audio/ogg":       true,
+	"audio/wav":       true,
+	"audio/x-m4a":     true,
+	"application/ogg": true,
+	"video/mp4":       true,
+	"video/ogg":       true,
+	"video/quicktime": true,
+	"video/webm":      true,
+	"video/x-m4v":     true,
+	"video/x-msvideo": true,
+	"application/pdf": true,
+	"text/plain":      true,
+}
+
+// detectContentType returns the type and usual extension of the content. The file
+// name is not used, because the uploader controls it.
+func detectContentType(b []byte) (string, string) {
+	mt := mimetype.Detect(b)
+	if mt.Is(binaryContentType) {
+		// The standard library knows a few files that mimetype does not.
+		return http.DetectContentType(b), mt.Extension()
+	}
+	return mt.String(), mt.Extension()
+}
+
+// servedContentType returns the type to store an upload with. Types that are not
+// allowed become a generic binary type, which browsers download.
+func servedContentType(detected string) string {
+	mediaType, _, err := mime.ParseMediaType(detected)
+	if err != nil || !servedContentTypes[mediaType] {
+		return binaryContentType
+	}
+	return detected
 }
 
 func (fs *S3FileSystem) PutFileFromBytes(ctx context.Context, b []byte, name string) (*FileDto, error) {
@@ -153,16 +218,15 @@ func (fs *S3FileSystem) PutFileFromBytes(ctx context.Context, b []byte, name str
 	if size == 0 {
 		return nil, errors.New("cannot create an empty file")
 	}
-	mime := http.DetectContentType(b)
+	detected, detectedExt := detectContentType(b)
+	mimeType := servedContentType(detected)
 	ext := path.Ext(name)
 	if ext == "" {
-		mt := mimetype.Detect(b)
-		ext = mt.Extension()
-		mime = mt.String()
+		ext = detectedExt
 	}
 	key := "media/" + id.String() + ext
 
-	err := fs.PutFile(ctx, fs.cfg.BucketName, key, bytes.NewReader(b))
+	err := fs.PutFile(ctx, fs.cfg.BucketName, key, mimeType, bytes.NewReader(b))
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +235,7 @@ func (fs *S3FileSystem) PutFileFromBytes(ctx context.Context, b []byte, name str
 		ID:           id,
 		StorageKey:   key,
 		PublicURL:    fs.PublicURL(key),
-		MimeType:     mime,
+		MimeType:     mimeType,
 		Size:         int64(size),
 		OriginalName: name,
 		Extension:    ext,

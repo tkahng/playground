@@ -36,7 +36,7 @@ func NewMockFileSystem(cfg conf.StorageConfig) FileSystem {
 
 type S3FileSystemDecorator struct {
 	Delegate              *S3FileSystem
-	PutFileFunc           func(ctx context.Context, authority string, key string, file io.Reader) error
+	PutFileFunc           func(ctx context.Context, authority string, key string, contentType string, file io.Reader) error
 	PutFileFromBytesFunc  func(ctx context.Context, b []byte, name string) (*FileDto, error)
 	PutNewFileFromURLFunc func(ctx context.Context, url string) (*FileDto, error)
 	DeleteObjectFunc      func(ctx context.Context, key string) error
@@ -46,11 +46,11 @@ type S3FileSystemDecorator struct {
 }
 
 // PutFile implements FileSystem.
-func (s *S3FileSystemDecorator) PutFile(ctx context.Context, authority string, key string, file io.Reader) error {
+func (s *S3FileSystemDecorator) PutFile(ctx context.Context, authority string, key string, contentType string, file io.Reader) error {
 	if s.PutFileFunc != nil {
-		return s.PutFileFunc(ctx, authority, key, file)
+		return s.PutFileFunc(ctx, authority, key, contentType, file)
 	}
-	return s.Delegate.PutFile(ctx, authority, key, file)
+	return s.Delegate.PutFile(ctx, authority, key, contentType, file)
 }
 
 // PutFileFromBytes implements FileSystem.
