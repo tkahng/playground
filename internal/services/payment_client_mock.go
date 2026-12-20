@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	stripe "github.com/stripe/stripe-go/v82"
+	stripe "github.com/stripe/stripe-go/v87"
 	"github.com/tkahng/playground/internal/conf"
 )
 

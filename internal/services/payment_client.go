@@ -6,15 +6,15 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/stripe/stripe-go/v82"
-	"github.com/stripe/stripe-go/v82/billingportal/configuration"
-	bs "github.com/stripe/stripe-go/v82/billingportal/session"
-	"github.com/stripe/stripe-go/v82/checkout/session"
-	"github.com/stripe/stripe-go/v82/customer"
-	"github.com/stripe/stripe-go/v82/price"
-	"github.com/stripe/stripe-go/v82/product"
-	"github.com/stripe/stripe-go/v82/subscription"
-	"github.com/stripe/stripe-go/v82/subscriptionitem"
+	"github.com/stripe/stripe-go/v87"
+	"github.com/stripe/stripe-go/v87/billingportal/configuration"
+	bs "github.com/stripe/stripe-go/v87/billingportal/session"
+	"github.com/stripe/stripe-go/v87/checkout/session"
+	"github.com/stripe/stripe-go/v87/customer"
+	"github.com/stripe/stripe-go/v87/price"
+	"github.com/stripe/stripe-go/v87/product"
+	"github.com/stripe/stripe-go/v87/subscription"
+	"github.com/stripe/stripe-go/v87/subscriptionitem"
 	"github.com/tkahng/playground/internal/conf"
 )
 
@@ -175,13 +175,13 @@ func (c *StripeClient) CreateCheckoutSession(customerId, priceId string, quantit
 		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
 			Enabled: stripe.Bool(true),
 		},
-		Customer:           stripe.String(customerId),
-		PaymentMethodTypes: stripe.StringSlice([]string{string(stripe.SubscriptionPaymentSettingsPaymentMethodTypeCard)}),
-		CustomerUpdate:     customerUpdateParams,
-		Mode:               stripe.String(string(stripe.CheckoutSessionModeSubscription)),
-		SuccessURL:         stripe.String(c.config.StripeAppUrl + "/payment/success?sessionId={CHECKOUT_SESSION_ID}"),
-		LineItems:          lineParams,
-		SubscriptionData:   subscriptionParams,
+		Customer:                  stripe.String(customerId),
+		AllowedPaymentMethodTypes: stripe.StringSlice([]string{string(stripe.PaymentMethodTypeCard)}),
+		CustomerUpdate:            customerUpdateParams,
+		Mode:                      stripe.String(string(stripe.CheckoutSessionModeSubscription)),
+		SuccessURL:                stripe.String(c.config.StripeAppUrl + "/payment/success?sessionId={CHECKOUT_SESSION_ID}"),
+		LineItems:                 lineParams,
+		SubscriptionData:          subscriptionParams,
 	}
 	return session.New(sessionParams)
 }
@@ -190,8 +190,9 @@ func (c *StripeClient) CreateCheckoutSession(customerId, priceId string, quantit
 // userID and pointsAmount are stored in the session metadata for webhook fulfillment.
 func (c *StripeClient) CreatePointsCheckoutSession(customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
 	sessionParams := &stripe.CheckoutSessionParams{
-		Customer: stripe.String(customerID),
-		Mode:     stripe.String(string(stripe.CheckoutSessionModePayment)),
+		Customer:                  stripe.String(customerID),
+		AllowedPaymentMethodTypes: stripe.StringSlice([]string{string(stripe.PaymentMethodTypeCard)}),
+		Mode:                      stripe.String(string(stripe.CheckoutSessionModePayment)),
 		LineItems: []*stripe.CheckoutSessionLineItemParams{
 			{
 				Price:    stripe.String(priceID),
