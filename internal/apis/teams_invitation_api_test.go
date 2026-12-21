@@ -541,7 +541,7 @@ func TestApi_RejectInvitation(t *testing.T) {
 			Name:           "fail: user mismatch",
 			Method:         http.MethodPost,
 			URL:            "/team-invitations/decline",
-			ExpectedStatus: http.StatusInternalServerError,
+			ExpectedStatus: http.StatusForbidden,
 			ExpectedContent: []string{
 				"user does not match invitation",
 			},

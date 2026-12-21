@@ -59,10 +59,10 @@ func (i *InvitationService) GetInvitation(ctx context.Context, invitationToken s
 		return nil, err
 	}
 	if inv == nil {
-		return nil, fmt.Errorf("invitation not found")
+		return nil, apierrors.NotFound("invitation not found")
 	}
 	if inv.ExpiresAt.Before(time.Now()) {
-		return nil, fmt.Errorf("invitation is expired")
+		return nil, apierrors.Gone("invitation is expired")
 	}
 	return inv, nil
 }
@@ -245,7 +245,7 @@ func (i *InvitationService) RejectInvitation(ctx context.Context, userId uuid.UU
 		return err
 	}
 	if invite == nil {
-		return fmt.Errorf("invitation not found")
+		return apierrors.NotFound("invitation not found")
 	}
 	user, err := i.adapter.User().FindUserByID(ctx, userId)
 	if err != nil {
@@ -255,7 +255,7 @@ func (i *InvitationService) RejectInvitation(ctx context.Context, userId uuid.UU
 		return fmt.Errorf("user not found")
 	}
 	if invite.Email != user.Email {
-		return fmt.Errorf("user does not match invitation")
+		return apierrors.Forbidden("user does not match invitation")
 	}
 	invite.Status = models.TeamInvitationStatusDeclined
 	err = i.adapter.TeamInvitation().DeleteInvitation(ctx, invite.ID)

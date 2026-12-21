@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -167,4 +168,54 @@ func TestApi_CreateProjectWithAi_HidesProviderError(t *testing.T) {
 		assert.NotContains(t, res.Body.String(), "internal detail")
 		_ = test.MustUnMarshal[map[string]any](t, res.Body.Bytes())
 	})
+}
+
+func TestApi_Invitations_ExpectedFailures(t *testing.T) {
+	const email = "invited@example.com"
+	tests := []struct {
+		name    string
+		expire  bool
+		token   string
+		method  string
+		path    string
+		status  int
+		message string
+	}{
+		{name: "check unknown token", token: "unknown", method: http.MethodPost, path: "/team-invitations/check", status: http.StatusNotFound, message: "invitation not found"},
+		{name: "get unknown token", token: "unknown", method: http.MethodGet, path: "/team-invitations/token/unknown", status: http.StatusNotFound, message: "invitation not found"},
+		{name: "check expired invitation", expire: true, method: http.MethodPost, path: "/team-invitations/check", status: http.StatusGone, message: "invitation is expired"},
+		{name: "get expired invitation", expire: true, method: http.MethodGet, path: "/team-invitations/token/", status: http.StatusGone, message: "invitation is expired"},
+		{name: "decline unknown token", token: "unknown", method: http.MethodPost, path: "/team-invitations/decline", status: http.StatusNotFound, message: "invitation not found"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			withTeamApi(t, func(testApi *apis.TestApi, owner *models.TeamInfoModel) {
+				app := testApi.App
+				invitation := inviteToTeam(t, app, owner, email)
+				if tt.expire {
+					invitation.ExpiresAt = time.Now().Add(-time.Hour)
+					require.NoError(t, app.Adapter().TeamInvitation().UpdateInvitation(t.Context(), invitation))
+				}
+				token := tt.token
+				if token == "" {
+					token = invitation.Token
+				}
+				core.CreateUserWithOptions(t, app, core.UserWithEmail(email), core.UserWithVerifiedNow())
+				header := core.CreateTokenHeader(t, app, email)
+
+				var res *httptest.ResponseRecorder
+				if tt.method == http.MethodGet {
+					path := tt.path
+					if strings.HasSuffix(path, "/") {
+						path += token
+					}
+					res = testApi.TestApi.Get(path, header)
+				} else {
+					res = testApi.TestApi.Post(tt.path, header, apis.CheckValidInvitationDto{Token: token})
+				}
+				assert.Equal(t, tt.status, res.Code, res.Body.String())
+				assert.Contains(t, res.Body.String(), tt.message)
+			})
+		})
+	}
 }
