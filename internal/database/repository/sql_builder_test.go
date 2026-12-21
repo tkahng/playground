@@ -432,25 +432,33 @@ func testWhere[A any](t *testing.T, tt builderWhereTest[A]) {
 }
 
 // A broken filter is only visible after a deploy if it is logged.
-func TestWhereError_LogsBrokenFilters(t *testing.T) {
+func TestWhereError_ReturnsBrokenFilters(t *testing.T) {
 	logs := captureLogs(t)
-	if _, err := ABuilder.WhereError(t.Context(), &map[string]any{"id": map[string]any{"eq": "secret value"}}, &[]any{}); err == nil {
+	_, err := ABuilder.WhereError(t.Context(), &map[string]any{"id": map[string]any{"eq": "secret value"}}, &[]any{})
+	if err == nil {
 		t.Fatal("WhereError() succeeded, want an error")
 	}
-	if got := logs.String(); !strings.Contains(got, "unknown operator eq on id") {
-		t.Errorf("log = %q, want it to name the operator and field", got)
-	} else if strings.Contains(got, "secret value") {
-		t.Errorf("log = %q, want no filter values", got)
+	if !strings.Contains(err.Error(), "unknown operator eq on id") {
+		t.Errorf("error = %q, want it to name the operator and field", err)
+	} else if strings.Contains(err.Error(), "secret value") {
+		t.Errorf("error = %q, want no filter values", err)
+	}
+	if logs.Len() != 0 {
+		t.Errorf("log = %q, want nothing: the caller logs the error", logs)
 	}
 }
 
-func TestDelete_LogsMissingFilter(t *testing.T) {
+func TestDelete_ReturnsMissingFilter(t *testing.T) {
 	logs := captureLogs(t)
-	if _, err := User.Delete(t.Context(), nil, nil); err == nil {
+	_, err := User.Delete(t.Context(), nil, nil)
+	if err == nil {
 		t.Fatal("Delete() succeeded, want an error")
 	}
-	if got := logs.String(); !strings.Contains(got, "a filter is required") {
-		t.Errorf("log = %q, want the refusal", got)
+	if !strings.Contains(err.Error(), "a filter is required") {
+		t.Errorf("error = %q, want the refusal", err)
+	}
+	if logs.Len() != 0 {
+		t.Errorf("log = %q, want nothing: the caller logs the error", logs)
 	}
 }
 

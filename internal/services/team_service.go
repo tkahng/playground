@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/apierrors"
@@ -179,14 +178,12 @@ func (t *TeamServiceImpl) DeleteTeam(ctx context.Context, teamId uuid.UUID, user
 		return err
 	}
 	if teamInfo == nil {
-		slog.ErrorContext(ctx, "team member not found")
 		return errors.New("team member not found")
 	}
 	err = t.adapter.TeamGroup().DeleteTeam(ctx, teamId)
 	// err = t.teamStore.DeleteTeam(ctx, teamId)
 	if err != nil {
-		slog.ErrorContext(ctx, "error deleting team", "teamId", teamId, "error", err)
-		return err
+		return fmt.Errorf("delete team %s: %w", teamId, err)
 	}
 	return nil
 }

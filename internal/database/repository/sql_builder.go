@@ -302,7 +302,6 @@ func UuidV7Generator[Model any](builder *SQLBuilder[Model]) error {
 	builder.generator = func(field reflect.StructField, keys *[]any) (string, error) {
 		id, err := uuid.NewV7()
 		if err != nil {
-			slog.Error("Error generating UUID v7", slog.Any("error", err), slog.String("field", field.Name))
 			return "", fmt.Errorf("error generating UUID v7 for field %s: %w", field.Name, err)
 		}
 		return id.String(), nil
@@ -472,19 +471,14 @@ func (b *SQLBuilder[Model]) WhereError(ctx context.Context, where *map[string]an
 	}
 	defer func() {
 		if r := recover(); r != nil {
-			slog.ErrorContext(ctx, "Error occurred during where generation", slog.Any("error", r),
-				slog.String("table", b.tableName),
-				slog.Any("where", where),
-				slog.Any("stacktrace", string(debug.Stack())),
-			)
-			err = fmt.Errorf("error generating where for table %s. check your filters", b.tableName)
+			err = fmt.Errorf("error generating where for table %s. check your filters: %v\n%s", b.tableName, r, debug.Stack())
 		}
 	}()
 	ret, err = b.Where(where, args)
 	if err != nil {
-		slog.ErrorContext(ctx, "invalid filter", slog.String("table", b.tableName), slog.Any("error", err))
+		return ret, fmt.Errorf("invalid filter for table %s: %w", b.tableName, err)
 	}
-	return ret, err
+	return ret, nil
 }
 
 // GenerateParameterPlaceholder returns the numbered parameter placeholder,
@@ -764,13 +758,7 @@ func (b *SQLBuilder[Model]) whereRelation(relation *Relation, where map[string]a
 func (b *SQLBuilder[Model]) ValuesError(values *[]Model, args *[]any, keys *[]any) (fields string, vals string, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			slog.Error("Error occurred during values generation", slog.Any("error", r),
-				slog.String("table", b.tableName),
-				slog.Any("values", values),
-				slog.Any("args", args),
-				slog.Any("keys", keys),
-			)
-			err = fmt.Errorf("error generating values for table %s", b.tableName)
+			err = fmt.Errorf("error generating values for table %s: %v", b.tableName, r)
 		}
 	}()
 	fields, vals, err = b.Values(values, args, keys)
@@ -857,12 +845,7 @@ func (b *SQLBuilder[Model]) Values(values *[]Model, args *[]any, keys *[]any) (f
 func (b *SQLBuilder[Model]) SetError(set *Model, args *[]any, where *map[string]any) (ret string, returnErr error) {
 	defer func() {
 		if r := recover(); r != nil {
-			slog.Error("Error occurred during Set generation", slog.Any("error", r),
-				slog.String("table", b.tableName),
-				slog.Any("set", set),
-				slog.Any("where", where),
-			)
-			returnErr = fmt.Errorf("error generating Set for table %s", b.tableName)
+			returnErr = fmt.Errorf("error generating Set for table %s: %v", b.tableName, r)
 		}
 	}()
 	ret = b.Set(set, args, where)
@@ -950,11 +933,7 @@ func (b *SQLBuilder[Model]) Set(set *Model, args *[]any, where *map[string]any) 
 func (b *SQLBuilder[Model]) SortError(filter Sortable) (sort *map[string]string, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			slog.Error("Error occurred during Sort generation", slog.Any("error", r),
-				slog.String("table", b.tableName),
-				slog.Any("fitler", filter),
-			)
-			err = fmt.Errorf("error generating Set for table %s", b.tableName)
+			err = fmt.Errorf("error generating Sort for table %s: %v", b.tableName, r)
 		}
 	}()
 	sort = b.Sort(filter)

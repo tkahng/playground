@@ -2,7 +2,7 @@ package apis
 
 import (
 	"context"
-	"log/slog"
+	"fmt"
 	"net/http"
 	"regexp"
 	"time"
@@ -341,7 +341,6 @@ func (api *Api) DeleteTeamBind(humaApi huma.API) {
 			}
 			err := api.App().Team().DeleteTeam(ctx, info.Team.ID, info.User.ID)
 			if err != nil {
-				slog.ErrorContext(ctx, "error deleting team", "teamId", info.Team.ID.String(), "userId", info.User.ID.String(), "error", err)
 				return nil, err
 			}
 			return nil, nil
@@ -408,8 +407,7 @@ func (api *Api) UpdateLastSelectedTeam(humaApi huma.API) {
 			}
 			err := api.App().Adapter().TeamMember().UpdateTeamMemberSelectedAt(ctx, info.Team.ID, info.User.ID)
 			if err != nil {
-				slog.ErrorContext(ctx, "error deleting team", "teamId", info.Team.ID.String(), "userId", info.User.ID.String(), "error", err)
-				return nil, err
+				return nil, fmt.Errorf("select team: %w", err)
 			}
 			return nil, nil
 		},
