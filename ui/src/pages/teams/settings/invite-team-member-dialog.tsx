@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeam } from "@/hooks/use-team";
+import { useTeamPermission } from "@/hooks/use-team-permission";
 import { GetError } from "@/lib/error";
 import { inviteTeamMember } from "@/lib/team-queries";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -42,11 +43,11 @@ const formSchema = z.object({
 
 export function InviteTeamMemberDialog() {
   const { user } = useAuthProvider();
-  const { team, teamMember } = useTeam();
+  const { team } = useTeam();
+  const canInviteMember = useTeamPermission("inviteMember");
   const [isDialogOpen, setDialogOpen] = useState(false);
   const queryClient = useQueryClient();
-  const disabled =
-    !user?.tokens.access_token || !team || teamMember?.role !== "owner";
+  const disabled = !user?.tokens.access_token || !team;
   const mutation = useMutation({
     mutationFn: async (values: z.infer<typeof formSchema>) => {
       if (!user?.tokens.access_token) {
@@ -81,6 +82,9 @@ export function InviteTeamMemberDialog() {
     mutation.mutate(values);
   };
 
+  if (!canInviteMember) {
+    return null;
+  }
   return (
     <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
       <DialogTrigger asChild>

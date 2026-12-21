@@ -1,12 +1,14 @@
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeam } from "@/hooks/use-team";
+import { client } from "@/lib/client";
+import { errorStatus, teamAccessQuery } from "@/lib/team-access";
 import { TeamMemberNotification } from "@/schema.types";
 import {
   useEventSource,
   useEventSourceListener,
 } from "@react-nano/use-event-source";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 const SSE_EVENTS = [
@@ -49,45 +51,90 @@ function SSEListener({ url, teamMemberId }: { url: string; teamMemberId: string 
 
 function TeamNotification() {
   const { user } = useAuthProvider();
-  const { teamMember } = useTeam();
-  const [ticket, setTicket] = useState<string | null>(null);
+  const { team, teamMember } = useTeam();
+  const queryClient = useQueryClient();
+  const [ticket, setTicket] = useState<{
+    memberId: string;
+    value: string;
+  } | null>(null);
 
-  const fetchTicket = useCallback(() => {
-    if (!user?.tokens.access_token || !teamMember?.id) return;
-    let active = true;
-
-    fetch(`/api/team-members/${teamMember.id}/sse/ticket`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${user.tokens.access_token}` },
-    })
-      .then((r) => r.json())
-      .then((d: { ticket?: string }) => {
-        if (active && d?.ticket) setTicket(d.ticket);
-      })
-      .catch((err) => {
-        console.warn("SSE ticket fetch failed, will retry at next interval", err);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [user?.tokens.access_token, teamMember?.id]);
+  const accessToken = user?.tokens.access_token;
+  const memberId = teamMember?.id;
+  const teamSlug = team?.slug;
 
   useEffect(() => {
-    const cleanup = fetchTicket();
-    const interval = setInterval(fetchTicket, TICKET_REFRESH_MS);
+    if (!accessToken || !memberId || !teamSlug) return;
+    let active = true;
+    let interval: ReturnType<typeof setInterval> | undefined;
+    // Set after a 403, until the server confirms that the user is a member.
+    let accessInDoubt = false;
+    let signInFailed = false;
+
+    const start = () => {
+      clearInterval(interval);
+      interval = setInterval(refresh, TICKET_REFRESH_MS);
+    };
+
+    // Loads the team again. The team layout uses the same query: it saves a new
+    // membership, and sends the user away if they have none.
+    const checkAccess = async () => {
+      clearInterval(interval);
+      try {
+        await queryClient.fetchQuery(teamAccessQuery(user, teamSlug));
+        accessInDoubt = false;
+      } catch (err) {
+        const status = errorStatus(err);
+        if (status === 403) return;
+        if (status === 401) signInFailed = true;
+      }
+      if (active) start();
+    };
+
+    const requestTicket = async () => {
+      try {
+        const { data, response } = await client.POST(
+          "/api/team-members/{team-member-id}/sse/ticket",
+          {
+            headers: { Authorization: `Bearer ${accessToken}` },
+            params: { path: { "team-member-id": memberId } },
+          },
+        );
+        if (active && data) setTicket({ memberId, value: data.ticket });
+        return response.status;
+      } catch (err) {
+        console.warn("SSE ticket fetch failed, will retry at next interval", err);
+      }
+    };
+
+    const refresh = async () => {
+      if (!accessInDoubt) {
+        const status = await requestTicket();
+        if (!active) return;
+        accessInDoubt = status === 403;
+        // A 403 also comes when the user joined the team again and has a new
+        // membership, which the check saves. A 401 is an expired sign-in: check
+        // once per sign-in.
+        if (!accessInDoubt && (status !== 401 || signInFailed)) return;
+      }
+      await checkAccess();
+    };
+
+    start();
+    refresh();
     return () => {
-      cleanup?.();
+      active = false;
       clearInterval(interval);
     };
-  }, [fetchTicket]);
+    // The rest of the user doesn't matter here, only who is signed in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken, memberId, teamSlug, queryClient]);
 
-  if (!ticket || !teamMember?.id) return null;
+  if (!ticket || ticket.memberId !== memberId) return null;
 
   return (
     <SSEListener
-      url={`/api/team-members/${teamMember.id}/sse?ticket=${ticket}`}
-      teamMemberId={teamMember.id}
+      url={`/api/team-members/${ticket.memberId}/sse?ticket=${ticket.value}`}
+      teamMemberId={ticket.memberId}
     />
   );
 }

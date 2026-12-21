@@ -21,6 +21,7 @@ import { Separator } from "@/components/ui/separator";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { ConfirmDialog, useDialog } from "@/hooks/use-dialog";
 import { useTeam } from "@/hooks/use-team";
+import { useTeamPermission } from "@/hooks/use-team-permission";
 import { GetError } from "@/lib/error";
 import { deleteTeam, updateTeam } from "@/lib/team-queries";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -37,10 +38,11 @@ const formSchema = z.object({
 
 export default function TeamSettingsPage() {
   const { user } = useAuthProvider();
-  const { team: data, teamMember, setTeam } = useTeam();
+  const { team: data, setTeam } = useTeam();
+  const canManageTeam = useTeamPermission("manageTeam");
   const navigate = useNavigate();
   const deleteDialog = useDialog();
-  const disabled = !user?.tokens.access_token || teamMember?.role !== "owner";
+  const disabled = !user?.tokens.access_token || !canManageTeam;
 
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -118,7 +120,9 @@ export default function TeamSettingsPage() {
         <div>
           <h3 className="text-lg font-medium">Team Profile</h3>
           <p className="text-sm text-muted-foreground">
-            Update your team&apos;s profile information
+            {canManageTeam
+              ? "Update your team's profile information"
+              : "Your team's profile information"}
           </p>
         </div>
 
@@ -139,48 +143,54 @@ export default function TeamSettingsPage() {
               )}
             />
 
-            <Button type="submit" disabled={!form.formState.isDirty}>
-              Save
-            </Button>
+            {canManageTeam && (
+              <Button type="submit" disabled={!form.formState.isDirty}>
+                Save
+              </Button>
+            )}
           </form>
         </Form>
 
-        <Separator />
-        <div className="space-y-2">
-          <h3 className="text-lg font-medium">Danger Zone</h3>
-          <p className="text-sm text-destructive">
-            This section is for actions that cannot be undone.
-          </p>
-          <Button
-            variant="destructive"
-            onClick={deleteDialog.trigger}
-            disabled={disabled || deleteTeamMutation.isPending}
-          >
-            Delete Team
-          </Button>
-          <ConfirmDialog dialogProps={deleteDialog.props}>
-            <DialogHeader>
-              <DialogTitle>Delete {data.name}?</DialogTitle>
-            </DialogHeader>
-            <DialogDescription>
-              This deletes the team and everything in it for all members. It
-              cannot be undone.
-            </DialogDescription>
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button variant="outline">Cancel</Button>
-              </DialogClose>
-              <DialogClose asChild>
-                <Button
-                  variant="destructive"
-                  onClick={() => deleteTeamMutation.mutate()}
-                >
-                  Delete
-                </Button>
-              </DialogClose>
-            </DialogFooter>
-          </ConfirmDialog>
-        </div>
+        {canManageTeam && (
+          <>
+            <Separator />
+            <div className="space-y-2">
+              <h3 className="text-lg font-medium">Danger Zone</h3>
+              <p className="text-sm text-destructive">
+                This section is for actions that cannot be undone.
+              </p>
+              <Button
+                variant="destructive"
+                onClick={deleteDialog.trigger}
+                disabled={disabled || deleteTeamMutation.isPending}
+              >
+                Delete Team
+              </Button>
+              <ConfirmDialog dialogProps={deleteDialog.props}>
+                <DialogHeader>
+                  <DialogTitle>Delete {data.name}?</DialogTitle>
+                </DialogHeader>
+                <DialogDescription>
+                  This deletes the team and everything in it for all members. It
+                  cannot be undone.
+                </DialogDescription>
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button variant="outline">Cancel</Button>
+                  </DialogClose>
+                  <DialogClose asChild>
+                    <Button
+                      variant="destructive"
+                      onClick={() => deleteTeamMutation.mutate()}
+                    >
+                      Delete
+                    </Button>
+                  </DialogClose>
+                </DialogFooter>
+              </ConfirmDialog>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

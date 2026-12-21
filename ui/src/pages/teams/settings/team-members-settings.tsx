@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeam } from "@/hooks/use-team";
+import { useTeamPermission } from "@/hooks/use-team-permission";
 import { getTeamTeamMembers } from "@/lib/team-queries";
 import { MemberRowDropdownMenuDialog } from "@/pages/teams/settings/member-row-dropdown-dialog";
 import { useQuery } from "@tanstack/react-query";
@@ -25,6 +26,7 @@ type Role = "owner" | "member" | "guest";
 export default function TeamMembersSettingPage() {
   const { user } = useAuthProvider();
   const { team } = useTeam();
+  const canInviteMember = useTeamPermission("inviteMember");
   const [searchParams, setSearchParams] = useSearchParams();
   const pageIndex = parseInt(searchParams.get("page") || "0", 10);
   const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
@@ -102,7 +104,9 @@ export default function TeamMembersSettingPage() {
       <div className="flex-1 space-y-6 p-12 w-full">
         <div className="flex items-center justify-between">
           <p>
-            Manage your team's members. Invite team members to join your team.
+            {canInviteMember
+              ? "Manage your team's members. Invite team members to join your team."
+              : "See who is on your team."}
           </p>
           <InviteTeamMemberDialog />
         </div>

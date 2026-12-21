@@ -11,7 +11,7 @@ const { setTeam, teamContext, auth } = vi.hoisted(() => {
     setTeam,
     teamContext: {
       team: { id: "team-1", name: "Acme", slug: "acme" },
-      teamMember: { role: "owner" },
+      teamMember: { role: "owner" } as { role: string } | null,
       setTeam,
     },
     auth: { user: { tokens: { access_token: "token" } } },
@@ -34,8 +34,38 @@ import { deleteTeam } from "@/lib/team-queries";
 import { toast } from "sonner";
 import TeamSettingsPage from "../settings/team-general-settings";
 
+beforeEach(() => {
+  vi.clearAllMocks();
+  teamContext.teamMember = { role: "owner" };
+});
+
+describe("Team settings per role", () => {
+  it("lets an owner rename and delete the team", async () => {
+    render(<TeamSettingsPage />);
+
+    expect(await screen.findByLabelText("Name")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Delete Team" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([{ role: "member" }, { role: "guest" }, null])(
+    "shows the team name without actions to %o",
+    async (teamMember) => {
+      teamContext.teamMember = teamMember;
+      render(<TeamSettingsPage />);
+
+      const name = await screen.findByLabelText("Name");
+      expect(name).toHaveValue("Acme");
+      expect(name).toBeDisabled();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      expect(screen.queryByText("Danger Zone")).not.toBeInTheDocument();
+    },
+  );
+});
+
 describe("Delete Team", () => {
-  beforeEach(() => vi.clearAllMocks());
 
   it("asks first, then deletes the team and not the account", async () => {
     const user = userEvent.setup();

@@ -5,6 +5,7 @@ import { ErrorCard } from "@/components/error-card";
 import { Button } from "@/components/ui/button";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeam } from "@/hooks/use-team";
+import { useTeamPermission } from "@/hooks/use-team-permission";
 import { ApiError } from "@/lib/error";
 import { taskProjectList, deleteTaskProject } from "@/lib/task-queries";
 import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
@@ -26,6 +27,8 @@ import { Separator } from "@/components/ui/separator";
 export default function TeamDashboard() {
   const { user } = useAuthProvider();
   const { team } = useTeam();
+  const canCreateProject = useTeamPermission("createProject");
+  const canInviteMember = useTeamPermission("inviteMember");
   const teamId = team?.id;
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -129,12 +132,14 @@ export default function TeamDashboard() {
             Manage your team's projects, tasks, and members.
           </p>
         </div>
-        <div className="flex items-center space-x-2">
-          <Button>
-            <UserPlus className="mr-2 h-4 w-4" />
-            Invite Member
-          </Button>
-        </div>
+        {canInviteMember && (
+          <div className="flex items-center space-x-2">
+            <Button>
+              <UserPlus className="mr-2 h-4 w-4" />
+              Invite Member
+            </Button>
+          </div>
+        )}
       </div>
       <Separator />
       <div className="mt-8 mx-auto max-w-6xl">
@@ -142,10 +147,12 @@ export default function TeamDashboard() {
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Your Projects</h2>
           </div>
-          <div className="flex items-center gap-3">
-            <CreateProjectDialog />
-            <CreateProjectAiDialog />
-          </div>
+          {canCreateProject && (
+            <div className="flex items-center gap-3">
+              <CreateProjectDialog />
+              <CreateProjectAiDialog />
+            </div>
+          )}
         </div>
         {projects.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-24 text-center">
@@ -154,13 +161,16 @@ export default function TeamDashboard() {
             </div>
             <h3 className="text-lg font-semibold mb-2">No projects yet</h3>
             <p className="text-muted-foreground text-sm max-w-xs mb-6">
-              Create a project to start managing tasks with a Kanban board.
-              Assign work to team members and track progress.
+              {canCreateProject
+                ? "Create a project to start managing tasks with a Kanban board. Assign work to team members and track progress."
+                : "Projects your team creates will show up here."}
             </p>
-            <div className="flex items-center gap-3">
-              <CreateProjectDialog />
-              <CreateProjectAiDialog />
-            </div>
+            {canCreateProject && (
+              <div className="flex items-center gap-3">
+                <CreateProjectDialog />
+                <CreateProjectAiDialog />
+              </div>
+            )}
           </div>
         ) : (
           <>

@@ -466,7 +466,7 @@ func MemberIDBelongsToUser() HTTPMiddlewareFunc {
 				return
 			}
 			if userInfo.Member.ID != parsedTeamMemberID {
-				appHttp.WriteErr(w, r, http.StatusUnauthorized, "unauthorized at middleware", nil)
+				appHttp.WriteErr(w, r, http.StatusForbidden, "this team member is not you", nil)
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -535,7 +535,7 @@ func TeamInfoFromTask(app core.App) HTTPMiddlewareFunc {
 				return
 			}
 			if teamInfo == nil {
-				appHttp.WriteErr(w, r, http.StatusUnauthorized, "you are not part of the task's team", nil)
+				appHttp.WriteErr(w, r, http.StatusForbidden, "you are not part of the task's team", nil)
 				return
 			}
 

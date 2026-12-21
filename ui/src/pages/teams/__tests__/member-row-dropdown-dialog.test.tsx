@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { render } from "@/test/test-utils";
-import { TeamMember } from "@/schema.types";
+import { TeamMember, TeamMemberRole } from "@/schema.types";
 
 vi.mock("@/hooks/use-team", () => ({ useTeam: vi.fn() }));
 
@@ -46,3 +46,43 @@ it("drops the current member's billing access after reassigning it", async () =>
     }),
   );
 });
+
+it("lets an owner edit and remove a member", async () => {
+  mockRole("owner");
+  const user = userEvent.setup();
+  renderMenu();
+
+  await user.click(screen.getByRole("button", { name: "Open menu" }));
+
+  expect(
+    await screen.findByRole("menuitem", { name: "Edit" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
+});
+
+it.each(["member", "guest", null] as const)(
+  "shows no member menu to %s",
+  (role) => {
+    mockRole(role);
+    renderMenu();
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  },
+);
+
+function mockRole(role: TeamMemberRole | null) {
+  const member = role && { id: "member-1", role, has_billing_access: true };
+  vi.mocked(useTeam).mockReturnValue({
+    team: { id: "team-1", member },
+    teamMember: member,
+    setTeam: vi.fn(),
+  } as unknown as ReturnType<typeof useTeam>);
+}
+
+function renderMenu() {
+  return render(
+    <MemberRowDropdownMenuDialog
+      member={{ id: "member-2", role: "owner" } as TeamMember}
+    />,
+  );
+}

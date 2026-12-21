@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
+import { useTeamPermission } from "@/hooks/use-team-permission";
 import { taskProjectUpdate } from "@/lib/task-queries";
 import { TaskStatus } from "@/schema.types";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -41,9 +42,7 @@ const formSchema = z.object({
   rank: z.number(),
 });
 
-export function ProjectEditDialog({
-  project,
-}: {
+type ProjectEditDialogProps = {
   project: {
     id: string;
     name: string;
@@ -51,7 +50,15 @@ export function ProjectEditDialog({
     status: TaskStatus;
     rank: number;
   };
-}) {
+};
+
+/** The project edit dialog, shown only to members who can edit projects. */
+export function ProjectEditDialog(props: ProjectEditDialogProps) {
+  const canEditProject = useTeamPermission("editProject");
+  return canEditProject ? <EditProjectDialog {...props} /> : null;
+}
+
+function EditProjectDialog({ project }: ProjectEditDialogProps) {
   const { user } = useAuthProvider();
   const [isDialogOpen, setDialogOpen] = useState(false);
   const queryClient = useQueryClient();

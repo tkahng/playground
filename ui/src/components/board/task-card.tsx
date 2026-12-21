@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog, useDialog } from "@/hooks/use-dialog";
+import { useTeamPermission } from "@/hooks/use-team-permission";
 import { EditProjectTaskDialog } from "@/pages/teams/projects/tasks/edit-project-task-dialog";
 import { Task as DbTask } from "@/schema.types";
 import type { UniqueIdentifier } from "@dnd-kit/core";
@@ -31,6 +32,7 @@ export type CardDragData = {
   card: Task;
 };
 export function TaskCard({ task, isOverlay }: TaskCardProps) {
+  const canMove = useTeamPermission("editTask");
   const {
     setNodeRef,
     attributes,
@@ -40,6 +42,7 @@ export function TaskCard({ task, isOverlay }: TaskCardProps) {
     isDragging,
   } = useSortable({
     id: task.id,
+    disabled: !canMove,
     data: {
       type: "Task",
       card: task,
@@ -73,15 +76,17 @@ export function TaskCard({ task, isOverlay }: TaskCardProps) {
       onDoubleClick={editDialog.trigger}
     >
       <CardContent className="p-4 flex items-center align-middle text-left whitespace-pre-wrap">
-        <Button
-          variant="ghost"
-          {...attributes}
-          {...listeners}
-          className="p-3 md:p-1 -ml-2 h-auto cursor-grab touch-none"
-        >
-          <span className="sr-only">Move card</span>
-          <GripVertical />
-        </Button>
+        {canMove && (
+          <Button
+            variant="ghost"
+            {...attributes}
+            {...listeners}
+            className="p-3 md:p-1 -ml-2 h-auto cursor-grab touch-none"
+          >
+            <span className="sr-only">Move card</span>
+            <GripVertical />
+          </Button>
+        )}
         <div className="text-sm">
           {task.name}
           <br />

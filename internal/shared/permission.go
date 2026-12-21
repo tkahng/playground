@@ -20,6 +20,7 @@ const (
 	TeamPermissionTasksEdit      string = "tasks.edit"
 	TeamPermissionTasksAssign    string = "tasks.assign"
 	TeamPermissionTasksDelete    string = "tasks.delete"
+	TeamPermissionTasksComment   string = "tasks.comment"
 	TeamPermissionWorkflowManage string = "workflow.manage"
 
 )
@@ -46,13 +47,20 @@ var (
 			TeamPermissionTasksEdit,
 			TeamPermissionTasksAssign,
 			TeamPermissionTasksDelete,
+			TeamPermissionTasksComment,
 			TeamPermissionWorkflowManage,
 		},
 		string(models.TeamMemberRoleMember): {
 			TeamPermissionProjectsCreate,
+			TeamPermissionProjectsManage,
+			TeamPermissionProjectsDelete,
 			TeamPermissionTasksCreate,
 			TeamPermissionTasksEdit,
 			TeamPermissionTasksAssign,
+			TeamPermissionTasksComment,
+		},
+		string(models.TeamMemberRoleGuest): {
+			TeamPermissionTasksComment,
 		},
 	}
 )

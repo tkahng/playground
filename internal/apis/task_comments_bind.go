@@ -45,7 +45,7 @@ func bindTaskCommentApi(appApi *Api) {
 			}},
 			Middlewares: humamiddleware.HumaChiMiddlewares(
 				middleware.TeamInfoFromTask(app),
-				middleware.RequireTeamPermission(app, shared.TeamPermissionTasksEdit),
+				middleware.RequireTeamPermission(app, shared.TeamPermissionTasksComment),
 			),
 		},
 		appApi.TaskCommentCreate,
@@ -65,7 +65,7 @@ func bindTaskCommentApi(appApi *Api) {
 			}},
 			Middlewares: humamiddleware.HumaChiMiddlewares(
 				middleware.TeamInfoFromTask(app),
-				middleware.RequireTeamPermission(app, shared.TeamPermissionTasksEdit),
+				middleware.RequireTeamPermission(app, shared.TeamPermissionTasksComment),
 			),
 		},
 		appApi.TaskCommentUpdate,
@@ -85,7 +85,7 @@ func bindTaskCommentApi(appApi *Api) {
 			}},
 			Middlewares: humamiddleware.HumaChiMiddlewares(
 				middleware.TeamInfoFromTask(app),
-				middleware.RequireTeamPermission(app, shared.TeamPermissionTasksEdit),
+				middleware.RequireTeamPermission(app, shared.TeamPermissionTasksComment),
 			),
 		},
 		appApi.TaskCommentDelete,

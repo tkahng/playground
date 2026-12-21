@@ -2,6 +2,7 @@ import { CreateProjectTaskDialog } from "@/components/board/create-project-task-
 import { Task, TaskCard } from "@/components/board/task-card";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { useTeamPermission } from "@/hooks/use-team-permission";
 import { useDndContext, useDroppable, type UniqueIdentifier } from "@dnd-kit/core";
 import { SortableContext } from "@dnd-kit/sortable";
 import { cva } from "class-variance-authority";
@@ -28,6 +29,7 @@ export const BoardColumn = ({
   isOverlay,
   projectId,
 }: BoardColumnProps) => {
+  const canAddTask = useTeamPermission("editTask");
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
     data: { type: "Column", column },
@@ -79,10 +81,12 @@ export const BoardColumn = ({
               })
             )}
           </SortableContext>
-          <CreateProjectTaskDialog
-            projectId={projectId}
-            workflowStatusId={column.id.toString()}
-          />
+          {canAddTask && (
+            <CreateProjectTaskDialog
+              projectId={projectId}
+              workflowStatusId={column.id.toString()}
+            />
+          )}
         </CardContent>
       </ScrollArea>
     </Card>
