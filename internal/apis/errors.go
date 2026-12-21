@@ -3,6 +3,7 @@ package apis
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 
@@ -41,6 +42,10 @@ func init() {
 func LogReturnedError(ctx huma.Context, status string, v any) (any, error) {
 	if err, ok := v.(error); ok {
 		if _, made := v.(*huma.ErrorModel); !made {
+			// An AppError's text is only its message: add the cause it wraps.
+			if cause := errors.Unwrap(err); cause != nil {
+				err = fmt.Errorf("%s: %w", err.Error(), cause)
+			}
 			httplog.SetError(ctx.Context(), err)
 		}
 	}

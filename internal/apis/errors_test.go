@@ -184,6 +184,17 @@ func TestRequestLog_ClientErrorOnce(t *testing.T) {
 	assert.Empty(t, defaultLog.String())
 }
 
+func TestRequestLog_ClientErrorKeepsCause(t *testing.T) {
+	h, logs := newErrorRouter(t, errorRoute{path: "/taken", err: apierrors.Conflict("slug is taken").WithCause(errors.New("cause text"))})
+	w, body := serve(t, h, http.MethodGet, "/taken", "")
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Equal(t, "slug is taken", body["detail"])
+	assert.NotContains(t, w.Body.String(), "cause text")
+	assert.Equal(t, 1, strings.Count(logs.String(), "\n"), logs.String())
+	assert.Contains(t, logs.String(), "slug is taken")
+	assert.Contains(t, logs.String(), "cause text", "the log must keep the cause")
+}
+
 func TestRequestLog_PanicOnce(t *testing.T) {
 	defaultLog := captureLogs(t)
 	h, logs := newErrorRouter(t, errorRoute{path: "/panic", panic: true})
