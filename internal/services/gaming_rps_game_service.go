@@ -140,7 +140,7 @@ func (d *DbRpsGameService) playerHasActiveGame(ctx context.Context, playerID uui
 
 func (d *DbRpsGameService) RequestGame(ctx context.Context, input *RpsGameRequestInput) (*RpsGameWithParticipants, error) {
 	if input.RequestingPlayerID == input.InvitedPlayerID {
-		return nil, errors.New("cannot challenge yourself")
+		return nil, apierrors.BadRequest("cannot challenge yourself")
 	}
 	// Validate betting prerequisites upfront — these don't touch the DB.
 	if input.BetAmount != nil {
@@ -292,7 +292,7 @@ func (d *DbRpsGameService) RespondToGameRequest(ctx context.Context, input *Game
 			return apierrors.Gone("game expired")
 		}
 		if gameWithParticipants.RpsGame.Status != models.RpsGameStatusPending {
-			return errors.New("game is not pending")
+			return apierrors.Conflict("game is not pending")
 		}
 		if gameWithParticipants.InvitedParticipant.PlayerID != input.InvitedPlayerID {
 			return errors.New("invited player does not match")

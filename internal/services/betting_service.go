@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 )
@@ -235,7 +236,7 @@ func (s *DbBettingService) EnsureGuestCanAffordBet(ctx context.Context, guestUse
 		return fmt.Errorf("guest wallet: %w", err)
 	}
 	if wallet.AvailableBalance() < amount {
-		return fmt.Errorf("insufficient balance: need %d pts but have %d pts available", amount, wallet.AvailableBalance())
+		return apierrors.BadRequest(fmt.Sprintf("insufficient balance: need %d pts but have %d pts available", amount, wallet.AvailableBalance()))
 	}
 	return nil
 }

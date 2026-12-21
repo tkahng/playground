@@ -348,7 +348,7 @@ func Test_RequestGame_WithBetAmount_InsufficientBalance(t *testing.T) {
 			Name:            "bet_amount exceeds host balance",
 			Method:          http.MethodPost,
 			URL:             "/games/rps/requests",
-			ExpectedStatus:  http.StatusInternalServerError,
+			ExpectedStatus:  http.StatusBadRequest,
 			ExpectedContent: []string{"insufficient available balance"},
 			TestAppFactory:  func(t testing.TB) *apis.TestApi { return testApi },
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
@@ -493,7 +493,7 @@ func Test_SubmitMove_WithActiveBet_GuestInsufficientBalance(t *testing.T) {
 			Name:            "guest cannot afford bet — submit-move rejected",
 			Method:          http.MethodPost,
 			URL:             "/games/rps/{game-id}/submit-move",
-			ExpectedStatus:  http.StatusInternalServerError,
+			ExpectedStatus:  http.StatusBadRequest,
 			ExpectedContent: []string{"insufficient balance"},
 			TestAppFactory:  func(t testing.TB) *apis.TestApi { return testApi },
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
@@ -787,6 +787,77 @@ func Test_HostMoveVisibleAfterCompletion(t *testing.T) {
 				assert.Equal(t, apis.RpsParticipantMoveRock, *result.Data.InvitedParticipant.Move)
 				assert.Equal(t, apis.RpsParticipantResultLose, result.Data.RequestingParticipant.Result)
 				assert.Equal(t, apis.RpsParticipantResultWin, result.Data.InvitedParticipant.Result)
+			},
+		}
+		scenario.Test(t)
+	})
+}
+
+func Test_SendGameRequest_ToSelf_Fails(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
+
+		scenario := &apis.ApiScenario{
+			Name:            "player challenges themselves",
+			Method:          http.MethodPost,
+			URL:             "/games/rps/requests",
+			ExpectedStatus:  http.StatusBadRequest,
+			ExpectedContent: []string{"cannot challenge yourself"},
+			TestAppFactory:  func(t testing.TB) *apis.TestApi { return testApi },
+			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
+				scenario.Headers = []string{core.CreateTokenHeader(t, app, player.Email)}
+				data, _ := json.Marshal(&apis.RpsGameRequestInput{
+					Move:             apis.RpsParticipantMoveRock,
+					InvitingPlayerId: player.ID,
+				})
+				scenario.Body = strings.NewReader(string(data))
+			},
+		}
+		scenario.Test(t)
+	})
+}
+
+func Test_SubmitMove_GameNotPending_Fails(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		host := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
+		guest := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
+
+		game, err := testApi.App.RpsGame().RequestGame(ctx, &services.RpsGameRequestInput{
+			RequestingPlayerID:   host.ID,
+			InvitedPlayerID:      guest.ID,
+			RequestingPlayerMove: models.RpsParticipantMoveScissors,
+			DurationSeconds:      services.GameDurationSeconds,
+		})
+		if err != nil {
+			t.Fatalf("RequestGame error: %v", err)
+		}
+		if _, err := testApi.App.RpsGame().RespondToGameRequest(ctx, &services.GameRequestResponse{
+			GameID:          game.RpsGame.ID,
+			InvitedPlayerID: guest.ID,
+			Move:            models.RpsParticipantMoveRock,
+			Status:          models.RpsGameStatusCompleted,
+		}); err != nil {
+			t.Fatalf("RespondToGameRequest error: %v", err)
+		}
+
+		scenario := &apis.ApiScenario{
+			Name:            "move submitted to a completed game",
+			Method:          http.MethodPost,
+			URL:             fmt.Sprintf("/games/rps/%s/submit-move", game.RpsGame.ID),
+			ExpectedStatus:  http.StatusConflict,
+			ExpectedContent: []string{"game is not pending"},
+			TestAppFactory:  func(t testing.TB) *apis.TestApi { return testApi },
+			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
+				scenario.Headers = []string{core.CreateTokenHeader(t, app, guest.Email)}
+				body, _ := json.Marshal(apis.SubmitMoveToGameInput{
+					Move:   apis.RpsParticipantMovePaper,
+					Status: apis.RpsGameStatusCompleted,
+				})
+				scenario.Body = strings.NewReader(string(body))
 			},
 		}
 		scenario.Test(t)
