@@ -104,7 +104,7 @@ func TestSubscriptionStatusRules(t *testing.T) {
 				if tt.unended {
 					assert.NoError(t, err)
 				} else {
-					assert.ErrorContains(t, err, "no subscription")
+					assert.ErrorContains(t, err, "subscribe to a plan first")
 				}
 
 				checker := services.NewConstraintCheckerService(adapter)

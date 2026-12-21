@@ -173,8 +173,8 @@ func checkDebitConstraint(account *models.LedgerAccount, amount int64) error {
 func checkAvailableBalanceConstraint(account *models.LedgerAccount, amount int64) error {
 	if slices.Contains(account.Constraints, models.AccountConstraintDebitsMustNotExceedCredits) {
 		if account.AvailableBalance() < amount {
-			return fmt.Errorf("insufficient available balance in account %s: available %d, requested %d",
-				account.Code, account.AvailableBalance(), amount)
+			return apierrors.BadRequest(fmt.Sprintf("insufficient available balance in account %s: available %d, requested %d",
+				account.Code, account.AvailableBalance(), amount))
 		}
 	}
 	return nil

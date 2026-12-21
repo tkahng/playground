@@ -2,14 +2,13 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
 
-	"github.com/danielgtaylor/huma/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/auth/oauth"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/models"
@@ -130,7 +129,7 @@ func (a *AuthServiceImpl) ValidateEmailVerification(ctx context.Context, code st
 		return shared.ErrUserNotFound
 	}
 	if user.EmailVerifiedAt != nil {
-		return errors.New("user email already verified")
+		return apierrors.Conflict("user email already verified")
 	}
 	now := time.Now()
 	user.EmailVerifiedAt = &now
@@ -221,7 +220,7 @@ func (a *AuthServiceImpl) RefreshToken(ctx context.Context, refreshToken string)
 		Type:  models.TokenTypesRefreshToken,
 	})
 	if err != nil {
-		return nil, huma.Error400BadRequest("Invalid refresh token")
+		return nil, apierrors.BadRequest("Invalid refresh token")
 	}
 	claims, err := a.GenerateAuthTokens(ctx, email)
 	if err != nil {

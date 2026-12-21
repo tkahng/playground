@@ -190,7 +190,7 @@ func TestDBLedgerStore_CreateTransfer_OnePurchasePerStripeCheckout(t *testing.T)
 			t.Fatalf("first CreateTransfer(purchase) error = %v", err)
 		}
 		err := create(models.ReferenceTypeStripeCheckout, models.TransferCodePurchase)
-		if !database.IsUniqConstraintErr(err) {
+		if _, ok := database.IsConflict(err); !ok {
 			t.Fatalf("second CreateTransfer(purchase) error = %v, want unique violation", err)
 		}
 	})

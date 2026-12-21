@@ -682,7 +682,7 @@ func (srv *StripeService) FindSubscriptionWithPriceProductBySessionId(ctx contex
 		return nil, errors.New("subscription not found")
 	}
 	if checkoutSession.Subscription == nil {
-		return nil, errors.New("subscription not found")
+		return nil, apierrors.NotFound("subscription not found")
 	}
 
 	subscriptions, err := srv.adapter.Subscription().FindSubscriptionsWithPriceProductByIds(ctx, checkoutSession.Subscription.ID)
@@ -781,7 +781,7 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 		return "", err
 	}
 	if sub == nil {
-		return "", errors.New("no subscription.  subscribe to access billing portal")
+		return "", apierrors.BadRequest("subscribe to a plan first")
 	}
 	prods, err := srv.adapter.Product().ListProducts(ctx, &stores.StripeProductFilter{
 		PaginatedInput: stores.PaginatedInput{
@@ -901,7 +901,7 @@ func (srv *StripeService) FulfillPointsCheckout(ctx context.Context, session *st
 				StripeSessionID: session.ID,
 			})
 		})
-		if !database.IsUniqConstraintErr(err) {
+		if _, ok := database.IsConflict(err); !ok {
 			return err
 		}
 	}

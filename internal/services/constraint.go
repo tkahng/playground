@@ -3,8 +3,8 @@ package services
 import (
 	"context"
 
-	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
@@ -49,10 +49,10 @@ func (c *ConstraintCheckerService) EmailMustBeVerified(ctx context.Context, emai
 		return false, err
 	}
 	if user == nil {
-		return false, huma.Error400BadRequest("User not found")
+		return false, apierrors.BadRequest("User not found")
 	}
 	if user.EmailVerifiedAt == nil {
-		return false, huma.Error400BadRequest("Email must be verified")
+		return false, apierrors.BadRequest("Email must be verified")
 	}
 	return true, nil
 }
@@ -64,7 +64,7 @@ func (c *ConstraintCheckerService) TeamCannotHaveValidSubscription(ctx context.C
 		return false, err
 	}
 	if has {
-		return false, huma.Error400BadRequest("Cannot perform this action on a team with a valid subscription")
+		return false, apierrors.BadRequest("Cannot perform this action on a team with a valid subscription")
 	}
 	return true, nil
 }
@@ -76,7 +76,7 @@ func (c *ConstraintCheckerService) CannotHaveValidUserSubscription(ctx context.C
 		return false, err
 	}
 	if has {
-		return false, huma.Error400BadRequest("Cannot perform this action on a user with a valid subscription")
+		return false, apierrors.BadRequest("Cannot perform this action on a user with a valid subscription")
 	}
 	return true, nil
 }
@@ -95,7 +95,7 @@ func (c *ConstraintCheckerService) hasUnendedSubscription(ctx context.Context, f
 // CannotBeAdminOrBasicName implements ConstraintChecker.
 func (c *ConstraintCheckerService) CannotBeAdminOrBasicName(ctx context.Context, permissionName string) (bool, error) {
 	if permissionName == shared.PermissionNameAdmin || permissionName == shared.PermissionNameBasic {
-		return false, huma.Error400BadRequest("Cannot perform this action on the admin or basic permission")
+		return false, apierrors.BadRequest("Cannot perform this action on the admin or basic permission")
 	}
 	return true, nil
 }
@@ -104,7 +104,7 @@ func (c *ConstraintCheckerService) CannotBeAdminOrBasicName(ctx context.Context,
 func (c *ConstraintCheckerService) CannotBeAdminOrBasicRoleAndPermissionName(ctx context.Context, roleName string, permissionName string) (bool, error) {
 	if (roleName == shared.PermissionNameAdmin && permissionName == shared.PermissionNameAdmin) ||
 		(roleName == shared.PermissionNameBasic && permissionName == shared.PermissionNameBasic) {
-		return false, huma.Error400BadRequest("Cannot perform this action on the admin role and permission")
+		return false, apierrors.BadRequest("Cannot perform this action on the admin role and permission")
 	}
 	return true, nil
 }
@@ -112,7 +112,7 @@ func (c *ConstraintCheckerService) CannotBeAdminOrBasicRoleAndPermissionName(ctx
 // CannotBeSuperUserEmailAndRoleName implements ConstraintChecker.
 func (c *ConstraintCheckerService) CannotBeSuperUserEmailAndRoleName(ctx context.Context, email string, roleName string) (bool, error) {
 	if email == shared.SuperUserEmail && roleName == shared.PermissionNameAdmin {
-		return false, huma.Error400BadRequest("Cannot perform this action on the super user email and admin role")
+		return false, apierrors.BadRequest("Cannot perform this action on the super user email and admin role")
 	}
 	return true, nil
 }
@@ -129,14 +129,14 @@ func (c *ConstraintCheckerService) CannotBeSuperUserID(ctx context.Context, user
 		return true, nil
 	}
 	if user.Email == shared.SuperUserEmail {
-		return false, huma.Error400BadRequest("Cannot perform this action on the super user")
+		return false, apierrors.BadRequest("Cannot perform this action on the super user")
 	}
 	return true, nil
 }
 
 func (c *ConstraintCheckerService) CannotBeSuperUserEmail(ctx context.Context, email string) (bool, error) {
 	if email == shared.SuperUserEmail {
-		return false, huma.Error400BadRequest("Cannot perform this action on the super user")
+		return false, apierrors.BadRequest("Cannot perform this action on the super user")
 	}
 	return true, nil
 }

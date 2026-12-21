@@ -7,6 +7,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/auth/oauth"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
@@ -59,7 +60,7 @@ func (a *AuthServiceImpl) OAuth2Url(ctx context.Context, providerInput models.Pr
 	}
 	provider := oauth.NewProviderByName(string(providerInput))
 	if provider == nil {
-		return "", fmt.Errorf("provider %v not found", providerInput)
+		return "", apierrors.BadRequest(fmt.Sprintf("provider %v not found", providerInput))
 	}
 	if !provider.Active() {
 		return "", fmt.Errorf("provider %v is not enabled", providerInput)

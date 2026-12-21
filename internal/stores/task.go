@@ -176,7 +176,7 @@ func (s *DbTaskStore) CreateWorkflow(ctx context.Context, input *CreateWorkflowD
 		Description:       input.Description,
 		IsDefault:         false,
 	})
-	if database.IsUniqConstraintErr(err) {
+	if _, ok := database.IsConflict(err); ok {
 		return nil, apierrors.Conflict("workflow already exists")
 	}
 	return workflow, err
@@ -208,7 +208,7 @@ func (s *DbTaskStore) UpdateWorkflow(ctx context.Context, workflowID uuid.UUID, 
 			workflow.Description = input.Description
 		}
 		result, err := repository.Workflow.PutOne(ctx, tx, workflow)
-		if database.IsUniqConstraintErr(err) {
+		if _, ok := database.IsConflict(err); ok {
 			return apierrors.Conflict("workflow already exists")
 		}
 		if err != nil {
@@ -487,7 +487,7 @@ func (s *DbTaskStore) CreateWorkflowStatus(ctx context.Context, workflowID uuid.
 		Rank:        *rank,
 		IsCompleted: isCompleted,
 	})
-	if database.IsUniqConstraintErr(err) {
+	if _, ok := database.IsConflict(err); ok {
 		return nil, apierrors.Conflict("workflow status already exists")
 	}
 	return status, err
@@ -559,7 +559,7 @@ func (s *DbTaskStore) UpdateWorkflowStatus(ctx context.Context, workflowStatusID
 		}
 	}
 	updated, err := repository.WorkflowStatus.PutOne(ctx, s.db, status)
-	if database.IsUniqConstraintErr(err) {
+	if _, ok := database.IsConflict(err); ok {
 		return nil, apierrors.Conflict("workflow status already exists")
 	}
 	return updated, err

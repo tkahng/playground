@@ -2,14 +2,12 @@ package stores
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
@@ -163,12 +161,6 @@ func estimateReadingTime(content string) int {
 	return (words + 199) / 200
 }
 
-// isUniqueViolation returns true when err is a Postgres unique-constraint error.
-func isUniqueViolation(err error) bool {
-	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505"
-}
-
 func (s *DbBlogStore) CreatePost(ctx context.Context, input *CreateBlogPostDTO) (*models.BlogPost, error) {
 	title := strings.TrimSpace(input.Title)
 	if title == "" {
@@ -204,7 +196,7 @@ func (s *DbBlogStore) CreatePost(ctx context.Context, input *CreateBlogPostDTO) 
 		var txErr error
 		created, txErr = repository.BlogPost.PostOne(ctx, tx, post)
 		if txErr != nil {
-			if isUniqueViolation(txErr) {
+			if _, ok := database.IsConflict(txErr); ok {
 				return apierrors.Conflict("a post with this slug already exists")
 			}
 			return txErr

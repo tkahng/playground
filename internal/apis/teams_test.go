@@ -568,3 +568,69 @@ func TestDeleteTeam_failNonOwner(t *testing.T) {
 		}
 	})
 }
+
+// raceTeamInserts makes inserts into org.teams fail with a unique violation on
+// constraint, as if another request had just taken the slug. Only the first
+// `failures` inserts fail; the sequence test_team_inserts counts every insert.
+func raceTeamInserts(t *testing.T, ctx context.Context, db database.Dbx, constraint string, failures int) {
+	t.Helper()
+	stmts := []string{
+		"create sequence test_team_inserts",
+		fmt.Sprintf(`create function public.race_team_insert() returns trigger language plpgsql as $$
+			begin
+				if nextval('test_team_inserts') <= %d then
+					raise unique_violation using message = 'duplicate key', constraint = '%s';
+				end if;
+				return new;
+			end $$`, failures, constraint),
+		"create trigger race_team_insert before insert on org.teams for each row execute function public.race_team_insert()",
+	}
+	for _, stmt := range stmts {
+		_, err := db.Exec(ctx, stmt)
+		if err != nil {
+			t.Fatalf("set up racing team inserts: %v", err)
+		}
+	}
+}
+
+func teamInsertAttempts(t *testing.T, ctx context.Context, db database.Dbx) int64 {
+	t.Helper()
+	var n int64
+	if err := db.QueryRow(ctx, "select last_value from test_team_inserts").Scan(&n); err != nil {
+		t.Fatalf("count team inserts: %v", err)
+	}
+	return n
+}
+
+func TestCreateTeam_RetriesSlugConflict(t *testing.T) {
+	t.Parallel()
+	t.Run("slug conflict: retried and created", func(t *testing.T) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+			appApi := apis.SetupApi(t, ctx, db)
+			user := core.CreateUserWithOptions(t, appApi.App, core.UserWithVerifiedNow())
+			header, _ := core.CreateAccessHeaderAndRefreshToken(t, appApi.App, user.User.Email)
+			raceTeamInserts(t, ctx, db, "teams_slug_key", 1)
+
+			resp := appApi.TestApi.Post("/teams", header, &apis.CreateTeamInput{Name: "Raced Team"})
+
+			assert.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+			assert.Equal(t, int64(2), teamInsertAttempts(t, ctx, db))
+			teamRes, err := utils.UnmarshalJSON[apis.TeamWithMember](resp.Body.Bytes())
+			assert.NoError(t, err)
+			assert.Equal(t, "raced-team", teamRes.Slug)
+		})
+	})
+	t.Run("other conflict: not retried", func(t *testing.T) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+			appApi := apis.SetupApi(t, ctx, db)
+			user := core.CreateUserWithOptions(t, appApi.App, core.UserWithVerifiedNow())
+			header, _ := core.CreateAccessHeaderAndRefreshToken(t, appApi.App, user.User.Email)
+			raceTeamInserts(t, ctx, db, "some_other_key", 5)
+
+			resp := appApi.TestApi.Post("/teams", header, &apis.CreateTeamInput{Name: "Raced Team"})
+
+			assert.NotEqual(t, http.StatusOK, resp.Code)
+			assert.Equal(t, int64(1), teamInsertAttempts(t, ctx, db))
+		})
+	})
+}
