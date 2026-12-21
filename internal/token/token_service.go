@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
@@ -55,7 +56,7 @@ func (t *TokenServiceImpl) ValidateToken(ctx context.Context, options *ValidateT
 		tokenToValidate = options.Token
 	}
 	if tokenToValidate == "" {
-		return "", fmt.Errorf("token to validate is empty")
+		return "", apierrors.BadRequest("token to validate is empty")
 	}
 	dbtoken, err := t.store.GetTokenByValueTypeExpires(ctx, tokenToValidate, options.Type, time.Now())
 	if err != nil {

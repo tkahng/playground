@@ -2,7 +2,6 @@ package auth
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -130,7 +129,7 @@ func (a *AuthServiceImpl) ValidateEmailVerification(ctx context.Context, code st
 		return shared.ErrUserNotFound
 	}
 	if user.EmailVerifiedAt != nil {
-		return errors.New("user email already verified")
+		return apierrors.Conflict("user email already verified")
 	}
 	now := time.Now()
 	user.EmailVerifiedAt = &now

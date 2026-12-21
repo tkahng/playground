@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/token"
@@ -132,7 +133,7 @@ func (a *AuthServiceImpl) UpdatePassword(ctx context.Context, userId uuid.UUID, 
 	if match, err := a.hash.Verify(oldPassword, *account.Password); err != nil {
 		return fmt.Errorf("error at comparing password: %w", err)
 	} else if !match {
-		return fmt.Errorf("password is incorrect")
+		return apierrors.BadRequest("password is incorrect")
 	}
 	hash, err := a.hash.Hash(newPassword)
 	if err != nil {
