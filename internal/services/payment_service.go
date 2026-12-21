@@ -386,12 +386,10 @@ func (srv *StripeService) SyncPerms(ctx context.Context) error {
 
 func (srv *StripeService) UpsertPriceProductFromStripe(ctx context.Context) error {
 	if err := srv.FindAndUpsertAllProducts(ctx); err != nil {
-		srv.logger.Error("error upserting products", "error", err)
-		return err
+		return fmt.Errorf("sync products: %w", err)
 	}
 	if err := srv.FindAndUpsertAllPrices(ctx); err != nil {
-		srv.logger.Error("error upserting prices", "error", err)
-		return err
+		return fmt.Errorf("sync prices: %w", err)
 	}
 	return nil
 }
@@ -409,8 +407,7 @@ func (srv *StripeService) FindAndUpsertAllProducts(ctx context.Context) error {
 	}
 	products, err := srv.client.FindAllProducts()
 	if err != nil {
-		srv.logger.Error("error finding all products", "error", err)
-		return err
+		return fmt.Errorf("list Stripe products: %w", err)
 	}
 	// An empty list more likely means a wrong API key than a deleted catalog.
 	if len(products) == 0 && len(active) > 0 {
@@ -624,8 +621,7 @@ func (srv *StripeService) FindAndUpsertAllPrices(ctx context.Context) error {
 	}
 	prices, err := srv.client.FindAllPrices()
 	if err != nil {
-		srv.logger.Error("error finding all prices", "error", err)
-		return err
+		return fmt.Errorf("list Stripe prices: %w", err)
 	}
 	if len(prices) == 0 && len(active) > 0 {
 		return fmt.Errorf("stripe returned no prices but %d are active locally: check the Stripe API key", len(active))
@@ -832,8 +828,7 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 	}
 	url, err := srv.client.CreateBillingPortalSession(stripeCustomerId, config, returnUrl)
 	if err != nil {
-		srv.logger.Error("error creating billing portal session", "error", err)
-		return "", errors.New("failed to create checkout session")
+		return "", fmt.Errorf("create billing portal session: %w", err)
 	}
 	if url == nil {
 		return "", errors.New("failed to create checkout session")

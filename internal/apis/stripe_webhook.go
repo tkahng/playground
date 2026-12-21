@@ -2,14 +2,13 @@ package apis
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/stripe/stripe-go/v87"
 	"github.com/stripe/stripe-go/v87/webhook"
-	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/tools/utils"
 	"github.com/tkahng/playground/internal/workers"
 )
@@ -30,16 +29,12 @@ func (a *Api) bindStripeWebhook(api huma.API) {
 	)
 }
 
-// webhookError logs a failed event. It passes on a bad request from a service, and
-// returns anything else as a 500 without the cause, because huma would include the
-// text of a plain error in the response.
+// webhookError logs a failed event with its ID, because Stripe retries it, and returns
+// the error wrapped. An apierrors.AppError keeps its status; anything else is a 500
+// whose cause is kept out of the response.
 func webhookError(ctx context.Context, event *stripe.Event, message string, err error) error {
 	slog.ErrorContext(ctx, "stripe webhook: "+message, slog.String("event_id", event.ID), slog.String("type", string(event.Type)), slog.Any("error", err))
-	var appErr *apierrors.AppError
-	if errors.As(err, &appErr) && appErr.GetStatus() == http.StatusBadRequest {
-		return appErr
-	}
-	return huma.Error500InternalServerError(message)
+	return fmt.Errorf("stripe webhook: %s: %w", message, err)
 }
 
 type StripeWebhookInput struct {

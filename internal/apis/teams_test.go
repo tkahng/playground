@@ -188,7 +188,7 @@ func TestCreateTeam_Failed(t *testing.T) {
 				Name: "test team",
 			})
 			assert.Equal(t, 500, resp.Code, "expected 500 status code")
-			assert.Contains(t, resp.Body.String(), "unexpected error occurred")
+			assert.Contains(t, resp.Body.String(), "Something went wrong. Request ID: ")
 			teamCount := repository.MustCountAllCtx(t, ctx, repository.Team, db, nil)
 			assert.Equal(t, 0, int(teamCount))
 			customerCount := repository.MustCountAllCtx(t, ctx, repository.StripeCustomer, db, nil)
@@ -213,7 +213,7 @@ func TestCreateTeam_Failed(t *testing.T) {
 				Name: "test team",
 			})
 			assert.Equal(t, 500, resp.Code)
-			assert.Contains(t, resp.Body.String(), "unexpected error occurred")
+			assert.Contains(t, resp.Body.String(), "Something went wrong. Request ID: ")
 			assert.NotContains(t, resp.Body.String(), "secret_table")
 			assert.NotContains(t, resp.Body.String(), "SQLSTATE")
 		})

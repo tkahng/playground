@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"runtime/debug"
@@ -162,41 +163,10 @@ func (v *txQueries) RunInTx(ctx context.Context, fn func(Dbx) error) error {
 // WithTx
 //
 // Deprecated: use WithTxContext
-func WithTx(ctx context.Context, dbx Dbx, fn func(tx Dbx) error) (returnErr error) {
-	contextOrDefaultDb := GetContextOrDefaultDbx(ctx, dbx)
-	tx, beginErr := contextOrDefaultDb.BeginTx(ctx)
-	if beginErr != nil {
-		slog.Error("error starting transaction", slog.Any("error", beginErr))
-		return fmt.Errorf("starting transaction: %w", beginErr)
-	}
-
-	defer func() {
-		if recErr := recover(); recErr != nil {
-			slog.ErrorContext(ctx, "error in transaction function. rolling back.", slog.Any("error", recErr), slog.String("stacktrace", string(debug.Stack())))
-			if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
-				slog.ErrorContext(ctx, "error rolling back transaction", slog.Any("error", rollbackErr))
-				returnErr = fmt.Errorf("rolling back after panic %v: %w", recErr, rollbackErr)
-				return
-			}
-			returnErr = fmt.Errorf("panic in transaction: %v", recErr)
-			return
-		}
-	}()
-	// txCtx := setContextTx(ctx, &txQueries{db: tx})
-	if fnErr := fn(NewTxQueries(tx)); fnErr != nil {
-		slog.ErrorContext(ctx, "error in transaction function. rolling back.", slog.Any("error", fnErr))
-		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
-			slog.ErrorContext(ctx, "error rolling back transaction", slog.Any("error", rollbackErr))
-			return fmt.Errorf("rolling back after error: %w", rollbackErr)
-		}
-		return fnErr
-	} else {
-		if commitErr := tx.Commit(ctx); commitErr != nil {
-			slog.ErrorContext(ctx, "error committing transaction", slog.Any("error", commitErr))
-			return fmt.Errorf("committing transaction: %w", commitErr)
-		}
-	}
-	return returnErr
+func WithTx(ctx context.Context, dbx Dbx, fn func(tx Dbx) error) error {
+	return runTx(ctx, GetContextOrDefaultDbx(ctx, dbx), nil, func(tx pgx.Tx) error {
+		return fn(NewTxQueries(tx))
+	})
 }
 
 // WithCtxTx
@@ -204,39 +174,36 @@ func WithTx(ctx context.Context, dbx Dbx, fn func(tx Dbx) error) (returnErr erro
 // creates a new transaction from the dbx, and embeds it in the provided context ctx.
 // it is then passed to the given function fn, which can check the context for the embedded transaction
 // and use it as needed.
-func WithCtxTx(ctx context.Context, dbx Dbx, fn func(context.Context) error, opts ...func(*pgx.TxOptions)) (returnErr error) {
-	contextOrDefaultDb := GetContextOrDefaultDbx(ctx, dbx)
-	tx, beginErr := contextOrDefaultDb.BeginTx(ctx, opts...)
-	if beginErr != nil {
-		slog.Error("error starting transaction", slog.Any("error", beginErr))
-		return fmt.Errorf("starting transaction: %w", beginErr)
-	}
+func WithCtxTx(ctx context.Context, dbx Dbx, fn func(context.Context) error, opts ...func(*pgx.TxOptions)) error {
+	return runTx(ctx, GetContextOrDefaultDbx(ctx, dbx), opts, func(tx pgx.Tx) error {
+		return fn(setContextTx(ctx, &txQueries{db: tx}))
+	})
+}
 
+// runTx runs fn in a transaction. It commits if fn succeeds and rolls back if fn fails
+// or panics. It logs nothing: the caller gets every error, and a rollback that fails
+// after another error is joined to it.
+func runTx(ctx context.Context, dbx Dbx, opts []func(*pgx.TxOptions), fn func(pgx.Tx) error) (returnErr error) {
+	tx, err := dbx.BeginTx(ctx, opts...)
+	if err != nil {
+		return fmt.Errorf("starting transaction: %w", err)
+	}
 	defer func() {
-		if recErr := recover(); recErr != nil {
-			slog.ErrorContext(ctx, "error in transaction function. rolling back.", slog.Any("error", recErr), slog.String("stacktrace", string(debug.Stack())))
+		if rec := recover(); rec != nil {
+			returnErr = fmt.Errorf("panic in transaction: %v\n%s", rec, debug.Stack())
 			if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
-				slog.ErrorContext(ctx, "error rolling back transaction", slog.Any("error", rollbackErr))
-				returnErr = fmt.Errorf("rolling back after panic %v: %w", recErr, rollbackErr)
-				return
+				returnErr = errors.Join(returnErr, fmt.Errorf("rolling back: %w", rollbackErr))
 			}
-			returnErr = fmt.Errorf("panic in transaction: %v", recErr)
-			return
 		}
 	}()
-	txCtx := setContextTx(ctx, &txQueries{db: tx})
-	if fnErr := fn(txCtx); fnErr != nil {
-		slog.ErrorContext(ctx, "error in transaction function. rolling back.", slog.Any("error", fnErr))
+	if err := fn(tx); err != nil {
 		if rollbackErr := tx.Rollback(ctx); rollbackErr != nil {
-			slog.ErrorContext(ctx, "error rolling back transaction", slog.Any("error", rollbackErr))
-			return fmt.Errorf("rolling back after error: %w", rollbackErr)
+			return errors.Join(err, fmt.Errorf("rolling back: %w", rollbackErr))
 		}
-		return fnErr
-	} else {
-		if commitErr := tx.Commit(ctx); commitErr != nil {
-			slog.ErrorContext(ctx, "error committing transaction", slog.Any("error", commitErr))
-			return fmt.Errorf("committing transaction: %w", commitErr)
-		}
+		return err
 	}
-	return returnErr
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("committing transaction: %w", err)
+	}
+	return nil
 }

@@ -137,8 +137,7 @@ func (r *PostgresRepository[Model]) get(ctx context.Context, db database.Dbx, op
 		args...,
 	)
 	if err != nil {
-		slog.ErrorContext(ctx, "Error executing Get query", slog.String("query", query), slog.Any("args", args), slog.Any("error", err))
-		return nil, err
+		return nil, fmt.Errorf("select from %s: %w", r.builder.TableName(), err)
 	}
 
 	return items, nil
@@ -179,8 +178,7 @@ func (r *PostgresRepository[Model]) Put(ctx context.Context, dbx database.Dbx, m
 			args...,
 		)
 		if err != nil {
-			slog.ErrorContext(ctx, "Error executing Put query", slog.String("query", query), slog.Any("args", args), slog.Any("error", err))
-			return nil, err
+			return nil, fmt.Errorf("update %s: %w", r.builder.TableName(), err)
 		}
 
 		result = append(result, items...)
@@ -211,8 +209,7 @@ func (r *PostgresRepository[Model]) PostExec(ctx context.Context, dbx database.D
 		args...,
 	)
 	if err != nil {
-		slog.ErrorContext(ctx, "Error executing Post query", slog.String("query", query), slog.Any("args", args), slog.Any("error", err))
-		return 0, err
+		return 0, fmt.Errorf("insert into %s: %w", r.builder.TableName(), err)
 	}
 
 	return result, nil
@@ -242,8 +239,7 @@ func (r *PostgresRepository[Model]) Post(ctx context.Context, dbx database.Dbx, 
 		args...,
 	)
 	if err != nil {
-		slog.ErrorContext(ctx, "Error executing Post query", slog.String("query", query), slog.Any("args", args), slog.Any("error", err))
-		return nil, err
+		return nil, fmt.Errorf("insert into %s: %w", r.builder.TableName(), err)
 	}
 
 	return result, nil
@@ -259,9 +255,7 @@ func (r *PostgresRepository[Model]) Delete(ctx context.Context, dbx database.Dbx
 		return 0, err
 	}
 	if expr == "" {
-		err := fmt.Errorf("delete from %s: a filter is required", r.builder.TableName())
-		slog.ErrorContext(ctx, "refused to delete", slog.Any("error", err))
-		return 0, err
+		return 0, fmt.Errorf("delete from %s: a filter is required", r.builder.TableName())
 	}
 	query := fmt.Sprintf("DELETE FROM %s WHERE %s", r.builder.TableName(), expr)
 
@@ -274,8 +268,7 @@ func (r *PostgresRepository[Model]) Delete(ctx context.Context, dbx database.Dbx
 		args...,
 	)
 	if err != nil {
-		slog.ErrorContext(ctx, "Error executing Delete query", slog.String("query", query), slog.Any("args", args), slog.Any("error", err))
-		return 0, err
+		return 0, fmt.Errorf("delete from %s: %w", r.builder.TableName(), err)
 	}
 
 	return result, nil
@@ -299,8 +292,7 @@ func (r *PostgresRepository[Model]) Count(ctx context.Context, dbx database.Dbx,
 	count, err := database.Count(ctx, dbx, query, args...)
 
 	if err != nil {
-		slog.ErrorContext(ctx, "Error executing Get query", slog.String("query", query), slog.Any("args", args), slog.Any("error", err))
-		return 0, err
+		return 0, fmt.Errorf("count %s: %w", r.builder.TableName(), err)
 	}
 
 	return count, nil
