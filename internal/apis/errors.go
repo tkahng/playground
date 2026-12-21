@@ -24,7 +24,7 @@ func init() {
 	huma.NewError = func(status int, msg string, errs ...error) huma.StatusError {
 		status, public, publicErrs := appHttp.PublicError(context.Background(), status, msg, errs)
 		if status >= http.StatusInternalServerError {
-			slog.Error("server error", slog.Int("status", status), slog.String("detail", public), slog.Any("error", errors.Join(errs...)))
+			slog.Error("server error", slog.Int("status", status), slog.String("detail", public), slog.Any("error", appHttp.LogError(errs)))
 		}
 		return newError(status, public, publicErrs...)
 	}
