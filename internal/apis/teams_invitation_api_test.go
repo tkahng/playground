@@ -297,8 +297,9 @@ func TestApi_AcceptInvitation(t *testing.T) {
 			URL:            "/team-invitations/accept",
 			ExpectedStatus: http.StatusInternalServerError,
 			ExpectedContent: []string{
-				"unknown error",
+				"Something went wrong. Request ID: ",
 			},
+			NotExpectedContent: []string{"unknown error"},
 			BeforeTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario) {
 				ctx := t.Context()
 

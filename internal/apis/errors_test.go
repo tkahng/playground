@@ -2,26 +2,137 @@ package apis_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"github.com/go-chi/chi/v5"
+	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/tkahng/playground/internal/apierrors"
+	"github.com/tkahng/playground/internal/apis"
 )
 
+type errorRoute struct {
+	path string
+	err  error
+}
+
+// newErrorRouter builds a router like the app's, with one GET route per error, and
+// returns it with the buffer its request log writes to.
+func newErrorRouter(t *testing.T, routes ...errorRoute) (http.Handler, *bytes.Buffer) {
+	t.Helper()
+	var logs bytes.Buffer
+	r := chi.NewRouter()
+	r.Use(chimiddleware.RequestID)
+	r.Use(apis.RequestLogger(slog.New(slog.NewTextHandler(&logs, nil))))
+	api := humachi.New(r, huma.DefaultConfig("test", "1.0.0"))
+	for _, route := range routes {
+		huma.Get(api, route.path, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+			return nil, route.err
+		})
+	}
+	huma.Post(api, "/body", func(ctx context.Context, _ *struct {
+		Body struct {
+			Name string `json:"name" minLength:"3"`
+		}
+	}) (*struct{}, error) {
+		return nil, nil
+	})
+	return r, &logs
+}
+
+func serve(t *testing.T, h http.Handler, method, path, body string) (*httptest.ResponseRecorder, map[string]any) {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	var model map[string]any
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &model), w.Body.String())
+	return w, model
+}
+
+func TestPublicError(t *testing.T) {
+	defaultLog := captureLogs(t)
+	h, logs := newErrorRouter(t,
+		errorRoute{"/plain", fmt.Errorf("load: %w", errors.New("secret text"))},
+		errorRoute{"/bad-gateway", huma.Error502BadGateway("could not generate the project, please try again", errors.New("secret text"))},
+		errorRoute{"/gone", fmt.Errorf("a: %w", fmt.Errorf("b: %w", apierrors.Gone("invitation is expired")))},
+		errorRoute{"/conflict", fmt.Errorf("create team: %w", &pgconn.PgError{Code: "23505", ConstraintName: "teams_slug_key"})},
+		errorRoute{"/lock", fmt.Errorf("lock customer: %w", &pgconn.PgError{Code: "55P03"})},
+		errorRoute{"/bad-db", huma.Error400BadRequest("bad", &pgconn.PgError{Message: "secret_table"})},
+	)
+
+	t.Run("plain error", func(t *testing.T) {
+		w, body := serve(t, h, http.MethodGet, "/plain", "")
+		assert.Equal(t, http.StatusInternalServerError, w.Code)
+		assert.True(t, strings.HasPrefix(body["detail"].(string), "Something went wrong. Request ID: "), body["detail"])
+		assert.NotContains(t, body, "errors")
+		assert.NotContains(t, w.Body.String(), "secret text")
+		assert.Contains(t, logs.String(), "load: secret text", "the log must keep the cause")
+	})
+	t.Run("server error with a message", func(t *testing.T) {
+		w, body := serve(t, h, http.MethodGet, "/bad-gateway", "")
+		assert.Equal(t, http.StatusBadGateway, w.Code)
+		assert.Equal(t, "could not generate the project, please try again", body["detail"])
+		assert.NotContains(t, body, "errors")
+		assert.NotContains(t, w.Body.String(), "secret text")
+	})
+	t.Run("wrapped app error", func(t *testing.T) {
+		w, body := serve(t, h, http.MethodGet, "/gone", "")
+		assert.Equal(t, http.StatusGone, w.Code)
+		assert.Equal(t, "invitation is expired", body["detail"])
+	})
+	t.Run("unique violation", func(t *testing.T) {
+		w, body := serve(t, h, http.MethodGet, "/conflict", "")
+		assert.Equal(t, http.StatusConflict, w.Code)
+		assert.Equal(t, "already exists", body["detail"])
+		assert.NotContains(t, w.Body.String(), "teams_slug_key")
+	})
+	t.Run("lock timeout", func(t *testing.T) {
+		w, body := serve(t, h, http.MethodGet, "/lock", "")
+		assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+		assert.Equal(t, "busy, try again", body["detail"])
+	})
+	t.Run("invalid body", func(t *testing.T) {
+		w, body := serve(t, h, http.MethodPost, "/body", `{"name":"a"}`)
+		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+		require.Contains(t, body, "errors")
+		assert.Contains(t, w.Body.String(), "body.name")
+	})
+	t.Run("database error in a client error", func(t *testing.T) {
+		w, body := serve(t, h, http.MethodGet, "/bad-db", "")
+		assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Equal(t, "bad", body["detail"])
+		assert.NotContains(t, w.Body.String(), "secret_table")
+	})
+	assert.NotContains(t, logs.String(), "internal error hidden from response")
+	assert.NotContains(t, defaultLog.String(), "status=500", "errors with a request go on the request's line only")
+}
+
 // Handlers that build the response themselves must not expose the error either.
-func TestHumaError_HidesDatabaseErrors(t *testing.T) {
+func TestHumaError_HidesServerErrors(t *testing.T) {
 	logs := captureLogs(t)
-	err := huma.Error500InternalServerError("error listing tasks", &pgconn.PgError{Code: "42P01", Message: "secret_table"})
+	err := huma.Error500InternalServerError("error listing tasks", errors.New("secret text"))
 	body, marshalErr := json.Marshal(err)
 	require.NoError(t, marshalErr)
 	assert.Contains(t, string(body), "error listing tasks")
-	assert.NotContains(t, string(body), "secret_table")
-	assert.Contains(t, logs.String(), "internal error hidden from response")
-	assert.Contains(t, logs.String(), "secret_table", "the log must keep the cause")
+	assert.NotContains(t, string(body), "errors")
+	assert.NotContains(t, string(body), "secret text")
+	assert.Contains(t, logs.String(), "secret text", "the log must keep the cause")
 }
 
 func captureLogs(t *testing.T) *bytes.Buffer {

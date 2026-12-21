@@ -90,19 +90,24 @@ func NewAppApi(app core.App, router chi.Router, api huma.API) *Api {
 	}
 }
 
-func AddBaseMiddlewares(app core.App, r chi.Router, mw ...func(http.Handler) http.Handler) {
-	r.Use(otelhttp.NewMiddleware("http.server"))
-	r.Use(middleware.InitContextAttrsMiddleware)
-	r.Use(chimiddleware.RequestID)
-	r.Use(middleware.SetRequestIDAttrsMiddleware)
-	r.Use(httplog.RequestLogger(app.Logger(), &httplog.Options{
+// RequestLogger is the request logging middleware, with the app's settings.
+func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
+	return httplog.RequestLogger(logger, &httplog.Options{
 		Level:  slog.LevelInfo,
 		Schema: httplog.SchemaOTEL.Concise(true),
 		Skip: func(req *http.Request, respStatus int) bool {
 			return req.URL.Path == "/actuator/health"
 		},
 		RecoverPanics: true,
-	}))
+	})
+}
+
+func AddBaseMiddlewares(app core.App, r chi.Router, mw ...func(http.Handler) http.Handler) {
+	r.Use(otelhttp.NewMiddleware("http.server"))
+	r.Use(middleware.InitContextAttrsMiddleware)
+	r.Use(chimiddleware.RequestID)
+	r.Use(middleware.SetRequestIDAttrsMiddleware)
+	r.Use(RequestLogger(app.Logger()))
 	r.Use(cors.Handler(cors.Options{
 		AllowOriginFunc: func(r *http.Request, origin string) bool { return true },
 		AllowedMethods: []string{"GET", "PUT", "POST", "DELETE", "HEAD", "OPTION"},
