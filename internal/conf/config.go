@@ -94,6 +94,27 @@ type Options struct {
 	Port  int    `doc:"Port to listen on." short:"p" default:"8080"`
 }
 
+// minJwtSecretLength is the shortest key RFC 7518 allows for HS256.
+const minJwtSecretLength = 32
+
+// testJwtSecret signs tokens in tests, which run without JWT_SECRET.
+const testJwtSecret = "test-secret-test-secret-test-secret"
+
+type JwtConfig struct {
+	JwtSecret string `env:"JWT_SECRET,required,notEmpty" json:"-"`
+}
+
+// authOptionsFromEnv panics when JWT_SECRET is missing or too short, so the app
+// doesn't start without a private signing key.
+func authOptionsFromEnv() AuthOptions {
+	secret := GetConfig[JwtConfig]().JwtSecret
+	if len(secret) < minJwtSecretLength {
+		panic(fmt.Sprintf("JWT_SECRET must be at least %d characters", minJwtSecretLength))
+	}
+	return NewTokenOptions(secret)
+}
+
+// ZeroEnvConfig returns the config for tests.
 func ZeroEnvConfig() *EnvConfig {
 	appEnv := GetConfig[AppConfig]()
 	dbEnv := GetConfig[DBConfig]()
@@ -104,7 +125,7 @@ func ZeroEnvConfig() *EnvConfig {
 	return &EnvConfig{
 		Db:          dbEnv,
 		AppConfig:   appEnv,
-		AuthOptions: NewTokenOptions(),
+		AuthOptions: NewTokenOptions(testJwtSecret),
 	}
 }
 
@@ -129,7 +150,7 @@ func AppConfigGetter() *EnvConfig {
 	}); err != nil {
 		panic(err)
 	}
-	config.AuthOptions = NewTokenOptions()
+	config.AuthOptions = authOptionsFromEnv()
 	return &config
 }
 
@@ -140,11 +161,5 @@ func GetConfig[T any]() T {
 	}); err != nil {
 		panic(err)
 	}
-	return config
-}
-
-func NewEnvConfig() *EnvConfig {
-	config := new(EnvConfig)
-	config.AuthOptions = NewTokenOptions()
 	return config
 }

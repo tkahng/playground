@@ -53,17 +53,10 @@ export default function InvitationsPage() {
     return <CenteredSpinner />;
   }
   if (isError) {
-    return <div>Error: {error?.message}</div>;
+    return <div>Error: {GetError(error).detail}</div>;
   }
   if (!data) {
     return <div>No data</div>;
-  }
-  if (isLoading) {
-    return <CenteredSpinner />;
-  }
-  if (isError) {
-    const err = GetError(error);
-    return <div>Error: {err?.detail}</div>;
   }
   return (
     <div className="flex">

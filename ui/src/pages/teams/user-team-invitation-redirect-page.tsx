@@ -58,7 +58,7 @@ export default function UserTeamInvitationRedirectPage() {
     },
     onError: (err) => {
       const error = GetError(err);
-      toast.error(`Failed to update role: ${error?.detail}`);
+      toast.error(`Failed to accept invitation: ${error?.detail}`);
     },
   });
   const declineMutation = useMutation({

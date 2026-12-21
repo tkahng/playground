@@ -161,7 +161,7 @@ type TeamInvitation struct {
 	InviterMemberID uuid.UUID            `db:"inviter_member_id" json:"inviter_member_id"`
 	Email           string               `db:"email" json:"email"`
 	Role            TeamMemberRole       `db:"role" json:"role"`
-	Token           string               `db:"token" json:"token"`
+	Token           string               `db:"token" json:"token,omitempty" required:"false" doc:"Only sent to the invited person"`
 	Status          TeamInvitationStatus `db:"status" json:"status" enum:"pending,accepted,declined,cancelled"`
 	ExpiresAt       time.Time            `db:"expires_at" json:"expires_at"`
 	CreatedAt       time.Time            `db:"created_at" json:"created_at"`
@@ -213,6 +213,10 @@ func (api *Api) FindInvitations(ctx context.Context, input *FindInvitationsInput
 	)
 	if err != nil {
 		return nil, err
+	}
+	// Only the invited person gets the token. An empty token is left out.
+	for _, invitation := range invitations {
+		invitation.Token = ""
 	}
 	if len(invitations) > 0 {
 		err := api.LoadTeamInvitationRelations(ctx, invitations)
@@ -279,6 +283,10 @@ func (api *Api) GetUserTeamInvitations(ctx context.Context, input *FindUserTeamI
 	userInfo := contextstore.GetContextUserInfo(ctx)
 	if userInfo == nil {
 		return nil, huma.Error401Unauthorized("Unauthorized. No user info")
+	}
+
+	if userInfo.User.EmailVerifiedAt == nil {
+		return nil, huma.Error403Forbidden("verify your email to see your invitations")
 	}
 
 	filter := &stores.TeamInvitationFilter{}

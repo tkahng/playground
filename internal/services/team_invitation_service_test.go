@@ -88,6 +88,9 @@ func TestInvitationService_AcceptInvitation_FailedSaveLeavesNoSeatJob(t *testing
 		owner := stores.CreateUserWithOptions(t, adapter)
 		team := stores.CreateTeamAndMemberWithOptions(t, adapter, &owner.User)
 		invitee := stores.CreateUser(adapter, ctx, "invitee@example.com")
+		verifiedAt := time.Now()
+		invitee.EmailVerifiedAt = &verifiedAt
+		require.NoError(t, adapter.User().UpdateUser(ctx, invitee))
 		require.NoError(t, adapter.TeamInvitation().CreateInvitation(ctx, &models.TeamInvitation{
 			TeamID:          team.Team.ID,
 			InviterMemberID: team.Member.ID,

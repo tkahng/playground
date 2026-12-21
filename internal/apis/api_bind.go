@@ -45,10 +45,26 @@ func bindMiddlewares(api API) {
 		humamiddleware.HumaChiMiddlewares(
 			middleware.RecovererMiddleware(),
 			middleware.AuthMiddleware(api.App()),
-			middleware.SseTicketAuth(api.App()),
+		)...,
+	)
+	api.Api().UseMiddleware(sseTicketAuth(api))
+	api.Api().UseMiddleware(
+		humamiddleware.HumaChiMiddlewares(
 			middleware.RequireAuthMiddleware(),
 		)...,
 	)
+}
+
+// sseTicketAuth accepts a ticket only on the notification stream it is issued for.
+func sseTicketAuth(api API) func(ctx huma.Context, next func(huma.Context)) {
+	ticketAuth := humamiddleware.HumaChiMiddleware(middleware.SseTicketAuth(api.App()))
+	return func(ctx huma.Context, next func(huma.Context)) {
+		if ctx.Operation().OperationID != teamNotificationStreamOperation {
+			next(ctx)
+			return
+		}
+		ticketAuth(ctx, next)
+	}
 }
 
 type IndexOutputBody struct {

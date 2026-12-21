@@ -4708,7 +4708,8 @@ export interface components {
             status: "pending" | "accepted" | "declined" | "cancelled";
             team?: components["schemas"]["Team"];
             team_id: string;
-            token: string;
+            /** @description Only sent to the invited person */
+            token?: string;
             /** Format: date-time */
             updated_at: string;
         };

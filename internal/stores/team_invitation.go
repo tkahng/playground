@@ -274,6 +274,12 @@ func (i *DbTeamInvitationStore) AcceptInvitation(
 	if invite.Status != models.TeamInvitationStatusPending {
 		return apierrors.BadRequest("invitation is not pending")
 	}
+	if invite.ExpiresAt.Before(time.Now()) {
+		return apierrors.Gone("invitation expired")
+	}
+	if user.EmailVerifiedAt == nil {
+		return apierrors.Forbidden("verify your email to accept this invitation")
+	}
 	teamMember, err := adapter.TeamMember().CreateTeamMember(ctx, &models.TeamMember{
 		TeamID:           invite.TeamID,
 		UserID:           types.Pointer(user.ID),

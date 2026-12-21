@@ -2,6 +2,7 @@ package apis
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"slices"
 	"time"
@@ -299,7 +300,8 @@ func (api *Api) TeamTaskProjectCreateWithAiBind(humaApi huma.API) {
 			geminiClient := gemini.NewClient(api.App().Config().AiConfig)
 			taskProjectPlan, err := geminiClient.GenerateProjectPlan(ctx, input.Body.Input)
 			if err != nil {
-				return nil, err
+				slog.ErrorContext(ctx, "failed to generate project plan", slog.Any("error", err))
+				return nil, huma.Error502BadGateway("could not generate the project, please try again")
 			}
 
 			_ = api.App().AiUsage().RecordUsage(ctx, *teamInfo.Member.UserID, teamInfo.Member.ID, teamInfo.Member.TeamID, taskProjectPlan.Usage)

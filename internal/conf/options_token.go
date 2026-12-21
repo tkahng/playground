@@ -9,7 +9,7 @@ import (
 
 type TokenOption struct {
 	Type     models.TokenTypes `form:"type" json:"type" enum:"authentication_token,password_reset_token,verification_token,refresh_token,state_token"`
-	Secret   string            `form:"secret" json:"secret,omitempty"`
+	Secret   string            `form:"secret" json:"-"`
 	Duration int64             `form:"duration" json:"duration"`
 }
 
@@ -34,36 +34,37 @@ type AuthOptions struct {
 	InviteToken        TokenOption `form:"invite_token" json:"invite_token"`
 }
 
-func NewTokenOptions() AuthOptions {
+// NewTokenOptions returns the settings for each token type, all signed with secret.
+func NewTokenOptions(secret string) AuthOptions {
 	return AuthOptions{
 		VerificationToken: TokenOption{
 			Type:     models.TokenTypesVerificationToken,
-			Secret:   string(models.TokenTypesVerificationToken),
+			Secret:   secret,
 			Duration: 259200, // 3days
 		},
 		AccessToken: TokenOption{
 			Type:     models.TokenTypesAccessToken,
-			Secret:   string(models.TokenTypesAccessToken),
+			Secret:   secret,
 			Duration: 3600, // 1hr
 		},
 		PasswordResetToken: TokenOption{
 			Type:     models.TokenTypesPasswordResetToken,
-			Secret:   string(models.TokenTypesPasswordResetToken),
+			Secret:   secret,
 			Duration: 1800, // 30min
 		},
 		RefreshToken: TokenOption{
 			Type:     models.TokenTypesRefreshToken,
-			Secret:   string(models.TokenTypesRefreshToken),
+			Secret:   secret,
 			Duration: 604800, // 7days
 		},
 		StateToken: TokenOption{
 			Type:     models.TokenTypesStateToken,
-			Secret:   string(models.TokenTypesStateToken),
+			Secret:   secret,
 			Duration: 1800, // 30min
 		},
 		InviteToken: TokenOption{
 			Type:     models.TokenTypesInviteToken,
-			Secret:   string(models.TokenTypesInviteToken),
+			Secret:   secret,
 			Duration: 604800, // 7days
 		},
 	}

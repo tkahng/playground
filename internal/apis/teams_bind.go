@@ -108,6 +108,7 @@ func bindTeamsApi(appApi *Api) {
 			}},
 			Middlewares: humamiddleware.HumaChiMiddlewares(
 				middleware.RequireTeamInfo(),
+				middleware.RequireTeamPermission(app, shared.TeamPermissionMembersInvite),
 			),
 		},
 		appApi.FindInvitations,
