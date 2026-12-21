@@ -200,13 +200,19 @@ func (d *DbNotifier) NotifyMembersOfNewMember(ctx context.Context, teamMemberID 
 	if newMember == nil {
 		return nil
 	}
-	members, err := d.adapter.TeamMember().FindTeamMembers(ctx, &stores.TeamMemberFilter{TeamIds: []uuid.UUID{newMember.Team.ID}})
+	// The member may have been removed before this job ran: the row stays,
+	// but active is false and user_id is cleared, so there is nobody to
+	// announce.
+	if !newMember.Active || newMember.User == nil {
+		return nil
+	}
+	members, err := d.adapter.TeamMember().FindTeamMembers(ctx, &stores.TeamMemberFilter{TeamIds: []uuid.UUID{newMember.TeamID}})
 	if err != nil {
 		return err
 	}
 	payload := notification.NewTeamMemberNotificationData{
 		TeamMemberID: teamMemberID,
-		TeamID:       newMember.Team.ID,
+		TeamID:       newMember.TeamID,
 		Email:        newMember.User.Email,
 	}
 	notificationPayload := notification.NewNotificationPayload(
