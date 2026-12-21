@@ -252,7 +252,7 @@ func (p *DbRbacStore) EnsureRoleAndPermissions(ctx context.Context, roleName str
 			continue
 		}
 		err = p.CreateRolePermissions(ctx, role.ID, perm.ID)
-		if err != nil && !database.IsUniqConstraintErr(err) {
+		if _, conflict := database.IsConflict(err); err != nil && !conflict {
 			slog.ErrorContext(
 				ctx,
 				"error creating role permission",

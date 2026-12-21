@@ -901,7 +901,7 @@ func (srv *StripeService) FulfillPointsCheckout(ctx context.Context, session *st
 				StripeSessionID: session.ID,
 			})
 		})
-		if !database.IsUniqConstraintErr(err) {
+		if _, ok := database.IsConflict(err); !ok {
 			return err
 		}
 	}

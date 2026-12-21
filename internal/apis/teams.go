@@ -142,7 +142,7 @@ func (api *Api) CreateTeamBind(humaApi huma.API) {
 					teamInfo = teamInfoTx
 					return nil
 				})
-				if runInTxErr == nil || !database.IsUniqConstraintErr(runInTxErr) {
+				if constraint, ok := database.IsConflict(runInTxErr); !ok || constraint != "teams_slug_key" {
 					break
 				}
 			}
