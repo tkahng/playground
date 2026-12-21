@@ -4,7 +4,6 @@ import (
 	"context"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/database"
@@ -213,7 +212,7 @@ func TestRpsGame_ConcurrentExpiry_OnlyOneRefunds(t *testing.T) {
 		betting := NewDbBettingService(adapter, ledger)
 		rpsService := NewDbRpsGameService(adapter, betting)
 
-		var hostUserID uuid.UUID
+		var hostUserID, gameID uuid.UUID
 		const betAmount int64 = 100
 
 		// Setup: fund host wallet and create an expired game with a bet.
@@ -235,21 +234,26 @@ func TestRpsGame_ConcurrentExpiry_OnlyOneRefunds(t *testing.T) {
 				RequestingPlayerID:   player1.ID,
 				InvitedPlayerID:      player2.ID,
 				RequestingPlayerMove: models.RpsParticipantMovePaper,
-				DurationSeconds:      1, // 1 second: will expire very soon
+				DurationSeconds:      GameDurationSeconds,
 				BetAmount:            &betAmt,
 				HostUserID:           &hostUserID,
 			})
 			if err != nil {
 				return err
 			}
-			// Backdate the expiry so the game is already expired.
-			game.RpsGame.ExpiresAt = time.Now().UTC().Add(-5 * time.Second)
-			if _, err = adapter.Gaming().UpdateRpsGame(txCtx, game.RpsGame); err != nil {
-				return err
-			}
+			gameID = game.RpsGame.ID
 			return nil
 		}); err != nil {
 			t.Fatalf("setup: %v", err)
+		}
+
+		// Backdate the expiry by the database clock so the game is already
+		// expired (TRK-161). Set after the setup transaction has committed.
+		if _, err := db.Exec(ctx,
+			"UPDATE gaming.rps_games SET expires_at = clock_timestamp() - interval '5 seconds' WHERE id = $1",
+			gameID,
+		); err != nil {
+			t.Fatalf("backdate game expiry: %v", err)
 		}
 
 		// Record available balance before expiry: should be 500-100=400 (pending hold active).

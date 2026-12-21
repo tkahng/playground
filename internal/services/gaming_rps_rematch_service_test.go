@@ -186,10 +186,9 @@ func TestDbRpsGameService_AcceptRematch_RejectsExpired(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		// Force-expire the rematch by writing past the TTL.
-		rematch.ExpiresAt = time.Now().UTC().Add(-1 * time.Second)
-		_, err = adapter.Gaming().UpdateRpsRematchRequest(context.Background(), rematch)
-		require.NoError(t, err)
+		// Force-expire the rematch by writing past the TTL, using the
+		// database clock so the expiry does not depend on clock agreement.
+		expireRowInDb(t, ctx, db, "gaming.rps_rematch_requests", rematch.ID)
 
 		_, err = svc.AcceptRematch(ctx, &RematchAcceptInput{
 			RematchID:       rematch.ID,
@@ -277,9 +276,7 @@ func TestDbRpsGameService_ExpireRematches(t *testing.T) {
 			InvitedPlayerID:    game.InvitedParticipant.PlayerID,
 		})
 		require.NoError(t, err)
-		req.ExpiresAt = time.Now().UTC().Add(-1 * time.Second)
-		_, err = adapter.Gaming().UpdateRpsRematchRequest(ctx, req)
-		require.NoError(t, err)
+		expireRowInDb(t, ctx, db, "gaming.rps_rematch_requests", req.ID)
 
 		count, err := svc.ExpireRematches(ctx)
 		require.NoError(t, err)

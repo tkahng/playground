@@ -106,7 +106,7 @@ func TestBetting_NoPendingTransfers_AfterExpiry(t *testing.T) {
 			RequestingPlayerID:   host.ID,
 			InvitedPlayerID:      guest.ID,
 			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      -60,
+			DurationSeconds:      GameDurationSeconds,
 			BetAmount:            &betAmount,
 			HostUserID:           host.UserID,
 		})
@@ -116,6 +116,7 @@ func TestBetting_NoPendingTransfers_AfterExpiry(t *testing.T) {
 		if game.RpsGame.HostBetTransferID == nil {
 			t.Fatal("expected HostBetTransferID to be set after RequestGame with bet")
 		}
+		expireGameInDb(t, ctx, db, game.RpsGame.ID)
 
 		processed, err := rpsService.ExpireGamesAndRefundBets(ctx)
 		if err != nil {
