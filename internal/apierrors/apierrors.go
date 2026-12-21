@@ -18,6 +18,14 @@ func (e *AppError) Error() string  { return e.message }
 func (e *AppError) GetStatus() int { return e.status }
 func (e *AppError) Unwrap() error  { return e.cause }
 
+// WithCause returns a copy of e that wraps cause. The client sees only the message;
+// the cause is for logs and errors.Is. Shared error values stay unchanged.
+func (e *AppError) WithCause(cause error) *AppError {
+	c := *e
+	c.cause = cause
+	return &c
+}
+
 func (e *AppError) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		Title  string `json:"title"`
