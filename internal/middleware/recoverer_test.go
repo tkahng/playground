@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 
 	"testing"
 
@@ -35,7 +36,10 @@ func TestRecovererMiddleware(t *testing.T) {
 	if errModel.Title != http.StatusText(http.StatusInternalServerError) {
 		t.Errorf("expected title to be %s got %s", http.StatusText(http.StatusInternalServerError), errModel.Title)
 	}
-	if errModel.Detail != "internal server error" {
-		t.Errorf("expected detail to be %s got %s", "internal server error", errModel.Detail)
+	if !strings.HasPrefix(errModel.Detail, "Something went wrong. Request ID:") {
+		t.Errorf("expected detail to name the request, got %s", errModel.Detail)
+	}
+	if strings.Contains(errModel.Detail, "test panic") {
+		t.Errorf("the panic must not reach the client, got %s", errModel.Detail)
 	}
 }

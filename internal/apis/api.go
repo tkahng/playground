@@ -180,6 +180,7 @@ func newApiGroup(r chi.Router) huma.API {
 	var api huma.API
 	config := huma.DefaultConfig("My API", "1.0.0")
 	config.Servers = []*huma.Server{{URL: "http://localhost:8080"}}
+	config.Transformers = append(config.Transformers, LogReturnedError)
 	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		shared.BearerAuthSecurityKey: {
 			Type:         "http",

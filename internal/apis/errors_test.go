@@ -21,11 +21,15 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/apis"
+	"github.com/tkahng/playground/internal/middleware"
+	"github.com/tkahng/playground/internal/middleware/humamiddleware"
+	"github.com/tkahng/playground/internal/tools/logger"
 )
 
 type errorRoute struct {
-	path string
-	err  error
+	path  string
+	err   error
+	panic bool
 }
 
 // newErrorRouter builds a router like the app's, with one GET route per error, and
@@ -34,11 +38,19 @@ func newErrorRouter(t *testing.T, routes ...errorRoute) (http.Handler, *bytes.Bu
 	t.Helper()
 	var logs bytes.Buffer
 	r := chi.NewRouter()
+	r.Use(middleware.InitContextAttrsMiddleware)
 	r.Use(chimiddleware.RequestID)
-	r.Use(apis.RequestLogger(slog.New(slog.NewTextHandler(&logs, nil))))
-	api := humachi.New(r, huma.DefaultConfig("test", "1.0.0"))
+	r.Use(middleware.SetRequestIDAttrsMiddleware)
+	r.Use(apis.RequestLogger(slog.New(logger.ContextHandler{Handler: slog.NewTextHandler(&logs, nil)})))
+	config := huma.DefaultConfig("test", "1.0.0")
+	config.Transformers = append(config.Transformers, apis.LogReturnedError)
+	api := humachi.New(r, config)
+	api.UseMiddleware(humamiddleware.HumaChiMiddlewares(middleware.RecovererMiddleware())...)
 	for _, route := range routes {
 		huma.Get(api, route.path, func(ctx context.Context, _ *struct{}) (*struct{}, error) {
+			if route.panic {
+				panic("boom")
+			}
 			return nil, route.err
 		})
 	}
@@ -68,12 +80,12 @@ func serve(t *testing.T, h http.Handler, method, path, body string) (*httptest.R
 func TestPublicError(t *testing.T) {
 	defaultLog := captureLogs(t)
 	h, logs := newErrorRouter(t,
-		errorRoute{"/plain", fmt.Errorf("load: %w", errors.New("secret text"))},
-		errorRoute{"/bad-gateway", huma.Error502BadGateway("could not generate the project, please try again", errors.New("secret text"))},
-		errorRoute{"/gone", fmt.Errorf("a: %w", fmt.Errorf("b: %w", apierrors.Gone("invitation is expired")))},
-		errorRoute{"/conflict", fmt.Errorf("create team: %w", &pgconn.PgError{Code: "23505", ConstraintName: "teams_slug_key"})},
-		errorRoute{"/lock", fmt.Errorf("lock customer: %w", &pgconn.PgError{Code: "55P03"})},
-		errorRoute{"/bad-db", huma.Error400BadRequest("bad", &pgconn.PgError{Message: "secret_table"})},
+		errorRoute{path: "/plain", err: fmt.Errorf("load: %w", errors.New("secret text"))},
+		errorRoute{path: "/bad-gateway", err: huma.Error502BadGateway("could not generate the project, please try again", errors.New("secret text"))},
+		errorRoute{path: "/gone", err: fmt.Errorf("a: %w", fmt.Errorf("b: %w", apierrors.Gone("invitation is expired")))},
+		errorRoute{path: "/conflict", err: fmt.Errorf("create team: %w", &pgconn.PgError{Code: "23505", ConstraintName: "teams_slug_key"})},
+		errorRoute{path: "/lock", err: fmt.Errorf("lock customer: %w", &pgconn.PgError{Code: "55P03"})},
+		errorRoute{path: "/bad-db", err: huma.Error400BadRequest("bad", &pgconn.PgError{Message: "secret_table"})},
 	)
 
 	t.Run("plain error", func(t *testing.T) {
@@ -133,6 +145,58 @@ func TestHumaError_HidesServerErrors(t *testing.T) {
 	assert.NotContains(t, string(body), "errors")
 	assert.NotContains(t, string(body), "secret text")
 	assert.Contains(t, logs.String(), "secret text", "the log must keep the cause")
+}
+
+// logLines returns the lines of logs that carry the request ID of a response.
+func logLines(t *testing.T, logs *bytes.Buffer, body map[string]any) []string {
+	t.Helper()
+	detail, _ := body["detail"].(string)
+	var lines []string
+	for line := range strings.Lines(logs.String()) {
+		if id, ok := strings.CutPrefix(detail, "Something went wrong. Request ID: "); ok && !strings.Contains(line, id) {
+			continue
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+func TestRequestLog_ServerErrorOnce(t *testing.T) {
+	defaultLog := captureLogs(t)
+	h, logs := newErrorRouter(t, errorRoute{path: "/fail", err: fmt.Errorf("load team: %w", errors.New("connection reset"))})
+	_, body := serve(t, h, http.MethodGet, "/fail", "")
+	lines := logLines(t, logs, body)
+	require.Len(t, lines, 1, logs.String())
+	assert.Contains(t, lines[0], "level=ERROR")
+	assert.Contains(t, lines[0], "load team: connection reset")
+	assert.Equal(t, 1, strings.Count(logs.String(), "\n"), logs.String())
+	assert.Empty(t, defaultLog.String())
+}
+
+func TestRequestLog_ClientErrorOnce(t *testing.T) {
+	defaultLog := captureLogs(t)
+	h, logs := newErrorRouter(t, errorRoute{path: "/missing", err: apierrors.NotFound("team not found")})
+	w, _ := serve(t, h, http.MethodGet, "/missing", "")
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Equal(t, 1, strings.Count(logs.String(), "\n"), logs.String())
+	assert.Contains(t, logs.String(), "level=WARN")
+	assert.Contains(t, logs.String(), "team not found")
+	assert.Empty(t, defaultLog.String())
+}
+
+func TestRequestLog_PanicOnce(t *testing.T) {
+	defaultLog := captureLogs(t)
+	h, logs := newErrorRouter(t, errorRoute{path: "/panic", panic: true})
+	w, body := serve(t, h, http.MethodGet, "/panic", "")
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.True(t, strings.HasPrefix(body["detail"].(string), "Something went wrong. Request ID: "), body["detail"])
+	lines := logLines(t, logs, body)
+	require.Len(t, lines, 1, logs.String())
+	assert.Equal(t, 1, strings.Count(logs.String(), "\n"), logs.String())
+	assert.Contains(t, lines[0], "level=ERROR")
+	assert.Contains(t, lines[0], "boom")
+	assert.Contains(t, lines[0], "goroutine", "the line must have the stack")
+	assert.Empty(t, defaultLog.String())
 }
 
 func captureLogs(t *testing.T) *bytes.Buffer {

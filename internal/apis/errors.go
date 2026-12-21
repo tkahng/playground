@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/go-chi/httplog/v3"
 	appHttp "github.com/tkahng/playground/internal/tools/http"
 )
 
@@ -32,4 +33,16 @@ func init() {
 		status, msg, errs = appHttp.PublicError(ctx.Context(), status, msg, errs)
 		return newError(status, msg, errs...)
 	}
+}
+
+// LogReturnedError is a huma transformer that puts an error a handler returned with its
+// own status, such as an apierrors.AppError, on the request's log line. Errors made by
+// huma.NewError and NewErrorWithContext are attached there already.
+func LogReturnedError(ctx huma.Context, status string, v any) (any, error) {
+	if err, ok := v.(error); ok {
+		if _, made := v.(*huma.ErrorModel); !made {
+			httplog.SetError(ctx.Context(), err)
+		}
+	}
+	return v, nil
 }

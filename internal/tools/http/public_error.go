@@ -13,7 +13,8 @@ import (
 	"github.com/tkahng/playground/internal/database"
 )
 
-// plainErrorMessage is the message huma gives an error that has no status.
+// plainErrorMessage is the message huma gives an error that has no status. A 5xx with
+// it, or with no message, gets one that names the request instead.
 const plainErrorMessage = "unexpected error occurred"
 
 // PublicError decides what a client sees for an error response. For a 5xx it attaches
@@ -33,7 +34,7 @@ func PublicError(ctx context.Context, status int, msg string, errs []error) (int
 	}
 	httplog.SetError(ctx, errors.Join(errs...))
 	if status >= http.StatusInternalServerError {
-		if msg == plainErrorMessage {
+		if msg == "" || msg == plainErrorMessage {
 			msg = "Something went wrong. Request ID: " + chimiddleware.GetReqID(ctx)
 		}
 		return status, msg, nil

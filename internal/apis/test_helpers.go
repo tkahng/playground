@@ -66,6 +66,7 @@ func NewHumaApi(tb testing.TB, app core.App, configs ...huma.Config) (chi.Router
 				"json":             huma.DefaultJSONFormat,
 			},
 			DefaultFormat: "application/json",
+			Transformers:  []huma.Transformer{LogReturnedError},
 		})
 	}
 	r := chi.NewMux()
