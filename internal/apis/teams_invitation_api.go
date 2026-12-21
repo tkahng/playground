@@ -161,7 +161,7 @@ type TeamInvitation struct {
 	InviterMemberID uuid.UUID            `db:"inviter_member_id" json:"inviter_member_id"`
 	Email           string               `db:"email" json:"email"`
 	Role            TeamMemberRole       `db:"role" json:"role"`
-	Token           string               `db:"token" json:"token"`
+	Token           string               `db:"token" json:"token,omitempty" required:"false" doc:"Only sent to the invited person"`
 	Status          TeamInvitationStatus `db:"status" json:"status" enum:"pending,accepted,declined,cancelled"`
 	ExpiresAt       time.Time            `db:"expires_at" json:"expires_at"`
 	CreatedAt       time.Time            `db:"created_at" json:"created_at"`
@@ -214,7 +214,7 @@ func (api *Api) FindInvitations(ctx context.Context, input *FindInvitationsInput
 	if err != nil {
 		return nil, err
 	}
-	// Only the invited person gets the token.
+	// Only the invited person gets the token. An empty token is left out.
 	for _, invitation := range invitations {
 		invitation.Token = ""
 	}

@@ -96,6 +96,7 @@ func TestApi_FindInvitations_ByRole(t *testing.T) {
 		require.Equal(t, http.StatusOK, res.Code, res.Body.String())
 		assert.Contains(t, res.Body.String(), invitation.Email)
 		assert.NotContains(t, res.Body.String(), invitation.Token)
+		assert.NotContains(t, res.Body.String(), `"token"`)
 
 		for _, role := range []models.TeamMemberRole{models.TeamMemberRoleMember, models.TeamMemberRoleGuest} {
 			email := string(role) + "@example.com"
@@ -136,7 +137,11 @@ func TestApi_SSETicket_OnlyOpensNotificationStream(t *testing.T) {
 		owner.Member.Active = false
 		_, err := testApi.App.Adapter().TeamMember().UpdateTeamMember(t.Context(), &owner.Member)
 		require.NoError(t, err)
-		res := testApi.TestApi.Get(fmt.Sprintf("/team-members/%s/sse?ticket=%s", owner.Member.ID, ticket))
+		player := core.MustCreatePlayerWithOptions(t, testApi.App, core.WithPlayerRegistered(true))
+		res := testApi.TestApi.Get(fmt.Sprintf("/players/%s/sse?ticket=%s", player.ID, ticket))
+		assert.Equal(t, http.StatusUnauthorized, res.Code, "a team ticket must not open a player stream: %s", res.Body.String())
+
+		res = testApi.TestApi.Get(fmt.Sprintf("/team-members/%s/sse?ticket=%s", owner.Member.ID, ticket))
 		assert.Equal(t, http.StatusForbidden, res.Code, res.Body.String())
 	})
 }
