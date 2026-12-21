@@ -3,9 +3,11 @@ package http
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 
+	"github.com/danielgtaylor/huma/v2"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/httplog/v3"
 	"github.com/jackc/pgx/v5"
@@ -32,7 +34,7 @@ func PublicError(ctx context.Context, status int, msg string, errs []error) (int
 			}
 		}
 	}
-	httplog.SetError(ctx, errors.Join(errs...))
+	httplog.SetError(ctx, LogError(errs))
 	if status >= http.StatusInternalServerError {
 		if msg == "" || msg == plainErrorMessage {
 			msg = "Something went wrong. Request ID: " + chimiddleware.GetReqID(ctx)
@@ -60,4 +62,33 @@ func withoutDatabaseErrors(errs []error) []error {
 		}
 	}
 	return public
+}
+
+// LogError joins errs for a log line. huma's field errors carry the value that was
+// sent, which can be a password, so only their message and location are kept.
+func LogError(errs []error) error {
+	logged := make([]error, 0, len(errs))
+	for _, err := range errs {
+		var humaDetail huma.ErrorDetailer
+		var detail ErrorDetailer
+		switch {
+		case err == nil:
+		case errors.As(err, &humaDetail):
+			d := humaDetail.ErrorDetail()
+			logged = append(logged, withoutValue(d.Message, d.Location))
+		case errors.As(err, &detail):
+			d := detail.ErrorDetail()
+			logged = append(logged, withoutValue(d.Message, d.Location))
+		default:
+			logged = append(logged, err)
+		}
+	}
+	return errors.Join(logged...)
+}
+
+func withoutValue(message, location string) error {
+	if location == "" {
+		return errors.New(message)
+	}
+	return fmt.Errorf("%s (%s)", message, location)
 }

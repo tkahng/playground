@@ -195,6 +195,18 @@ func TestRequestLog_ClientErrorKeepsCause(t *testing.T) {
 	assert.Contains(t, logs.String(), "cause text", "the log must keep the cause")
 }
 
+// huma's field errors carry the value that was sent, such as a password.
+func TestRequestLog_ValidationKeepsValuesOut(t *testing.T) {
+	h, logs := newErrorRouter(t)
+	w, body := serve(t, h, http.MethodPost, "/body", `{"name":"pw"}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	require.Contains(t, body, "errors")
+	assert.Equal(t, 1, strings.Count(logs.String(), "\n"), logs.String())
+	assert.Contains(t, logs.String(), "expected length >= 3")
+	assert.Contains(t, logs.String(), "body.name")
+	assert.NotContains(t, logs.String(), ": pw", "the log must not have the value sent")
+}
+
 func TestRequestLog_PanicOnce(t *testing.T) {
 	defaultLog := captureLogs(t)
 	h, logs := newErrorRouter(t, errorRoute{path: "/panic", panic: true})
