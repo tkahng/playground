@@ -2,12 +2,14 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
 
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/models"
@@ -484,13 +486,15 @@ func TeamCanDelete(app core.App) HTTPMiddlewareFunc {
 				appHttp.WriteErr(w, r, http.StatusForbidden, "missing team membership", nil)
 				return
 			}
+			// The checker reports a subscription as a business error.
 			can, err := app.Checker().TeamCannotHaveValidSubscription(rawCtx, teamInfo.Team.ID)
-			if err != nil {
+			var appErr *apierrors.AppError
+			if err != nil && !errors.As(err, &appErr) {
 				appHttp.WriteErr(w, r, http.StatusInternalServerError, "error checking if team can be deleted", err)
 				return
 			}
 			if !can {
-				appHttp.WriteErr(w, r, http.StatusForbidden, "you are not allowed to delete this team", nil)
+				appHttp.WriteErr(w, r, http.StatusConflict, "cancel the plan first", nil)
 				return
 			}
 			next.ServeHTTP(w, r)

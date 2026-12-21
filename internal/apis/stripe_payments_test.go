@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -142,6 +143,90 @@ func TestApi_TeamActiveSubscription_AllowsEveryMember(t *testing.T) {
 
 				assert.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
 				assert.Contains(t, resp.Body.String(), "sub_1")
+			})
+		})
+	}
+}
+
+func TestApi_Payments_ExpectedFailures(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	tests := []struct {
+		name    string
+		send    func(t *testing.T, testApi *apis.TestApi, client *services.MockPaymentClient, owner *models.TeamInfoModel) *httptest.ResponseRecorder
+		status  int
+		message string
+	}{
+		{
+			name: "checkout with an unknown price",
+			send: func(t *testing.T, testApi *apis.TestApi, client *services.MockPaymentClient, owner *models.TeamInfoModel) *httptest.ResponseRecorder {
+				return testApi.TestApi.Post(
+					fmt.Sprintf("/teams/%s/subscriptions/checkout-session", owner.Team.ID),
+					core.CreateTokenHeader(t, testApi.App, owner.User.Email),
+					apis.StripePaymentPayload{PriceID: "price_unknown"},
+				)
+			},
+			status:  http.StatusBadRequest,
+			message: "price not found or inactive",
+		},
+		{
+			name: "billing portal without a subscription",
+			send: func(t *testing.T, testApi *apis.TestApi, client *services.MockPaymentClient, owner *models.TeamInfoModel) *httptest.ResponseRecorder {
+				client.ConfigFunc = func() *conf.StripeConfig {
+					return &conf.StripeConfig{StripeAppUrl: "http://localhost"}
+				}
+				return testApi.TestApi.Post(
+					fmt.Sprintf("/teams/%s/subscriptions/billing-portals", owner.Team.ID),
+					core.CreateTokenHeader(t, testApi.App, owner.User.Email),
+				)
+			},
+			status:  http.StatusBadRequest,
+			message: "subscribe to a plan first",
+		},
+		{
+			name: "checkout session without a subscription",
+			send: func(t *testing.T, testApi *apis.TestApi, client *services.MockPaymentClient, owner *models.TeamInfoModel) *httptest.ResponseRecorder {
+				client.FindCheckoutSessionByStripeIdFunc = func(string) (*stripe.CheckoutSession, error) {
+					return &stripe.CheckoutSession{ID: "cs_points"}, nil
+				}
+				return testApi.TestApi.Get("/subscriptions/checkout-session/cs_points", core.CreateTokenHeader(t, testApi.App, owner.User.Email))
+			},
+			status:  http.StatusNotFound,
+			message: "subscription not found",
+		},
+		{
+			name: "checkout session whose subscription is not stored yet",
+			send: func(t *testing.T, testApi *apis.TestApi, client *services.MockPaymentClient, owner *models.TeamInfoModel) *httptest.ResponseRecorder {
+				client.FindCheckoutSessionByStripeIdFunc = func(string) (*stripe.CheckoutSession, error) {
+					return &stripe.CheckoutSession{ID: "cs_new", Subscription: &stripe.Subscription{ID: "sub_unsynced"}}, nil
+				}
+				return testApi.TestApi.Get("/subscriptions/checkout-session/cs_new", core.CreateTokenHeader(t, testApi.App, owner.User.Email))
+			},
+			status:  http.StatusNotFound,
+			message: "checkout session not found",
+		},
+		{
+			name: "delete a team that has a plan",
+			send: func(t *testing.T, testApi *apis.TestApi, client *services.MockPaymentClient, owner *models.TeamInfoModel) *httptest.ResponseRecorder {
+				CreateTeamSubscription(t, testApi.App, owner)
+				return testApi.TestApi.Delete(fmt.Sprintf("/teams/%s", owner.Team.ID), core.CreateTokenHeader(t, testApi.App, owner.User.Email))
+			},
+			status:  http.StatusConflict,
+			message: "cancel the plan first",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+				testApi := apis.SetupApi(t, ctx, db)
+				core.CreateProductsAndPrices(t, testApi.App)
+				client := core.ExtractTestPaymentClient(t, testApi.App)
+				owner := CreateTeamAndOwner(t, testApi.App)
+
+				resp := tt.send(t, testApi, client, owner)
+
+				assert.Equal(t, tt.status, resp.Code, resp.Body.String())
+				assert.Contains(t, resp.Body.String(), tt.message)
 			})
 		})
 	}
