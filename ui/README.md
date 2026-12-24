@@ -1,54 +1,60 @@
-# React + TypeScript + Vite
+# Playground UI
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The web app for Playground: a React single-page app that talks to the Go API in this repository. The production build is embedded in the Go binary, which serves it.
 
-Currently, two official plugins are available:
+## Built with
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- [React 19](https://react.dev), TypeScript and [Vite](https://vite.dev)
+- [TanStack Router](https://tanstack.com/router) for file-based routes, [Query](https://tanstack.com/query) for server data and [Table](https://tanstack.com/table) for lists
+- [openapi-fetch](https://openapi-ts.dev/openapi-fetch/), with types generated from the API
+- [Tailwind CSS 4](https://tailwindcss.com) and [shadcn/ui](https://ui.shadcn.com) components
+- [React Hook Form](https://react-hook-form.com) and [Zod](https://zod.dev) for forms
+- [dnd kit](https://dndkit.com) for the task board
+- [Vitest](https://vitest.dev) and [Testing Library](https://testing-library.com) for tests
 
-## Expanding the ESLint configuration
+## What's in the app
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+| Area | Address | Who can see it |
+|---|---|---|
+| Landing pages, pricing, blog and game intro | `/`, `/pricing`, `/blog`, `/rock-paper-scissors` | Everyone |
+| Sign-up, sign-in and password reset | `/signup`, `/signin`, `/forgot-password` | Everyone |
+| Account: teams, invitations, friends, games, points and settings | `/account` | Signed-in users |
+| Teams: projects, task boards, members, billing and notifications | `/teams/<team>` | Team members |
+| Admin: users, roles, permissions, products, subscriptions, jobs, blog and media | `/admin` | Admins |
 
-```js
-export default tseslint.config({
-  extends: [
-    // Remove ...tseslint.configs.recommended and replace with this
-    ...tseslint.configs.recommendedTypeChecked,
-    // Alternatively, use this for stricter rules
-    ...tseslint.configs.strictTypeChecked,
-    // Optionally, add this for stylistic rules
-    ...tseslint.configs.stylisticTypeChecked,
-  ],
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+## Folders
+
+| Path in `src/` | What it holds |
+|---|---|
+| `routes/` | One file per address. Folders starting with `_`, such as `_authenticated`, add a layout or a check without changing the address. |
+| `pages/` | The page contents that routes show |
+| `layouts/` | Shared page frames, such as the team and admin dashboards |
+| `components/` | Shared components. `components/ui/` holds the shadcn/ui ones. |
+| `lib/` | API calls (`api.ts` and the `*-queries` files), the API client and helpers |
+| `hooks/`, `context/` | Shared state, such as the signed-in user and the current team |
+| `test/` | Test setup and helpers |
+
+Two files are generated, so don't edit them by hand: `schema.d.ts` from the API, and `routeTree.gen.ts` from the files in `routes/`.
+
+## Develop
+
+Start the backend first; see the [main README](../README.md#quick-start). Then, in this folder:
+
+```sh
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+The dev server runs on port 5173 and sends `/api` requests to the backend on port 8080.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the dev server |
+| `npm run build` | Checks types and builds into `dist/` |
+| `npm test` | Runs the tests once |
+| `npm run test:watch` | Runs the tests again on each change |
+| `npm run lint` | Runs ESLint |
+| `npm run generate:schema` | Updates `schema.d.ts` from the running backend |
+| `npm run ui:add <name>` | Adds a shadcn/ui component |
 
-export default tseslint.config({
-  plugins: {
-    // Add the react-x and react-dom plugins
-    'react-x': reactX,
-    'react-dom': reactDom,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended typescript rules
-    ...reactX.configs['recommended-typescript'].rules,
-    ...reactDom.configs.recommended.rules,
-  },
-})
-```
+After changing an API route, run `generate:schema` and use the generated types instead of writing your own. To find type errors, use `npm run build`: `tsc --noEmit` alone checks no files here.
