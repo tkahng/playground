@@ -21,11 +21,18 @@ beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
 });
 
-it("finds a team by part of its name", async () => {
+it("finds a team by its name, not by its ID", async () => {
   vi.mocked(getUserTeamMembers).mockResolvedValue({
     data: [
-      { id: "member-1", team: { id: "team-1", name: "Acme", slug: "acme" } },
-      { id: "member-2", team: { id: "team-2", name: "Globex", slug: "globex" } },
+      {
+        // Contains a, c and e in that order, which is enough for a match.
+        id: "01a2aba6-2f73-7c64-8e34-547d7cf7ccd3",
+        team: { id: "team-1", name: "Globex", slug: "globex" },
+      },
+      {
+        id: "01921114-2073-7764-9091-911311433734",
+        team: { id: "team-2", name: "Ace Labs", slug: "ace-labs" },
+      },
     ],
     meta: { total: 2 },
   } as never);
@@ -38,11 +45,11 @@ it("finds a team by part of its name", async () => {
 
   await user.click(await screen.findByRole("button", { name: "Subscribe" }));
   await user.click(await screen.findByRole("combobox"));
-  expect(await screen.findByRole("option", { name: "Acme" })).toBeVisible();
-  await user.type(screen.getByPlaceholderText("Search teams..."), "glob");
-
   expect(await screen.findByRole("option", { name: "Globex" })).toBeVisible();
+  await user.type(screen.getByPlaceholderText("Search teams..."), "ace");
+
+  expect(await screen.findByRole("option", { name: "Ace Labs" })).toBeVisible();
   expect(
-    screen.queryByRole("option", { name: "Acme" }),
+    screen.queryByRole("option", { name: "Globex" }),
   ).not.toBeInTheDocument();
 });

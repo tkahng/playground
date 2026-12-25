@@ -209,6 +209,7 @@ describe("TeamDashboard", () => {
           projectId: "p-1",
         }),
       );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
 
     it("doesn't open the project from a click in the delete dialog", async () => {

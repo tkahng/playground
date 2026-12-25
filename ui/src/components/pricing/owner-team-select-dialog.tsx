@@ -32,6 +32,7 @@ import { useDialog } from "@/hooks/use-dialog";
 import { useUserTeamMembers } from "@/hooks/use-user-team-members";
 import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { defaultFilter } from "cmdk";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { JSX, PropsWithChildren, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -124,7 +125,12 @@ export function OwnerTeamSelectDialog({
                           className={cn("z-50 w-[200px] p-0")}
                           style={{ pointerEvents: "auto" }}
                         >
-                          <Command>
+                          {/* Search the name only: the value is an ID */}
+                          <Command
+                            filter={(_id, search, keywords) =>
+                              defaultFilter(keywords?.join(" ") ?? "", search)
+                            }
+                          >
                             <CommandInput
                               placeholder="Search teams..."
                               className="h-9"
