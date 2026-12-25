@@ -50,10 +50,6 @@ func (c *DBConfig) GetDatabaseURL() string {
 	return url
 }
 
-type ResendConfig struct {
-	ResendApiKey string `env:"RESEND_API_KEY" required:"false"`
-}
-
 type SmtpConfig struct {
 	Host      string `env:"SMTP_HOST" envDefault:""`
 	Port      string `env:"SMTP_PORT" envDefault:""`
@@ -134,7 +130,6 @@ type EnvConfig struct {
 	Db DBConfig
 	JobsConfig
 	AppConfig
-	ResendConfig
 	OAuth2Config
 	StripeConfig
 	StorageConfig
