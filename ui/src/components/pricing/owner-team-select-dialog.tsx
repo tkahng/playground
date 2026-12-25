@@ -126,11 +126,11 @@ export function OwnerTeamSelectDialog({
                         >
                           <Command>
                             <CommandInput
-                              placeholder="Search assignee..."
+                              placeholder="Search teams..."
                               className="h-9"
                             />
                             <CommandList>
-                              <CommandEmpty>No assignee found.</CommandEmpty>
+                              <CommandEmpty>No team found.</CommandEmpty>
                               <CommandGroup>
                                 {teamsData?.data?.map((te) => (
                                   <CommandItem
@@ -161,7 +161,7 @@ export function OwnerTeamSelectDialog({
                         </PopoverContentNoPortal>
                       </Popover>
                       <FormDescription>
-                        This is the language that will be used in the dashboard.
+                        The plan will apply to this team.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

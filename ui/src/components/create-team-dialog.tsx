@@ -53,9 +53,9 @@ export function CreateTeamDialog({
         name: values.name,
       });
     },
-    onSuccess: async (data) => {
-      await queryClient.invalidateQueries({
-        queryKey: ["user-teams-list"],
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({
+        queryKey: [{ key: "get-user-team-members" }],
       });
       setDialogOpen(false);
       setTeam(data);

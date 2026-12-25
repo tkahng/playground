@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/test-utils";
@@ -209,6 +209,37 @@ describe("TeamDashboard", () => {
           projectId: "p-1",
         }),
       );
+    });
+
+    it("doesn't open the project from a click in the delete dialog", async () => {
+      mockProjects(projects);
+      const user = userEvent.setup();
+      renderDashboard();
+
+      await user.click(await screen.findByRole("button", { name: "Open menu" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+      const text = await screen.findByText("This action cannot be undone.");
+      const linkClicked = vi.fn();
+      // The router follows a link by cancelling the browser's own navigation.
+      window.addEventListener("click", (e) => linkClicked(e.defaultPrevented), {
+        once: true,
+      });
+      await user.click(text);
+
+      expect(linkClicked).toHaveBeenCalledWith(false);
+    });
+
+    it("lets an owner open the invitation dialog", async () => {
+      mockProjects(projects);
+      const user = userEvent.setup();
+      renderDashboard();
+
+      await user.click(
+        await screen.findByRole("button", { name: "Invite Member" }),
+      );
+
+      const dialog = await screen.findByRole("dialog", { name: "Invite Member" });
+      expect(within(dialog).getByLabelText("Email")).toBeInTheDocument();
     });
   });
 });

@@ -390,7 +390,7 @@ export default function TaskEdit() {
                           </PopoverContent>
                         </Popover>
                         <FormDescription>
-                          This is the language that will be used in the dashboard.
+                          The team member who will work on this task.
                         </FormDescription>
                         <FormMessage />
                       </FormItem>

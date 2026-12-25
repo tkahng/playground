@@ -116,24 +116,24 @@ export default function PointsSettingsPage() {
                   key={price.id}
                   className={`border-2 rounded-xl p-6 text-center flex flex-col items-center gap-2 ${
                     isPopular
-                      ? "border-indigo-500 bg-indigo-50"
+                      ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950"
                       : "border-border"
                   }`}
                 >
                   <div
                     className={`text-xs font-semibold uppercase tracking-wide ${
-                      isPopular ? "text-indigo-600" : "text-muted-foreground"
+                      isPopular
+                        ? "text-indigo-600 dark:text-indigo-300"
+                        : "text-muted-foreground"
                     }`}
                   >
-                    {isPopular && (
-                      <span className="bg-indigo-100 text-indigo-600 rounded px-1.5 py-0.5 mr-1">
-                        POPULAR
-                      </span>
-                    )}
                     {label}
                   </div>
                   <div className="text-3xl font-extrabold">
-                    ${((price.unit_amount ?? 0) / 100).toFixed(0)}
+                    {new Intl.NumberFormat("en-US", {
+                      style: "currency",
+                      currency: price.currency,
+                    }).format((price.unit_amount ?? 0) / 100)}
                   </div>
                   {pointsAmount != null && (
                     <div className="text-muted-foreground text-sm">
