@@ -9,6 +9,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	humasse "github.com/danielgtaylor/huma/v2/sse"
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/middleware"
 	"github.com/tkahng/playground/internal/middleware/humamiddleware"
@@ -272,6 +273,10 @@ func (api *Api) ReadTeamMembersNotificationsBind(aapi huma.API) {
 			})
 			if err != nil {
 				return nil, err
+			}
+			// A notification of someone else is reported as missing.
+			if notification == nil {
+				return nil, apierrors.NotFound("notification not found")
 			}
 			now := time.Now()
 			notification.ReadAt = &now
