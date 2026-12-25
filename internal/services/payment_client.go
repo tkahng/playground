@@ -209,7 +209,11 @@ func (c *StripeClient) CreateCheckoutSession(customerId, priceId string, quantit
 // CreatePointsCheckoutSession creates a Stripe Checkout session in "payment" mode for a one-time points purchase.
 // userID and pointsAmount are stored in the session metadata for webhook fulfillment.
 func (c *StripeClient) CreatePointsCheckoutSession(customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
-	sessionParams := &stripe.CheckoutSessionParams{
+	return session.New(pointsCheckoutParams(c.config.StripeAppUrl, customerID, userID, pointsAmount, priceID))
+}
+
+func pointsCheckoutParams(appURL, customerID, userID string, pointsAmount int64, priceID string) *stripe.CheckoutSessionParams {
+	return &stripe.CheckoutSessionParams{
 		Customer:                  stripe.String(customerID),
 		AllowedPaymentMethodTypes: stripe.StringSlice([]string{string(stripe.PaymentMethodTypeCard)}),
 		Mode:                      stripe.String(string(stripe.CheckoutSessionModePayment)),
@@ -224,10 +228,9 @@ func (c *StripeClient) CreatePointsCheckoutSession(customerID, userID string, po
 			"user_id":       userID,
 			"points_amount": fmt.Sprintf("%d", pointsAmount),
 		},
-		SuccessURL: stripe.String(c.config.StripeAppUrl + "/payment/points-success?sessionId={CHECKOUT_SESSION_ID}"),
-		CancelURL:  stripe.String(c.config.StripeAppUrl + "/payment/cancel"),
+		SuccessURL: stripe.String(appURL + "/payment/points-success?sessionId={CHECKOUT_SESSION_ID}"),
+		CancelURL:  stripe.String(appURL + "/account/settings/points"),
 	}
-	return session.New(sessionParams)
 }
 
 func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error) {

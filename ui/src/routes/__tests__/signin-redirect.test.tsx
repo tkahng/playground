@@ -38,7 +38,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(path: string) {
+async function open(path: string, target = "/signin") {
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
@@ -54,7 +54,7 @@ async function open(path: string) {
     </Providers>,
   );
   await waitFor(() => expect(router.state.status).toBe("idle"));
-  await waitFor(() => expect(router.state.location.pathname).toBe("/signin"));
+  await waitFor(() => expect(router.state.location.pathname).toBe(target));
   return router.state.location.search;
 }
 
@@ -73,5 +73,15 @@ describe("redirect to sign in", () => {
     // Still signed in, so the admin layout did the redirect.
     expect(localStorage.getItem("currentUser")).not.toBe("null");
     expect(localStorage.getItem("currentUser")).not.toBeNull();
+  });
+
+  it("sends a signed-out person from an invitation to sign up", async () => {
+    vi.spyOn(client, "GET").mockResolvedValue({
+      data: { email: "new@example.com", team: { name: "A", slug: "a" } },
+    } as never);
+    expect(await open("/team-invitation?token=abc", "/signup")).toEqual({
+      redirect_to: "/team-invitation?token=abc",
+      email: "new@example.com",
+    });
   });
 });

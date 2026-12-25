@@ -162,9 +162,8 @@ export default function PricingTeam({ products, subscription }: Props) {
                       <Link
                         to="/signin"
                         search={{
-                          redirect_to: encodeURIComponent(
+                          redirect_to:
                             window.location.pathname + window.location.search,
-                          ),
                         }}
                       >
                         Subscribe

@@ -34,3 +34,28 @@ it.each([
     );
   },
 );
+
+it.each([
+  { redirectTo: "/teams/a?tab=b", want: "/teams/a?tab=b" },
+  { redirectTo: encodeURIComponent("/pricing"), want: "/pricing" },
+  { redirectTo: null, want: undefined },
+])(
+  "sends the page to return to as a full address: $redirectTo",
+  async ({ redirectTo, want }) => {
+    vi.mocked(getAuthUrl).mockRejectedValue(new ApiError("stop here"));
+    render(
+      <ProviderConnectionForm
+        type="Login"
+        providerName="google"
+        redirectTo={redirectTo}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button"));
+
+    expect(getAuthUrl).toHaveBeenLastCalledWith({
+      provider: "google",
+      redirect: want && window.location.origin + want,
+      email: undefined,
+    });
+  },
+);
