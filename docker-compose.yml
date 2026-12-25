@@ -1,47 +1,55 @@
+# Runs the whole app: docker compose up -d --build --wait app
+# To work on the code, use docker-compose.dev.yml instead.
+name: playground
+
 services:
-  traefik:
-    image: traefik:v3
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    command:
-      - "--api.insecure=true"
-      - "--entrypoints.web.address=:4000"
-      - "--log.level=DEBUG"
-      - "--providers.file.directory=/etc/traefik/dynamic"
-      - "--providers.file.watch=true"
-      - "--entrypoints.web.forwardedHeaders.insecure=true"
-      - "--experimental.plugins.cloudflarewarp.modulename=github.com/BetterCorp/cloudflarewarp"
-      - "--experimental.plugins.cloudflarewarp.version=v1.3.3"
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
     ports:
-      - "4000:4000"
-      - "8081:8080"
-    volumes:
-      - ./traefik/dynamic:/etc/traefik/dynamic
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    environment:
+      - APP_URL=http://localhost:8080
+      - DATABASE_HOST=db
+      - DATABASE_PORT=5432
+      - STORAGE_ENDPOINT_URL=http://minio:9000
+    healthcheck:
+      # Healthy once the migrations are done and the server answers.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/actuator/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   db:
     image: tkahng/postgres:18
-    container_name: database
-    platform: linux/arm64
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres-data:/var/lib/postgresql
     environment:
       - POSTGRES_USER=${DATABASE_USER}
       - POSTGRES_PASSWORD=${DATABASE_PASSWORD}
       - POSTGRES_DB=${DATABASE_DB}
-    networks:
-      - dokploy-network
+    healthcheck:
+      # Over TCP: during the first setup, Postgres only answers on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   minio:
     image: cgr.dev/chainguard/minio:latest-dev
-    container_name: minio
     user: root
     command: server /data --console-address ":9001"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - minio-data:/data
     environment:
@@ -52,8 +60,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-    networks:
-      - dokploy-network
 
   minio-init:
     image: cgr.dev/chainguard/minio-client:latest-dev
@@ -70,36 +76,6 @@ services:
       - STORAGE_CLIENT_ID=${STORAGE_CLIENT_ID}
       - STORAGE_CLIENT_SECRET=${STORAGE_CLIENT_SECRET}
       - STORAGE_BUCKET_NAME=${STORAGE_BUCKET_NAME}
-    networks:
-      - dokploy-network
-
-  app:
-    depends_on:
-      - db
-      - minio
-    image: playground:latest
-    build:
-      context: .
-      dockerfile: ./Dockerfile
-    ports:
-      - "8080:8080"
-    env_file:
-      - .env
-    environment:
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
-      - OTEL_SERVICE_NAME=playground
-      - STORAGE_ENDPOINT_URL=http://minio:9000
-    networks:
-      - dokploy-network
-      - observability
-
-networks:
-  dokploy-network:
-    driver: bridge
-    name: dokploy-network
-  observability:
-    external: true
-    name: observability
 
 volumes:
   postgres-data:

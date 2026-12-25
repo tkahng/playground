@@ -13,21 +13,47 @@ A demo web app for teams, with projects, games and payments. Try it at [playgrou
 
 The backend is Go with [huma](https://huma.rocks) and Postgres. The UI in `ui/` is React with Vite and TanStack, and is built into the Go binary.
 
-## Quick start
+## Run the app
 
-You need Docker, Go 1.27, Node 22, [air](https://github.com/air-verse/air) and a Stripe test account.
+You need Docker and a Stripe test account.
 
-1. Create a `.env` file. The settings are listed in [`internal/conf/config.go`](internal/conf/config.go). You need at least the `DATABASE_*`, `STORAGE_*` and `STRIPE_*` settings, and a `JWT_SECRET` of 32 characters or more.
+1. Copy the settings, then fill in `JWT_SECRET` and the Stripe keys:
+
+   ```sh
+   cp .env.example .env
+   ```
+
+2. Build and start the app:
+
+   ```sh
+   docker compose up -d --build --wait app
+   ```
+
+3. The first time, add the roles and copy your Stripe products:
+
+   ```sh
+   docker compose exec app /app seed roles
+   docker compose exec app /app stripe sync
+   docker compose exec app /app stripe role
+   ```
+
+4. Open <http://localhost:8080>.
+
+## Work on the code
+
+You also need Go 1.27, Node 22 and [air](https://github.com/air-verse/air). The backend and the UI run on your machine, so changes show up right away. Docker runs the database, the storage and Traefik, which joins the two on one address.
+
+1. In `.env`, uncomment `COMPOSE_FILE` and `APP_URL`. `docker compose` then uses `docker-compose.dev.yml`, which has its own data. It uses the same ports as the whole app, so stop one before starting the other.
 2. Start the services:
 
    ```sh
-   docker compose up -d traefik db minio minio-init
+   docker compose up -d
    ```
 
-3. Set up the database and copy your Stripe products:
+3. The first time, set up the database and copy your Stripe products:
 
    ```sh
-   make bootstrap
+   docker compose up -d --wait db && make bootstrap
    ```
 
 4. Start the backend, and the UI in a second terminal:
