@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { CreateProjectAiDialog } from "./projects/create-project-ai-dialog";
 import { CreateProjectDialog } from "./projects/create-project-dialog";
 import { ProjectCard } from "./projects/project-card";
+import { InviteTeamMemberDialog } from "./settings/invite-team-member-dialog";
 import { Separator } from "@/components/ui/separator";
 
 export default function TeamDashboard() {
@@ -134,10 +135,14 @@ export default function TeamDashboard() {
         </div>
         {canInviteMember && (
           <div className="flex items-center space-x-2">
-            <Button>
-              <UserPlus className="mr-2 h-4 w-4" />
-              Invite Member
-            </Button>
+            <InviteTeamMemberDialog
+              trigger={
+                <Button>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  Invite Member
+                </Button>
+              }
+            />
           </div>
         )}
       </div>

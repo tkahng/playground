@@ -31,7 +31,7 @@ import { GetError } from "@/lib/error";
 import { inviteTeamMember } from "@/lib/team-queries";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -41,7 +41,7 @@ const formSchema = z.object({
   role: z.enum(["member", "owner", "guest"]),
 });
 
-export function InviteTeamMemberDialog() {
+export function InviteTeamMemberDialog({ trigger }: { trigger?: ReactNode }) {
   const { user } = useAuthProvider();
   const { team } = useTeam();
   const canInviteMember = useTeamPermission("inviteMember");
@@ -88,9 +88,11 @@ export function InviteTeamMemberDialog() {
   return (
     <Dialog open={isDialogOpen} onOpenChange={setDialogOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" disabled={disabled}>
-          Invite Member
-        </Button>
+        {trigger ?? (
+          <Button variant="outline" disabled={disabled}>
+            Invite Member
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>

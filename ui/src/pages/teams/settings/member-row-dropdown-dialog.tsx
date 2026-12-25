@@ -92,6 +92,7 @@ export function MemberRowDropdownMenuDialog({
       queryClient.invalidateQueries({
         queryKey: [{ key: "team-team-members" }],
       });
+      setShowEditDialog(false);
       toast.success("Member updated successfully");
     },
     onError: (error) => {

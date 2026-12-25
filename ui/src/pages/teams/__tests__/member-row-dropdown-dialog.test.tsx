@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { expect, it, vi } from "vitest";
 import { render } from "@/test/test-utils";
 import { TeamMember, TeamMemberRole } from "@/schema.types";
@@ -13,6 +14,7 @@ vi.mock("@/lib/team-queries", () => ({
 }));
 
 import { useTeam } from "@/hooks/use-team";
+import { updateTeamMember } from "@/lib/team-queries";
 import { MemberRowDropdownMenuDialog } from "../settings/member-row-dropdown-dialog";
 
 it("drops the current member's billing access after reassigning it", async () => {
@@ -58,6 +60,33 @@ it("lets an owner edit and remove a member", async () => {
     await screen.findByRole("menuitem", { name: "Edit" }),
   ).toBeInTheDocument();
   expect(screen.getByRole("menuitem", { name: "Delete" })).toBeInTheDocument();
+});
+
+async function saveRole() {
+  mockRole("owner");
+  const user = userEvent.setup();
+  renderMenu();
+  await user.click(screen.getByRole("button", { name: "Open menu" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+  await user.click(await screen.findByRole("button", { name: "Save" }));
+}
+
+it("closes the role dialog after saving", async () => {
+  vi.mocked(updateTeamMember).mockResolvedValue(undefined as never);
+  await saveRole();
+
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+  );
+});
+
+it("keeps the role dialog open when saving fails", async () => {
+  const error = vi.spyOn(toast, "error");
+  vi.mocked(updateTeamMember).mockRejectedValue(new Error("Not saved"));
+  await saveRole();
+
+  await waitFor(() => expect(error).toHaveBeenCalled());
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
 });
 
 it.each(["member", "guest", null] as const)(

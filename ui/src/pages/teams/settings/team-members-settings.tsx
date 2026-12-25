@@ -57,14 +57,17 @@ export default function TeamMembersSettingPage() {
 
   const { data, isPending, isError, error } = useQuery({
     queryKey: [
-      "team-team-members",
-      team?.id,
-      pageIndex,
-      pageSize,
-      q,
-      sortBy,
-      sortOrder,
-      roleFilter,
+      {
+        key: "team-team-members",
+        team_id: team?.id,
+        page: pageIndex,
+        per_page: pageSize,
+        q,
+        active: true,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+        role: roleFilter,
+      },
     ],
     queryFn: async () => {
       if (!user?.tokens.access_token) {
