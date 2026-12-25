@@ -1,0 +1,40 @@
+# Services for working on the code. The backend (air) and the UI (Vite) run on
+# the host, and Traefik joins them on http://localhost:4000.
+# To make this file the default, set COMPOSE_FILE=docker-compose.dev.yml in .env.
+name: playground-dev
+
+services:
+  traefik:
+    image: traefik:v3.8.2
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command:
+      - "--api.insecure=true"
+      - "--entrypoints.web.address=:4000"
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--providers.file.watch=true"
+      - "--entrypoints.web.forwardedHeaders.insecure=true"
+    ports:
+      - "127.0.0.1:4000:4000"
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - ./traefik/dynamic:/etc/traefik/dynamic
+
+  db:
+    extends:
+      file: docker-compose.yml
+      service: db
+
+  minio:
+    extends:
+      file: docker-compose.yml
+      service: minio
+
+  minio-init:
+    extends:
+      file: docker-compose.yml
+      service: minio-init
+
+volumes:
+  postgres-data:
+  minio-data:
