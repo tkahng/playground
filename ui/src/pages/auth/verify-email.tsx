@@ -10,6 +10,7 @@ import {
 import {
   Field,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
@@ -31,7 +32,7 @@ import { toast } from "sonner";
 import z from "zod";
 
 const otpSchema = z.object({
-  otp: z.string().length(6, "OTP must be 6 digits"),
+  otp: z.string().length(6, "The code must be 6 digits"),
 });
 
 export default function VerifyEmailPage() {
@@ -115,10 +116,10 @@ export default function VerifyEmailPage() {
                 <Controller
                   name="otp"
                   control={form.control}
-                  render={({ field }) => {
+                  render={({ field, fieldState }) => {
                     return (
                       <FieldGroup>
-                        <Field>
+                        <Field data-invalid={fieldState.invalid}>
                           <FieldLabel htmlFor="otp">
                             Verification code
                           </FieldLabel>
@@ -128,6 +129,7 @@ export default function VerifyEmailPage() {
                             maxLength={6}
                             id="otp"
                             required
+                            aria-invalid={fieldState.invalid}
                             name={field.name}
                             value={field.value}
                             onChange={field.onChange}
@@ -145,6 +147,9 @@ export default function VerifyEmailPage() {
                           <FieldDescription>
                             Enter the 6-digit code sent to your email.
                           </FieldDescription>
+                          {fieldState.invalid && (
+                            <FieldError errors={[fieldState.error]} />
+                          )}
                         </Field>
                       </FieldGroup>
                     );

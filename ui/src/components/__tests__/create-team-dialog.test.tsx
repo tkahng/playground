@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render } from "@/test/test-utils";
 
@@ -8,13 +9,28 @@ vi.mock("@/hooks/use-team", () => ({
 
 vi.mock("@/lib/team-queries", () => ({
   createTeam: vi.fn(),
+  getUserTeamMembers: vi.fn(),
 }));
 
 vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
+import { useUserTeamMembers } from "@/hooks/use-user-team-members";
+import { createTeam, getUserTeamMembers } from "@/lib/team-queries";
 import { CreateTeamDialog } from "../create-team-dialog";
+
+function TeamNames() {
+  const { data } = useUserTeamMembers();
+  return data?.data.map(({ team }) => <p key={team?.id}>{team?.name}</p>);
+}
+
+function mockTeams(...names: string[]) {
+  vi.mocked(getUserTeamMembers).mockResolvedValue({
+    data: names.map((name) => ({ team: { id: name, name } })),
+    meta: { total: names.length },
+  } as never);
+}
 
 function renderDialog(props: React.ComponentProps<typeof CreateTeamDialog> = {}) {
   return render(
@@ -61,5 +77,27 @@ describe("CreateTeamDialog", () => {
       });
       expect(screen.getByRole("button", { name: /custom span trigger/i })).toBeInTheDocument();
     });
+  });
+
+  it("adds the new team to the lists on the page", async () => {
+    mockTeams("Acme");
+    vi.mocked(createTeam).mockImplementation(async () => {
+      mockTeams("Acme", "Globex");
+      return { id: "team-2", name: "Globex", slug: "globex" } as never;
+    });
+    const user = userEvent.setup();
+    render(
+      <>
+        <TeamNames />
+        <CreateTeamDialog trigger={<button>New</button>} />
+      </>,
+    );
+    expect(await screen.findByText("Acme")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "New" }));
+    await user.type(await screen.findByLabelText("Name"), "Globex");
+    await user.click(screen.getByRole("button", { name: "Create Team" }));
+
+    expect(await screen.findByText("Globex")).toBeInTheDocument();
   });
 });
