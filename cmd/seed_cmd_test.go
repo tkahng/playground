@@ -199,7 +199,8 @@ func TestSeedTeam(t *testing.T) {
 	})
 
 	t.Run("creates no team when the customer can't be created", func(t *testing.T) {
-		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		// Not WithTx: its rollback would also hide a team saved outside the command's transaction.
+		testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 			repository.CreateRolesAndPermissions(t, ctx, db, shared.KnownRoleNamesPermissionsMap)
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 
