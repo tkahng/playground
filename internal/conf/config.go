@@ -63,10 +63,19 @@ type GithubConfig struct {
 	GithubClientSecret string `env:"GITHUB_CLIENT_SECRET" envDefault:""`
 }
 
+func (c GithubConfig) GithubEnabled() bool {
+	return c.GithubClientId != "" && c.GithubClientSecret != ""
+}
+
 type GoogleConfig struct {
 	GoogleClientId     string `env:"GOOGLE_CLIENT_ID" envDefault:""`
 	GoogleClientSecret string `env:"GOOGLE_CLIENT_SECRET" envDefault:""`
 }
+
+func (c GoogleConfig) GoogleEnabled() bool {
+	return c.GoogleClientId != "" && c.GoogleClientSecret != ""
+}
+
 type OAuth2Config struct {
 	GithubConfig
 	GoogleConfig
@@ -141,6 +150,21 @@ type EnvConfig struct {
 	AiConfig
 	SmtpConfig
 	AuthOptions
+}
+
+// FeaturesOff names the optional features whose settings are missing or incomplete.
+func (c *EnvConfig) FeaturesOff() []string {
+	var off []string
+	if !c.AiEnabled() {
+		off = append(off, "AI")
+	}
+	if !c.GithubEnabled() {
+		off = append(off, "GitHub sign-in")
+	}
+	if !c.GoogleEnabled() {
+		off = append(off, "Google sign-in")
+	}
+	return off
 }
 
 func AppConfigGetter() *EnvConfig {

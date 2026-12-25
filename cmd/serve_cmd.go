@@ -109,6 +109,9 @@ func Run2() error {
 
 	app.RunBackgroundProcesses(firstCtx)
 
+	if off := opts.FeaturesOff(); len(off) > 0 {
+		slog.Warn("optional features are off, their settings are missing or incomplete", slog.Any("features", off))
+	}
 	slog.Info("starting server", slog.Int("port", port))
 
 	if err := httpServer.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
