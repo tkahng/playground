@@ -2,8 +2,10 @@ package cmd_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/stripe/stripe-go/v87"
 	"github.com/tkahng/playground/cmd"
 	"github.com/tkahng/playground/internal/auth"
 	"github.com/tkahng/playground/internal/conf"
@@ -174,6 +176,52 @@ func TestSeedTeam(t *testing.T) {
 			})
 			if memberCount != 1 {
 				t.Errorf("expected 1 team member for owner, got %d", memberCount)
+			}
+
+			team, err := repository.Team.GetOne(ctx, db, nil)
+			if err != nil || team == nil {
+				t.Fatalf("Team.GetOne() = %v, error = %v", team, err)
+			}
+			customer, err := app.Payment().FindCustomerByTeamId(ctx, team.ID)
+			if err != nil {
+				t.Fatalf("FindCustomerByTeamId() error = %v", err)
+			}
+			if customer == nil {
+				t.Fatal("expected the team to have a customer, got none")
+			}
+			if customer.CustomerType != models.StripeCustomerTypeTeam {
+				t.Errorf("customer type = %q, want %q", customer.CustomerType, models.StripeCustomerTypeTeam)
+			}
+			if customer.Email != email {
+				t.Errorf("customer email = %q, want %q", customer.Email, email)
+			}
+		})
+	})
+
+	t.Run("creates no team when the customer can't be created", func(t *testing.T) {
+		// Not WithTx: its rollback would also hide a team saved outside the command's transaction.
+		testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+			repository.CreateRolesAndPermissions(t, ctx, db, shared.KnownRoleNamesPermissionsMap)
+			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
+
+			const email = "owner@example.com"
+			if _, err := app.Auth().Signup(ctx, &auth.SignupInput{
+				Email:    email,
+				Password: "Password123!",
+				Verified: true,
+			}); err != nil {
+				t.Fatalf("Signup() error = %v", err)
+			}
+			wantErr := errors.New("payment provider unavailable")
+			core.ExtractTestPaymentClient(t, app).CreateCustomerFunc = func(string, *string, *map[string]string) (*stripe.Customer, error) {
+				return nil, wantErr
+			}
+
+			if err := cmd.SeedTeam(ctx, app, []string{email, "my-team"}); !errors.Is(err, wantErr) {
+				t.Fatalf("SeedTeam() error = %v, want %v", err, wantErr)
+			}
+			if count := repository.MustCountAllCtx(t, ctx, repository.Team, db, nil); count != 0 {
+				t.Errorf("expected no team, got %d", count)
 			}
 		})
 	})
