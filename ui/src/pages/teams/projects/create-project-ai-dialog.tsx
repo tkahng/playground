@@ -18,7 +18,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
@@ -103,12 +102,7 @@ export function CreateProjectAiDialog() {
     "Finalizing your project...",
   ];
 
-  const {
-    data: usageStatus,
-    isLoading,
-    isFetched,
-    failureCount,
-  } = useQuery({
+  const { data: usageStatus } = useQuery({
     queryKey: ["team-ai-usage", currentTeam?.id],
     queryFn: async () => {
       if (!user?.tokens.access_token || !currentTeam?.id)
@@ -184,8 +178,7 @@ export function CreateProjectAiDialog() {
     mutation.mutate({ input: prompt });
   };
 
-  // A failed request doesn't block the form: the server checks again.
-  const checkingUsage = isLoading && !isFetched && failureCount === 0;
+  // Until the usage has loaded, the form shows: the server checks again.
   const notAvailable = usageStatus?.enabled === false;
   const quotaExhausted = usageStatus != null && usageStatus.remaining <= 0;
 
@@ -238,13 +231,7 @@ export function CreateProjectAiDialog() {
                 </DialogDescription>
               </DialogHeader>
 
-              {checkingUsage && (
-                <div className="flex justify-center py-8">
-                  <Spinner />
-                </div>
-              )}
-
-              {!checkingUsage && !notAvailable && (
+              {!notAvailable && (
                 <div className="mt-6 space-y-4">
                   {usageStatus && (
                     <TokenUsageBar

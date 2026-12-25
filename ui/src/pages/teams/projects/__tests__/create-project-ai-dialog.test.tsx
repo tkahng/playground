@@ -1,5 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
-import { onlineManager } from "@tanstack/react-query";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/test-utils";
@@ -26,6 +25,19 @@ async function openDialog() {
   await userEvent.click(
     screen.getByRole("button", { name: "Create Project with AI" }),
   );
+}
+
+type Usage = Awaited<ReturnType<typeof teamAiUsageStatus>>;
+
+/** Keeps the usage request waiting until the returned function is called. */
+function delayedUsage() {
+  let answer!: (usage: Usage) => void;
+  vi.mocked(teamAiUsageStatus).mockReturnValue(
+    new Promise<Usage>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  return answer;
 }
 
 describe("CreateProjectAiDialog", () => {
@@ -58,12 +70,34 @@ describe("CreateProjectAiDialog", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("doesn't show the form before it knows whether AI is set up", async () => {
-    vi.mocked(teamAiUsageStatus).mockReturnValue(new Promise(() => {}));
+  it("keeps what is typed while the usage loads", async () => {
+    const answer = delayedUsage();
     await openDialog();
+    await userEvent.keyboard("My first plan");
+    expect(screen.queryByText("Daily AI tokens")).not.toBeInTheDocument();
 
-    expect(screen.getByRole("status")).toBeInTheDocument();
+    answer({ ...usage, enabled: true });
+    expect(await screen.findByText("Daily AI tokens")).toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("My first plan");
+    expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("keeps focus in the dialog when the notice replaces the form", async () => {
+    const answer = delayedUsage();
+    await openDialog();
+    await userEvent.keyboard("My first plan");
+
+    answer({ ...usage, enabled: false });
+    expect(await screen.findByText(notice)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveFocus());
+
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Close" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
   });
 
   it("shows the form when the usage can't be loaded", async () => {
@@ -74,7 +108,7 @@ describe("CreateProjectAiDialog", () => {
     expect(screen.queryByText(notice)).not.toBeInTheDocument();
   });
 
-  it("focuses the prompt once the usage has loaded, and on reopening", async () => {
+  it("focuses the prompt when it opens, and on reopening", async () => {
     vi.mocked(teamAiUsageStatus).mockResolvedValue({ ...usage, enabled: true });
     await openDialog();
     expect(await screen.findByRole("textbox")).toHaveFocus();
@@ -95,24 +129,11 @@ describe("CreateProjectAiDialog", () => {
     await screen.findByText(notice);
 
     const close = screen.getByRole("button", { name: "Close" });
+    await userEvent.tab();
     expect(close).toHaveFocus();
     await userEvent.tab();
     expect(close).toHaveFocus();
     expect(screen.getAllByRole("button")).toEqual([close]);
-  });
-
-  it("keeps the form while the usage is loaded again after a failure", async () => {
-    vi.mocked(teamAiUsageStatus).mockRejectedValueOnce(new Error("offline"));
-    await openDialog();
-    await userEvent.type(await screen.findByRole("textbox"), "My plan");
-
-    vi.mocked(teamAiUsageStatus).mockReturnValue(new Promise(() => {}));
-    act(() => {
-      onlineManager.setOnline(false);
-      onlineManager.setOnline(true);
-    });
-    await waitFor(() => expect(teamAiUsageStatus).toHaveBeenCalledTimes(2));
-    expect(screen.getByRole("textbox")).toHaveValue("My plan");
   });
 
   it.each([
