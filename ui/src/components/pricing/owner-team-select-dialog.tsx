@@ -135,6 +135,7 @@ export function OwnerTeamSelectDialog({
                                 {teamsData?.data?.map((te) => (
                                   <CommandItem
                                     value={te.id}
+                                    keywords={te.team && [te.team.name]}
                                     key={te.id}
                                     onSelect={() => {
                                       setSelectedSLug(te.team!.slug);
