@@ -103,7 +103,7 @@ export default function PointsSettingsPage() {
             </a>
           </p>
         ) : (
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {prices.map((price, index) => {
               const label = CARD_LABELS[index] ?? `Package ${index + 1}`;
               const isPopular = index === 1;
