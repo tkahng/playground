@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
+import { onlineManager } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/test-utils";
@@ -12,6 +13,8 @@ vi.mock("@/lib/api", () => ({ teamAiUsageStatus: vi.fn() }));
 vi.mock("@/lib/task-queries", () => ({ taskProjectCreateWithAi: vi.fn() }));
 
 import { teamAiUsageStatus } from "@/lib/api";
+import { ApiError } from "@/lib/error";
+import { taskProjectCreateWithAi } from "@/lib/task-queries";
 import { CreateProjectAiDialog } from "../create-project-ai-dialog";
 
 const notice =
@@ -69,5 +72,70 @@ describe("CreateProjectAiDialog", () => {
 
     expect(await screen.findByRole("textbox")).toBeEnabled();
     expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  });
+
+  it("focuses the prompt once the usage has loaded, and on reopening", async () => {
+    vi.mocked(teamAiUsageStatus).mockResolvedValue({ ...usage, enabled: true });
+    await openDialog();
+    expect(await screen.findByRole("textbox")).toHaveFocus();
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create Project with AI" }),
+    );
+    expect(await screen.findByRole("textbox")).toHaveFocus();
+  });
+
+  it("has only the Close button to focus when AI is not set up", async () => {
+    vi.mocked(teamAiUsageStatus).mockResolvedValue({ ...usage, enabled: false });
+    await openDialog();
+    await screen.findByText(notice);
+
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(close).toHaveFocus();
+    await userEvent.tab();
+    expect(close).toHaveFocus();
+    expect(screen.getAllByRole("button")).toEqual([close]);
+  });
+
+  it("keeps the form while the usage is loaded again after a failure", async () => {
+    vi.mocked(teamAiUsageStatus).mockRejectedValueOnce(new Error("offline"));
+    await openDialog();
+    await userEvent.type(await screen.findByRole("textbox"), "My plan");
+
+    vi.mocked(teamAiUsageStatus).mockReturnValue(new Promise(() => {}));
+    act(() => {
+      onlineManager.setOnline(false);
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => expect(teamAiUsageStatus).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("textbox")).toHaveValue("My plan");
+  });
+
+  it.each([
+    { error: new ApiError("Not available"), message: "Not available" },
+    {
+      error: new TypeError("Failed to fetch"),
+      message: "The AI service is temporarily unavailable. Please try again.",
+    },
+  ])("shows '$message' once when creating fails", async ({ error, message }) => {
+    vi.mocked(teamAiUsageStatus).mockResolvedValue({ ...usage, enabled: true });
+    vi.mocked(taskProjectCreateWithAi).mockRejectedValue(error);
+    await openDialog();
+    await userEvent.type(await screen.findByRole("textbox"), "My plan");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Generate Project" }),
+    );
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(
+      screen.getByRole("dialog", { name: "Something went wrong" }),
+    ).toHaveAccessibleDescription(message);
+
+    await userEvent.click(screen.getByRole("button", { name: "Edit Prompt" }));
+    expect(screen.getByRole("textbox")).toHaveValue("My plan");
+    expect(screen.getByRole("textbox")).toHaveFocus();
   });
 });
