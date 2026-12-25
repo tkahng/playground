@@ -26,7 +26,7 @@ You need Docker and a Stripe test account.
 2. Build and start the app:
 
    ```sh
-   docker compose up -d --build
+   docker compose up -d --build --wait app
    ```
 
 3. The first time, add the roles and copy your Stripe products:

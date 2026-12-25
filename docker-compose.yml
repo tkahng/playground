@@ -1,4 +1,4 @@
-# Runs the whole app: docker compose up --build
+# Runs the whole app: docker compose up -d --build --wait app
 # To work on the code, use docker-compose.dev.yml instead.
 name: playground
 
@@ -19,6 +19,12 @@ services:
       - DATABASE_HOST=db
       - DATABASE_PORT=5432
       - STORAGE_ENDPOINT_URL=http://minio:9000
+    healthcheck:
+      # Healthy once the migrations are done and the server answers.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/actuator/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   db:
     image: tkahng/postgres:18
