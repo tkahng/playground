@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/go-ozzo/ozzo-validation/v4/is"
 	"github.com/spf13/cobra"
@@ -132,12 +133,18 @@ func SeedTeam(ctx context.Context, app core.App, args []string) error {
 	if user == nil {
 		return errors.New("user not found")
 	}
-	team, err := app.Team().CreateTeamWithOwner(ctx, teamName, user.ID)
-	if err != nil {
-		return err
-	}
-	if team == nil {
-		return errors.New("team not found")
-	}
-	return nil
+	// A team without a customer can't use checkout or the billing portal, so both are created or neither.
+	return app.Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+		teamInfo, err := app.Team().CreateTeamWithOwner(txCtx, teamName, user.ID)
+		if err != nil {
+			return err
+		}
+		if teamInfo == nil {
+			return errors.New("team not found")
+		}
+		if _, err := app.Payment().CreateTeamCustomer(txCtx, &teamInfo.Team, user); err != nil {
+			return fmt.Errorf("create team customer: %w", err)
+		}
+		return nil
+	})
 }
