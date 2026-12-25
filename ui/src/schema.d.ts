@@ -2435,7 +2435,7 @@ export interface paths {
         };
         /**
          * Team AI usage status
-         * @description Returns today's consumed tokens, the daily limit, and remaining tokens for the team.
+         * @description Returns whether AI is set up, today's consumed tokens, the daily limit, and remaining tokens for the team.
          */
         get: operations["team-ai-usage-status"];
         put?: never;
@@ -2926,6 +2926,8 @@ export interface components {
             readonly $schema?: string;
             /** Format: int64 */
             consumed: number;
+            /** @description Whether AI is set up on this server */
+            enabled: boolean;
             /** Format: int64 */
             limit: number;
             /** Format: int64 */
@@ -13935,6 +13937,15 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

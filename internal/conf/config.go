@@ -59,14 +59,23 @@ type SmtpConfig struct {
 	Enabled   bool   `env:"SMTP_ENABLED" envDefault:"false"`
 }
 type GithubConfig struct {
-	GithubClientId     string `env:"GITHUB_CLIENT_ID" required:"false"`
-	GithubClientSecret string `env:"GITHUB_CLIENT_SECRET" required:"false"`
+	GithubClientId     string `env:"GITHUB_CLIENT_ID" envDefault:""`
+	GithubClientSecret string `env:"GITHUB_CLIENT_SECRET" envDefault:""`
+}
+
+func (c GithubConfig) GithubEnabled() bool {
+	return c.GithubClientId != "" && c.GithubClientSecret != ""
 }
 
 type GoogleConfig struct {
-	GoogleClientId     string `env:"GOOGLE_CLIENT_ID" required:"false"`
-	GoogleClientSecret string `env:"GOOGLE_CLIENT_SECRET" required:"false"`
+	GoogleClientId     string `env:"GOOGLE_CLIENT_ID" envDefault:""`
+	GoogleClientSecret string `env:"GOOGLE_CLIENT_SECRET" envDefault:""`
 }
+
+func (c GoogleConfig) GoogleEnabled() bool {
+	return c.GoogleClientId != "" && c.GoogleClientSecret != ""
+}
+
 type OAuth2Config struct {
 	GithubConfig
 	GoogleConfig
@@ -81,7 +90,12 @@ type StripeConfig struct {
 }
 
 type AiConfig struct {
-	GoogleGeminiApiKey string `env:"GOOGLE_GEMINI_API_KEY" required:"true"`
+	GoogleGeminiApiKey string `env:"GOOGLE_GEMINI_API_KEY" envDefault:""`
+}
+
+// AiEnabled says whether AI is set up. Without a key the app runs, but can't use AI.
+func (c AiConfig) AiEnabled() bool {
+	return c.GoogleGeminiApiKey != ""
 }
 
 type Options struct {
@@ -136,6 +150,21 @@ type EnvConfig struct {
 	AiConfig
 	SmtpConfig
 	AuthOptions
+}
+
+// FeaturesOff names the optional features whose settings are missing or incomplete.
+func (c *EnvConfig) FeaturesOff() []string {
+	var off []string
+	if !c.AiEnabled() {
+		off = append(off, "AI")
+	}
+	if !c.GithubEnabled() {
+		off = append(off, "GitHub sign-in")
+	}
+	if !c.GoogleEnabled() {
+		off = append(off, "Google sign-in")
+	}
+	return off
 }
 
 func AppConfigGetter() *EnvConfig {

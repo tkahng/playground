@@ -9,6 +9,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/middleware"
 	"github.com/tkahng/playground/internal/middleware/humamiddleware"
@@ -273,7 +274,7 @@ func (api *Api) TeamTaskProjectCreateWithAiBind(humaApi huma.API) {
 			Summary:     "Task project create with ai",
 			Description: "Create a new task project with ai",
 			Tags:        []string{"Task"},
-			Errors:      []int{http.StatusNotFound},
+			Errors:      []int{http.StatusNotFound, http.StatusServiceUnavailable},
 			Security: []map[string][]string{{
 				shared.BearerAuthSecurityKey: {},
 			}},
@@ -293,6 +294,9 @@ func (api *Api) TeamTaskProjectCreateWithAiBind(humaApi huma.API) {
 				return nil, huma.Error401Unauthorized("no user info")
 			}
 
+			if !api.App().Config().AiEnabled() {
+				return nil, apierrors.ServiceUnavailable("AI project creation isn't available right now")
+			}
 			if err := api.App().AiUsage().CheckQuota(ctx, teamInfo.Member.TeamID); err != nil {
 				return nil, err
 			}

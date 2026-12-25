@@ -14,6 +14,7 @@ import (
 )
 
 type AiUsageStatus struct {
+	Enabled   bool  `json:"enabled" doc:"Whether AI is set up on this server"`
 	Consumed  int64 `json:"consumed"`
 	Limit     int64 `json:"limit"`
 	Remaining int64 `json:"remaining"`
@@ -31,7 +32,7 @@ func (api *Api) TeamAiUsageStatusBind(humaApi huma.API) {
 			Method:      http.MethodGet,
 			Path:        "/teams/{team-id}/ai-usage",
 			Summary:     "Team AI usage status",
-			Description: "Returns today's consumed tokens, the daily limit, and remaining tokens for the team.",
+			Description: "Returns whether AI is set up, today's consumed tokens, the daily limit, and remaining tokens for the team.",
 			Tags:        []string{"Task"},
 			Errors:      []int{http.StatusUnauthorized},
 			Security: []map[string][]string{{
@@ -70,6 +71,7 @@ func (api *Api) TeamAiUsageStatusBind(humaApi huma.API) {
 				Body AiUsageStatus
 			}{
 				Body: AiUsageStatus{
+					Enabled:   api.App().Config().AiEnabled(),
 					Consumed:  consumed,
 					Limit:     limit,
 					Remaining: remaining,

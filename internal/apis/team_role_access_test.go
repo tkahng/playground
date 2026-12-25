@@ -174,6 +174,7 @@ func TestApi_TeamRoles_CreateProjectWithAi(t *testing.T) {
 	withTeamRoles(t, func(ctx context.Context, db database.Dbx, f *teamRoleFixture) {
 		adapter, ok := f.api.App.Adapter().(*stores.StorageAdapterDecorator)
 		require.True(t, ok)
+		f.api.Cfg.GoogleGeminiApiKey = "test-key"
 		quotaChecks := 0
 		adapter.AiUsageFunc.GetDailyTokensByTeamFunc = func(context.Context, uuid.UUID, time.Time) (int64, error) {
 			quotaChecks++

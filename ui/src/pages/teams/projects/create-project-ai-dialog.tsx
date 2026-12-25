@@ -151,8 +151,10 @@ export function CreateProjectAiDialog() {
       }, 1800);
     },
     onError: (error: ApiError) => {
-      const msg = `${error.message} - ${error.detail || "The AI service is temporarily unavailable. Please try again."}`;
-      setErrorMessage(msg);
+      setErrorMessage(
+        error.detail ||
+          "The AI service is temporarily unavailable. Please try again.",
+      );
       setStep("error");
     },
   });
@@ -176,6 +178,8 @@ export function CreateProjectAiDialog() {
     mutation.mutate({ input: prompt });
   };
 
+  // Until the usage has loaded, the form shows: the server checks again.
+  const notAvailable = usageStatus?.enabled === false;
   const quotaExhausted = usageStatus != null && usageStatus.remaining <= 0;
 
   return (
@@ -188,7 +192,7 @@ export function CreateProjectAiDialog() {
       </DialogTrigger>
       <DialogContent
         className={cn(
-          "overflow-hidden transition-all duration-300",
+          "overflow-hidden outline-none transition-all duration-300",
           step === "generating" && "sm:max-w-md",
           step === "success" && "sm:max-w-md",
           step === "error" && "sm:max-w-md",
@@ -201,6 +205,7 @@ export function CreateProjectAiDialog() {
           if (step === "generating") e.preventDefault();
         }}
       >
+        {/* Only the current step has content, so focus can't reach a hidden one. */}
         {/* Input Step */}
         <div
           className={cn(
@@ -210,83 +215,89 @@ export function CreateProjectAiDialog() {
               : "grid-rows-[0fr] opacity-0 absolute",
           )}
         >
-          <div className="overflow-hidden">
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
-                  <Sparkles className="size-4 text-primary" />
-                </span>
-                Create Project with AI
-              </DialogTitle>
-              <DialogDescription>
-                Describe what you want to accomplish, and AI will generate a
-                project with tasks for you.
-              </DialogDescription>
-            </DialogHeader>
+          {step === "input" && (
+            <div className="overflow-hidden">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10">
+                    <Sparkles className="size-4 text-primary" />
+                  </span>
+                  Create Project with AI
+                </DialogTitle>
+                <DialogDescription>
+                  {notAvailable
+                    ? "AI project creation isn't available right now. You can still create a project yourself."
+                    : "Describe what you want to accomplish, and AI will generate a project with tasks for you."}
+                </DialogDescription>
+              </DialogHeader>
 
-            <div className="mt-6 space-y-4">
-              {usageStatus && (
-                <TokenUsageBar
-                  consumed={usageStatus.consumed}
-                  limit={usageStatus.limit}
-                  remaining={usageStatus.remaining}
-                />
-              )}
+              {!notAvailable && (
+                <div className="mt-6 space-y-4">
+                  {usageStatus && (
+                    <TokenUsageBar
+                      consumed={usageStatus.consumed}
+                      limit={usageStatus.limit}
+                      remaining={usageStatus.remaining}
+                    />
+                  )}
 
-              <Textarea
-                placeholder="e.g., Build a customer onboarding flow that reduces churn and improves user activation..."
-                className="min-h-30 resize-none"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                disabled={quotaExhausted}
-              />
+                  <Textarea
+                    autoFocus
+                    placeholder="e.g., Build a customer onboarding flow that reduces churn and improves user activation..."
+                    className="min-h-30 resize-none"
+                    value={prompt}
+                    onChange={(e) => setPrompt(e.target.value)}
+                    disabled={quotaExhausted}
+                  />
 
-              {quotaExhausted && (
-                <p className="text-xs text-destructive flex items-center gap-1.5">
-                  <AlertCircle className="size-3" />
-                  Daily token limit reached. Upgrade your plan or try again tomorrow.
-                </p>
-              )}
+                  {quotaExhausted && (
+                    <p className="text-xs text-destructive flex items-center gap-1.5">
+                      <AlertCircle className="size-3" />
+                      Daily token limit reached. Upgrade your plan or try again tomorrow.
+                    </p>
+                  )}
 
-              <div className="space-y-2">
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Lightbulb className="size-3" />
-                  Try one of these examples:
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {examplePrompts.map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      onClick={() => setPrompt(example)}
-                      disabled={quotaExhausted}
-                      className="rounded-full border bg-secondary/50 px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {example}
-                    </button>
-                  ))}
+                  <div className="space-y-2">
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <Lightbulb className="size-3" />
+                      Try one of these examples:
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {examplePrompts.map((example) => (
+                        <button
+                          key={example}
+                          type="button"
+                          onClick={() => setPrompt(example)}
+                          disabled={quotaExhausted}
+                          className="rounded-full border bg-secondary/50 px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          {example}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <Button
+                    onClick={handleSubmit}
+                    disabled={!prompt.trim() || mutation.isPending || quotaExhausted}
+                    className="w-full gap-2"
+                  >
+                    {mutation.isPending ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        Generate Project
+                        <ArrowRight className="size-4" />
+                      </>
+                    )}
+                  </Button>
                 </div>
-              </div>
-
-              <Button
-                onClick={handleSubmit}
-                disabled={!prompt.trim() || mutation.isPending || quotaExhausted}
-                className="w-full gap-2"
-              >
-                {mutation.isPending ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    Generate Project
-                    <ArrowRight className="size-4" />
-                  </>
-                )}
-              </Button>
+              )}
             </div>
-          </div>
+          )}
         </div>
 
         {/* Generating Step */}
@@ -298,41 +309,43 @@ export function CreateProjectAiDialog() {
               : "grid-rows-[0fr] opacity-0 absolute",
           )}
         >
-          <div className="overflow-hidden">
-            <div className="flex flex-col items-center py-8 text-center">
-              <div className="relative mb-6">
-                <div className="absolute inset-0 animate-ping rounded-full bg-primary/20" />
-                <div className="relative flex size-16 items-center justify-center rounded-full bg-primary/10">
-                  <Loader2 className="size-8 animate-spin text-primary" />
+          {step === "generating" && (
+            <div className="overflow-hidden">
+              <div className="flex flex-col items-center py-8 text-center">
+                <div className="relative mb-6">
+                  <div className="absolute inset-0 animate-ping rounded-full bg-primary/20" />
+                  <div className="relative flex size-16 items-center justify-center rounded-full bg-primary/10">
+                    <Loader2 className="size-8 animate-spin text-primary" />
+                  </div>
+                </div>
+
+                <DialogTitle className="mb-2 text-lg font-semibold">
+                  Creating Your Project
+                </DialogTitle>
+
+                <div className="mb-6 h-5">
+                  <p
+                    key={generatingPhase}
+                    className="animate-in fade-in slide-in-from-bottom-2 text-sm text-muted-foreground duration-300"
+                  >
+                    {generatingPhases[generatingPhase]}
+                  </p>
+                </div>
+
+                <div className="flex gap-1.5">
+                  {generatingPhases.map((_, index) => (
+                    <div
+                      key={index}
+                      className={cn(
+                        "h-1.5 w-8 rounded-full transition-all duration-300",
+                        index <= generatingPhase ? "bg-primary" : "bg-muted",
+                      )}
+                    />
+                  ))}
                 </div>
               </div>
-
-              <h3 className="mb-2 text-lg font-semibold">
-                Creating Your Project
-              </h3>
-
-              <div className="mb-6 h-5">
-                <p
-                  key={generatingPhase}
-                  className="animate-in fade-in slide-in-from-bottom-2 text-sm text-muted-foreground duration-300"
-                >
-                  {generatingPhases[generatingPhase]}
-                </p>
-              </div>
-
-              <div className="flex gap-1.5">
-                {generatingPhases.map((_, index) => (
-                  <div
-                    key={index}
-                    className={cn(
-                      "h-1.5 w-8 rounded-full transition-all duration-300",
-                      index <= generatingPhase ? "bg-primary" : "bg-muted",
-                    )}
-                  />
-                ))}
-              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Success Step */}
@@ -344,26 +357,30 @@ export function CreateProjectAiDialog() {
               : "grid-rows-[0fr] opacity-0 absolute",
           )}
         >
-          <div className="overflow-hidden">
-            <div className="flex flex-col items-center py-8 text-center">
-              <div className="relative mb-6">
-                <div className="absolute inset-0 animate-ping rounded-full bg-green-500/20 animation-duration-[1s]" />
-                <div className="relative flex size-16 items-center justify-center rounded-full bg-green-500/10">
-                  <CheckCircle2 className="size-8 text-green-500" />
+          {step === "success" && (
+            <div className="overflow-hidden">
+              <div className="flex flex-col items-center py-8 text-center">
+                <div className="relative mb-6">
+                  <div className="absolute inset-0 animate-ping rounded-full bg-green-500/20 animation-duration-[1s]" />
+                  <div className="relative flex size-16 items-center justify-center rounded-full bg-green-500/10">
+                    <CheckCircle2 className="size-8 text-green-500" />
+                  </div>
+                </div>
+
+                <DialogTitle className="mb-2 text-lg font-semibold">
+                  Project Created!
+                </DialogTitle>
+                <p className="mb-4 text-sm text-muted-foreground">
+                  {generatedProject?.name}
+                </p>
+
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="size-3 animate-spin" />
+                  Redirecting to your project...
                 </div>
               </div>
-
-              <h3 className="mb-2 text-lg font-semibold">Project Created!</h3>
-              <p className="mb-4 text-sm text-muted-foreground">
-                {generatedProject?.name}
-              </p>
-
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="size-3 animate-spin" />
-                Redirecting to your project...
-              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Error Step */}
@@ -375,40 +392,42 @@ export function CreateProjectAiDialog() {
               : "grid-rows-[0fr] opacity-0 absolute",
           )}
         >
-          <div className="overflow-hidden">
-            <div className="flex flex-col items-center py-8 text-center">
-              <div className="relative mb-6">
-                <div className="relative flex size-16 items-center justify-center rounded-full bg-destructive/10">
-                  <AlertCircle className="size-8 text-destructive" />
+          {step === "error" && (
+            <div className="overflow-hidden">
+              <div className="flex flex-col items-center py-8 text-center">
+                <div className="relative mb-6">
+                  <div className="relative flex size-16 items-center justify-center rounded-full bg-destructive/10">
+                    <AlertCircle className="size-8 text-destructive" />
+                  </div>
+                </div>
+
+                <DialogTitle className="mb-2 text-lg font-semibold">
+                  Something went wrong
+                </DialogTitle>
+                <DialogDescription className="mb-6 max-w-70 text-sm text-muted-foreground">
+                  {errorMessage}
+                </DialogDescription>
+
+                <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+                  <Button onClick={handleSubmit} className="gap-2">
+                    <RotateCcw className="size-4" />
+                    Try Again
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setStep("input");
+                      setErrorMessage("");
+                      setGeneratingPhase(0);
+                    }}
+                    className="bg-transparent"
+                  >
+                    Edit Prompt
+                  </Button>
                 </div>
               </div>
-
-              <h3 className="mb-2 text-lg font-semibold">
-                Something went wrong
-              </h3>
-              <p className="mb-6 max-w-70 text-sm text-muted-foreground">
-                {errorMessage}
-              </p>
-
-              <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
-                <Button onClick={handleSubmit} className="gap-2">
-                  <RotateCcw className="size-4" />
-                  Try Again
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setStep("input");
-                    setErrorMessage("");
-                    setGeneratingPhase(0);
-                  }}
-                  className="bg-transparent"
-                >
-                  Edit Prompt
-                </Button>
-              </div>
             </div>
-          </div>
+          )}
         </div>
       </DialogContent>
     </Dialog>

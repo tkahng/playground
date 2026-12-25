@@ -158,6 +158,7 @@ func TestApi_CreateProjectWithAi_HidesProviderError(t *testing.T) {
 		original := http.DefaultTransport
 		http.DefaultTransport = failingTransport{}
 		t.Cleanup(func() { http.DefaultTransport = original })
+		testApi.Cfg.GoogleGeminiApiKey = "test-key"
 
 		res := testApi.TestApi.Post(
 			fmt.Sprintf("/teams/%s/task-projects/ai", owner.Team.ID),

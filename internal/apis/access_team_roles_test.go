@@ -62,6 +62,7 @@ func subscribe(t testing.TB, env *accessEnv, f *accessTeam, _ caller) {
 
 // useUpAiQuota stops AI requests after the access check, so that none is sent.
 func useUpAiQuota(t testing.TB, env *accessEnv, f *accessTeam, _ caller) {
+	env.api.Cfg.GoogleGeminiApiKey = "test-key"
 	require.NoError(t, env.api.App.AiUsage().RecordUsage(env.ctx, env.users[asOwner].ID, f.members[asOwner].ID, f.team.Team.ID,
 		gemini.Usage{TotalTokens: services.FreeTierDailyTokenLimit}))
 }

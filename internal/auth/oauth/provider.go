@@ -26,7 +26,7 @@ type ProviderConfig interface {
 // func
 
 func OAuth2ConfigFromEnv(cfg conf.EnvConfig) {
-	if cfg.GithubClientId != "" && cfg.GithubClientSecret != "" {
+	if cfg.GithubEnabled() {
 		Providers[NameGithub] = wrapFactory(func() ProviderConfig {
 			return &GithubConfig{
 				BaseProvider{
@@ -44,7 +44,7 @@ func OAuth2ConfigFromEnv(cfg conf.EnvConfig) {
 			}
 		})
 	}
-	if cfg.GoogleClientId != "" && cfg.GoogleClientSecret != "" {
+	if cfg.GoogleEnabled() {
 		Providers[NameGoogle] = wrapFactory(func() ProviderConfig {
 			return &GoogleConfig{
 				BaseProvider: BaseProvider{
