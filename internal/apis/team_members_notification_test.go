@@ -148,6 +148,68 @@ func TestApi_MarkAllNotificationsRead(t *testing.T) {
 	})
 }
 
+func TestApi_ReadNotification(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		team := CreateTeamAndOwner(t, testApi.App)
+		teammate := CreateTeamMember(t, testApi.App, &team.Team)
+		outsider := CreateTeamAndOwner(t, testApi.App)
+		store := testApi.App.Adapter().Notification()
+
+		create := func(member *models.TeamInfoModel) *models.Notification {
+			created, err := store.CreateNotification(ctx, &models.Notification{
+				TeamMemberID: &member.Member.ID,
+				Channel:      apis.TeamChannel(member.Member.ID.String()),
+				Type:         "test",
+				Payload:      json.RawMessage(`{}`),
+				Metadata:     map[string]any{},
+			})
+			require.NoError(t, err)
+			return created
+		}
+		isRead := func(t *testing.T, id uuid.UUID) bool {
+			found, err := store.FindNotification(ctx, &stores.NotificationFilter{Ids: []uuid.UUID{id}})
+			require.NoError(t, err)
+			require.NotNil(t, found)
+			return found.ReadAt != nil
+		}
+		read := func(t *testing.T, id uuid.UUID, headers ...any) *httptest.ResponseRecorder {
+			return testApi.TestApi.Do(http.MethodPost, fmt.Sprintf("/team-members/%s/notifications/%s/read", team.Member.ID, id), headers...)
+		}
+		ownerHeader := core.CreateTokenHeader(t, testApi.App, team.User.Email)
+
+		t.Run("own notification is marked as read", func(t *testing.T) {
+			own := create(team)
+			res := read(t, own.ID, ownerHeader)
+			assert.Equal(t, http.StatusNoContent, res.Code, res.Body.String())
+			assert.True(t, isRead(t, own.ID))
+		})
+
+		t.Run("a notification of someone else looks like an unknown one", func(t *testing.T) {
+			unknown := read(t, uuid.New(), ownerHeader)
+			assert.Equal(t, http.StatusNotFound, unknown.Code)
+			assert.Contains(t, unknown.Body.String(), "notification not found")
+
+			for _, other := range []*models.TeamInfoModel{teammate, outsider} {
+				theirs := create(other)
+				res := read(t, theirs.ID, ownerHeader)
+				assert.Equal(t, unknown.Code, res.Code)
+				assert.Equal(t, unknown.Body.String(), res.Body.String())
+				assert.False(t, isRead(t, theirs.ID))
+			}
+		})
+
+		t.Run("other callers are refused", func(t *testing.T) {
+			own := create(team)
+			assert.Equal(t, http.StatusForbidden, read(t, own.ID, core.CreateTokenHeader(t, testApi.App, teammate.User.Email)).Code)
+			assert.Equal(t, http.StatusForbidden, read(t, own.ID, core.CreateTokenHeader(t, testApi.App, outsider.User.Email)).Code)
+			assert.Equal(t, http.StatusUnauthorized, read(t, own.ID).Code)
+			assert.False(t, isRead(t, own.ID))
+		})
+	})
+}
+
 func TestApi_GetNotificationPreferences(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {

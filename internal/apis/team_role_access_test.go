@@ -306,6 +306,17 @@ func TestApi_TeamRoles_Comments(t *testing.T) {
 				assert.Equal(t, "original", found.Content)
 			})
 		}
+
+		t.Run("signed out is unauthorized", func(t *testing.T) {
+			comment := f.createComment(t, ctx, f.member)
+			path := fmt.Sprintf("%s/%s", commentsPath, comment.ID)
+
+			api := f.api.TestApi
+			assert.Equal(t, http.StatusUnauthorized, api.Do(http.MethodGet, commentsPath).Code)
+			assert.Equal(t, http.StatusUnauthorized, api.Do(http.MethodPost, commentsPath, apis.JsonToReader(t, body)).Code)
+			assert.Equal(t, http.StatusUnauthorized, api.Do(http.MethodPut, path, apis.JsonToReader(t, body)).Code)
+			assert.Equal(t, http.StatusUnauthorized, api.Do(http.MethodDelete, path).Code)
+		})
 	})
 }
 
