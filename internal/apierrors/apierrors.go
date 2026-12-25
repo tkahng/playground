@@ -66,3 +66,8 @@ func Gone(message string) *AppError {
 func TooManyRequests(message string) *AppError {
 	return &AppError{status: http.StatusTooManyRequests, message: message}
 }
+
+// ServiceUnavailable is for features that are not set up on this server.
+func ServiceUnavailable(message string) *AppError {
+	return &AppError{status: http.StatusServiceUnavailable, message: message}
+}

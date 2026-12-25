@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
@@ -15,6 +17,7 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/test"
 	"github.com/tkahng/playground/internal/testdb"
+	"github.com/tkahng/playground/internal/tools/gemini"
 )
 
 func TestApi_TeamAiUsageStatus(t *testing.T) {
@@ -126,5 +129,39 @@ func TestApi_TeamAiUsageStatus(t *testing.T) {
 		for _, tt := range tests {
 			tt.Test(t)
 		}
+	})
+}
+
+func TestApi_AiEnabled(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		owner := CreateTeamAndOwner(t, testApi.App)
+		header, _ := core.CreateAccessHeaderAndRefreshToken(t, testApi.App, owner.User.Email)
+		enabled := func() bool {
+			res := testApi.TestApi.Get(fmt.Sprintf("/teams/%s/ai-usage", owner.Team.ID), header)
+			require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+			var body apis.AiUsageStatus
+			require.NoError(t, json.NewDecoder(res.Body).Decode(&body))
+			return body.Enabled
+		}
+		// The quota is used up, so no request reaches the AI service even with a key.
+		require.NoError(t, testApi.App.AiUsage().RecordUsage(ctx, owner.User.ID, owner.Member.ID, owner.Team.ID,
+			gemini.Usage{TotalTokens: services.FreeTierDailyTokenLimit}))
+		create := func() *httptest.ResponseRecorder {
+			return testApi.TestApi.Post(fmt.Sprintf("/teams/%s/task-projects/ai", owner.Team.ID), header,
+				apis.TaskProjectCreateWithAiDto{Input: "plan a trip"})
+		}
+
+		testApi.Cfg.GoogleGeminiApiKey = ""
+		assert.False(t, enabled())
+		res := create()
+		assert.Equal(t, http.StatusServiceUnavailable, res.Code, res.Body.String())
+		assert.Contains(t, res.Body.String(), "AI project creation isn't available right now")
+
+		testApi.Cfg.GoogleGeminiApiKey = "test-key"
+		assert.True(t, enabled())
+		assert.Equal(t, http.StatusTooManyRequests, create().Code)
 	})
 }

@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icons";
 import { getAuthUrl } from "@/lib/api";
+import { toast } from "sonner";
 import { z } from "zod";
 export const GITHUB_PROVIDER_NAME = "github";
 export const GOOGLE_PROVIDER_NAME = "google";
@@ -38,12 +39,18 @@ export function ProviderConnectionForm({
   providerName: ProviderName;
 }) {
   const onSubmit = async () => {
-    const url = await getAuthUrl({
-      provider: providerName,
-      redirect: redirectTo || undefined,
-      email,
-    });
-    window.location.href = url;
+    try {
+      const url = await getAuthUrl({
+        provider: providerName,
+        redirect: redirectTo || undefined,
+        email,
+      });
+      window.location.href = url;
+    } catch {
+      toast.error(`Could not continue with ${providerLabels[providerName]}`, {
+        description: "Please try again, or use your email and password",
+      });
+    }
   };
   return (
     // Using a button to trigger the authentication flow

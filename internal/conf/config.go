@@ -59,13 +59,13 @@ type SmtpConfig struct {
 	Enabled   bool   `env:"SMTP_ENABLED" envDefault:"false"`
 }
 type GithubConfig struct {
-	GithubClientId     string `env:"GITHUB_CLIENT_ID" required:"false"`
-	GithubClientSecret string `env:"GITHUB_CLIENT_SECRET" required:"false"`
+	GithubClientId     string `env:"GITHUB_CLIENT_ID" envDefault:""`
+	GithubClientSecret string `env:"GITHUB_CLIENT_SECRET" envDefault:""`
 }
 
 type GoogleConfig struct {
-	GoogleClientId     string `env:"GOOGLE_CLIENT_ID" required:"false"`
-	GoogleClientSecret string `env:"GOOGLE_CLIENT_SECRET" required:"false"`
+	GoogleClientId     string `env:"GOOGLE_CLIENT_ID" envDefault:""`
+	GoogleClientSecret string `env:"GOOGLE_CLIENT_SECRET" envDefault:""`
 }
 type OAuth2Config struct {
 	GithubConfig
@@ -81,7 +81,12 @@ type StripeConfig struct {
 }
 
 type AiConfig struct {
-	GoogleGeminiApiKey string `env:"GOOGLE_GEMINI_API_KEY" required:"true"`
+	GoogleGeminiApiKey string `env:"GOOGLE_GEMINI_API_KEY" envDefault:""`
+}
+
+// AiEnabled says whether AI is set up. Without a key the app runs, but can't use AI.
+func (c AiConfig) AiEnabled() bool {
+	return c.GoogleGeminiApiKey != ""
 }
 
 type Options struct {

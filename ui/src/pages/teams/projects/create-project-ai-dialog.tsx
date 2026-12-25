@@ -18,6 +18,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
@@ -102,7 +103,11 @@ export function CreateProjectAiDialog() {
     "Finalizing your project...",
   ];
 
-  const { data: usageStatus } = useQuery({
+  const {
+    data: usageStatus,
+    isLoading,
+    failureCount,
+  } = useQuery({
     queryKey: ["team-ai-usage", currentTeam?.id],
     queryFn: async () => {
       if (!user?.tokens.access_token || !currentTeam?.id)
@@ -176,6 +181,9 @@ export function CreateProjectAiDialog() {
     mutation.mutate({ input: prompt });
   };
 
+  // A failed request doesn't block the form: the server checks again.
+  const checkingUsage = isLoading && failureCount === 0;
+  const notAvailable = usageStatus?.enabled === false;
   const quotaExhausted = usageStatus != null && usageStatus.remaining <= 0;
 
   return (
@@ -219,73 +227,82 @@ export function CreateProjectAiDialog() {
                 Create Project with AI
               </DialogTitle>
               <DialogDescription>
-                Describe what you want to accomplish, and AI will generate a
-                project with tasks for you.
+                {notAvailable
+                  ? "AI project creation isn't available right now. You can still create a project yourself."
+                  : "Describe what you want to accomplish, and AI will generate a project with tasks for you."}
               </DialogDescription>
             </DialogHeader>
 
-            <div className="mt-6 space-y-4">
-              {usageStatus && (
-                <TokenUsageBar
-                  consumed={usageStatus.consumed}
-                  limit={usageStatus.limit}
-                  remaining={usageStatus.remaining}
-                />
-              )}
-
-              <Textarea
-                placeholder="e.g., Build a customer onboarding flow that reduces churn and improves user activation..."
-                className="min-h-30 resize-none"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                disabled={quotaExhausted}
-              />
-
-              {quotaExhausted && (
-                <p className="text-xs text-destructive flex items-center gap-1.5">
-                  <AlertCircle className="size-3" />
-                  Daily token limit reached. Upgrade your plan or try again tomorrow.
-                </p>
-              )}
-
-              <div className="space-y-2">
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <Lightbulb className="size-3" />
-                  Try one of these examples:
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {examplePrompts.map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      onClick={() => setPrompt(example)}
-                      disabled={quotaExhausted}
-                      className="rounded-full border bg-secondary/50 px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {example}
-                    </button>
-                  ))}
-                </div>
+            {checkingUsage && (
+              <div className="flex justify-center py-8">
+                <Spinner />
               </div>
+            )}
 
-              <Button
-                onClick={handleSubmit}
-                disabled={!prompt.trim() || mutation.isPending || quotaExhausted}
-                className="w-full gap-2"
-              >
-                {mutation.isPending ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    Generating...
-                  </>
-                ) : (
-                  <>
-                    Generate Project
-                    <ArrowRight className="size-4" />
-                  </>
+            {!checkingUsage && !notAvailable && (
+              <div className="mt-6 space-y-4">
+                {usageStatus && (
+                  <TokenUsageBar
+                    consumed={usageStatus.consumed}
+                    limit={usageStatus.limit}
+                    remaining={usageStatus.remaining}
+                  />
                 )}
-              </Button>
-            </div>
+
+                <Textarea
+                  placeholder="e.g., Build a customer onboarding flow that reduces churn and improves user activation..."
+                  className="min-h-30 resize-none"
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  disabled={quotaExhausted}
+                />
+
+                {quotaExhausted && (
+                  <p className="text-xs text-destructive flex items-center gap-1.5">
+                    <AlertCircle className="size-3" />
+                    Daily token limit reached. Upgrade your plan or try again tomorrow.
+                  </p>
+                )}
+
+                <div className="space-y-2">
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Lightbulb className="size-3" />
+                    Try one of these examples:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {examplePrompts.map((example) => (
+                      <button
+                        key={example}
+                        type="button"
+                        onClick={() => setPrompt(example)}
+                        disabled={quotaExhausted}
+                        className="rounded-full border bg-secondary/50 px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        {example}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <Button
+                  onClick={handleSubmit}
+                  disabled={!prompt.trim() || mutation.isPending || quotaExhausted}
+                  className="w-full gap-2"
+                >
+                  {mutation.isPending ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      Generate Project
+                      <ArrowRight className="size-4" />
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
           </div>
         </div>
 
