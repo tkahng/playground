@@ -4,7 +4,7 @@ dist/
 ui/node_modules/
 ui/dist/
 # Ignore sensitive environment variables
-.env
+.env*
 
 # Ignore Git-related files
 .git/
