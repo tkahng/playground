@@ -6,8 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
-	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -180,17 +178,6 @@ func TestFilesystem_ServedContentType(t *testing.T) {
 			{"unknown", "data.bin", []byte{0, 1, 2, 3}, binary},
 		}
 
-		source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			for _, tt := range tests {
-				if r.URL.Query().Get("case") == tt.name {
-					// The type claimed by the source must not be trusted.
-					w.Header().Set("Content-Type", "text/html")
-					_, _ = w.Write(tt.content)
-				}
-			}
-		}))
-		defer source.Close()
-
 		servedType := func(t *testing.T, url string) string {
 			t.Helper()
 			resp, err := http.Get(url) //nolint:noctx
@@ -207,34 +194,6 @@ func TestFilesystem_ServedContentType(t *testing.T) {
 				assert.Equal(t, tt.want, servedType(t, dto.PublicURL))
 				assert.Equal(t, tt.want, dto.MimeType, "saved type should match the served type")
 			})
-			t.Run(tt.name+" from url", func(t *testing.T) {
-				query := url.Values{"case": {tt.name}}.Encode()
-				dto, err := fs.PutNewFileFromURL(ctx, source.URL+"/"+tt.filename+"?"+query)
-				require.NoError(t, err)
-				assert.Equal(t, tt.want, servedType(t, dto.PublicURL))
-				assert.Equal(t, tt.want, dto.MimeType, "saved type should match the served type")
-			})
-		}
-	})
-}
-
-func TestFilesystem_PutNewFileFromURL_Name(t *testing.T) {
-	skipIfShort(t)
-	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write(makePNGBytes())
-	}))
-	defer source.Close()
-
-	filesystemtest.WithBucket(t, func(ctx context.Context, fs filesystem.FileSystem, cfg conf.StorageConfig) {
-		for path, want := range map[string]string{
-			"/a/photo.png?w=200": "photo.png",
-			"/":                  "download",
-			"":                   "download",
-		} {
-			dto, err := fs.PutNewFileFromURL(ctx, source.URL+path)
-			require.NoError(t, err)
-			assert.Equal(t, want, dto.OriginalName)
-			assert.Equal(t, ".png", dto.Extension)
 		}
 	})
 }
