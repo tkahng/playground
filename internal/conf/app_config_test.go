@@ -115,3 +115,40 @@ func TestAppConfigGetter_JwtSecret(t *testing.T) {
 		assert.PanicsWithValue(t, "JWT_SECRET must be at least 32 characters", func() { conf.AppConfigGetter() })
 	})
 }
+
+func TestAppConfigGetter_TokenLifetimes(t *testing.T) {
+	setRequiredSettings(t)
+	unsetenv(t, "ACCESS_TOKEN_EXPIRY")
+	unsetenv(t, "REFRESH_TOKEN_EXPIRY")
+
+	t.Run("defaults", func(t *testing.T) {
+		opts := conf.AppConfigGetter().AuthOptions
+		assert.Equal(t, int64(3600), opts.AccessToken.Duration)
+		assert.Equal(t, int64(604800), opts.RefreshToken.Duration)
+	})
+
+	t.Run("empty means the default", func(t *testing.T) {
+		t.Setenv("ACCESS_TOKEN_EXPIRY", "")
+		t.Setenv("REFRESH_TOKEN_EXPIRY", "")
+		opts := conf.AppConfigGetter().AuthOptions
+		assert.Equal(t, int64(3600), opts.AccessToken.Duration)
+		assert.Equal(t, int64(604800), opts.RefreshToken.Duration)
+	})
+
+	t.Run("from the environment", func(t *testing.T) {
+		t.Setenv("ACCESS_TOKEN_EXPIRY", "60")
+		t.Setenv("REFRESH_TOKEN_EXPIRY", "120")
+		opts := conf.AppConfigGetter().AuthOptions
+		assert.Equal(t, int64(60), opts.AccessToken.Duration)
+		assert.Equal(t, int64(120), opts.RefreshToken.Duration)
+	})
+
+	for _, name := range []string{"ACCESS_TOKEN_EXPIRY", "REFRESH_TOKEN_EXPIRY"} {
+		for _, value := range []string{"0", "-1"} {
+			t.Run(name+" can't be "+value, func(t *testing.T) {
+				t.Setenv(name, value)
+				assert.PanicsWithValue(t, name+" must be above 0", func() { conf.AppConfigGetter() })
+			})
+		}
+	}
+}

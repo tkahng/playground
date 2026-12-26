@@ -112,16 +112,29 @@ const testJwtSecret = "test-secret-test-secret-test-secret"
 
 type JwtConfig struct {
 	JwtSecret string `env:"JWT_SECRET,required,notEmpty" json:"-"`
+	// Token lifetimes, in seconds.
+	AccessTokenExpiry  int64 `env:"ACCESS_TOKEN_EXPIRY" envDefault:"3600"`    // 1hr
+	RefreshTokenExpiry int64 `env:"REFRESH_TOKEN_EXPIRY" envDefault:"604800"` // 7days
 }
 
 // authOptionsFromEnv panics when JWT_SECRET is missing or too short, so the app
-// doesn't start without a private signing key.
+// doesn't start without a private signing key. It also panics when a token lifetime
+// isn't above 0, because those tokens would expire at once.
 func authOptionsFromEnv() AuthOptions {
-	secret := GetConfig[JwtConfig]().JwtSecret
-	if len(secret) < minJwtSecretLength {
+	cfg := GetConfig[JwtConfig]()
+	if len(cfg.JwtSecret) < minJwtSecretLength {
 		panic(fmt.Sprintf("JWT_SECRET must be at least %d characters", minJwtSecretLength))
 	}
-	return NewTokenOptions(secret)
+	if cfg.AccessTokenExpiry <= 0 {
+		panic("ACCESS_TOKEN_EXPIRY must be above 0")
+	}
+	if cfg.RefreshTokenExpiry <= 0 {
+		panic("REFRESH_TOKEN_EXPIRY must be above 0")
+	}
+	opts := NewTokenOptions(cfg.JwtSecret)
+	opts.AccessToken.Duration = cfg.AccessTokenExpiry
+	opts.RefreshToken.Duration = cfg.RefreshTokenExpiry
+	return opts
 }
 
 // ZeroEnvConfig returns the config for tests.
