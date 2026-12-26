@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -213,17 +214,32 @@ func (a *AuthServiceImpl) VerifyAccessToken(ctx context.Context, token string) (
 	return a.adapter.User().GetUserInfo(ctx, claims.Email)
 }
 
-// RefreshToken implements AuthService.
+// replacedTokenLifetime is how long a refresh token still works after it was replaced. A page
+// can close before it saves the new token, and two tabs can renew at the same time.
+const replacedTokenLifetime = 30 * time.Second
+
+// RefreshToken implements AuthService. It returns 401 only when the session is over, because
+// the UI then signs the user out.
 func (a *AuthServiceImpl) RefreshToken(ctx context.Context, refreshToken string) (*models.UserInfoTokens, error) {
-	email, err := a.token.ValidateToken(ctx, &token.ValidateTokenOptions{
-		Token: refreshToken,
-		Type:  models.TokenTypesRefreshToken,
-	})
-	if err != nil {
-		return nil, apierrors.BadRequest("Invalid refresh token")
+	current, err := a.adapter.Token().GetTokenByValueTypeExpires(ctx, refreshToken, models.TokenTypesRefreshToken, time.Now())
+	if errors.Is(err, shared.ErrTokenNotFound) {
+		return nil, apierrors.Unauthorized("Invalid refresh token")
 	}
-	claims, err := a.GenerateAuthTokens(ctx, email)
 	if err != nil {
+		return nil, fmt.Errorf("load refresh token: %w", err)
+	}
+	user, err := a.adapter.User().FindUser(ctx, &stores.UserFilter{Emails: []string{current.Identifier}})
+	if err != nil {
+		return nil, fmt.Errorf("load user of refresh token: %w", err)
+	}
+	if user == nil {
+		return nil, apierrors.Unauthorized("Invalid refresh token")
+	}
+	claims, err := a.GenerateAuthTokens(ctx, user.Email)
+	if err != nil {
+		return nil, err
+	}
+	if err := a.adapter.Token().ExpireTokenBy(ctx, refreshToken, time.Now().Add(replacedTokenLifetime)); err != nil {
 		return nil, err
 	}
 	return claims, nil

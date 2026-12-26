@@ -1,5 +1,6 @@
 import { client } from "@/lib/client";
 import { ApiError } from "@/lib/error";
+import { fetchWithSession } from "@/lib/session";
 import { components, operations } from "@/schema";
 import {
   JobsParams,
@@ -46,7 +47,8 @@ export const signOut = async (
 };
 
 export const refreshToken = async (
-  args: RefreshTokenInput
+  args: RefreshTokenInput,
+  signal?: AbortSignal
 ): Promise<UserInfoTokens> => {
   const {
     data,
@@ -56,6 +58,7 @@ export const refreshToken = async (
     body: {
       refresh_token: args.refresh_token,
     },
+    signal,
   });
   if (error) {
     throw ApiError.fromErrorModel(error);
@@ -998,7 +1001,7 @@ export const adminResetUserPassword = async (
 };
 
 export const adminStripeSyncProductsAndPrices = async (token: string) => {
-  const response = await fetch("/api/admin/stripe/sync", {
+  const response = await fetchWithSession("/api/admin/stripe/sync", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,

@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/error";
+import { fetchWithSession } from "@/lib/session";
 
 export interface MediaItem {
   id: string;
@@ -41,7 +42,7 @@ async function mediaFetch<T>(
   if (!isForm && body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
-  const res = await fetch(`/api${path}`, {
+  const res = await fetchWithSession(`/api${path}`, {
     method,
     headers,
     body: isForm ? body : body !== undefined ? JSON.stringify(body) : undefined,

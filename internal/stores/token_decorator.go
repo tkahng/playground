@@ -58,6 +58,11 @@ func (t *TokenStoreDecorator) DeleteToken(ctx context.Context, token string) err
 	return t.Delegate.DeleteToken(ctx, token)
 }
 
+// ExpireTokenBy implements DbTokenStoreInterface.
+func (t *TokenStoreDecorator) ExpireTokenBy(ctx context.Context, token string, at time.Time) error {
+	return t.Delegate.ExpireTokenBy(ctx, token, at)
+}
+
 // GetToken implements DbTokenStoreInterface.
 func (t *TokenStoreDecorator) GetToken(ctx context.Context, token string) (*models.Token, error) {
 	if t.GetTokenFunc != nil {

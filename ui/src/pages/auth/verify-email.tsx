@@ -68,7 +68,7 @@ export default function VerifyEmailPage() {
           ? Object.fromEntries(new URLSearchParams(navigateTo.search).entries())
           : {},
       });
-      checkAuth();
+      checkAuth().catch(() => {});
     },
     onError: (error) => {
       toast.error(`Failed to verify email: ${error.message}`);

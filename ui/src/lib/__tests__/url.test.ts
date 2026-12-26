@@ -19,6 +19,13 @@ describe("decodeRedirectTo", () => {
     expect(decodeRedirectTo(value).href).toBe(origin + want);
   });
 
+  it.each(["/signin", "/signup", "/signin?redirect_to=%2Fsignin", encodeURIComponent("/signin")])(
+    "never returns to %s",
+    (value) => {
+      expect(decodeRedirectTo(value, "/account").href).toBe(`${origin}/account`);
+    },
+  );
+
   it("uses the default without a value", () => {
     expect(decodeRedirectTo(null, "/account").href).toBe(`${origin}/account`);
   });

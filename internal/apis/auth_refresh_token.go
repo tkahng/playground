@@ -19,9 +19,9 @@ func (a *Api) bindRefreshToken(api huma.API) {
 			Method:      http.MethodPost,
 			Path:        "/auth/refresh-token",
 			Summary:     "Refresh token",
-			Description: "Count the number of colors for all themes",
+			Description: "Replace a refresh token with new tokens. A 401 means that the session is over.",
 			Tags:        []string{"Auth"},
-			Errors:      []int{http.StatusNotFound},
+			Errors:      []int{http.StatusUnauthorized},
 		},
 		a.RefreshToken,
 	)

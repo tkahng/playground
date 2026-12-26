@@ -1,0 +1,214 @@
+import { refreshToken } from "@/lib/api";
+import { ApiError } from "@/lib/error";
+import { UserInfoTokens } from "@/schema.types";
+import { jwtDecode } from "jwt-decode";
+
+// The saved sign-in, and everything that renews it. It is kept outside React because
+// requests need it too. All tabs share the copy in local storage.
+
+const STORAGE_KEY = "currentUser";
+/** Renew this long before the access token expires. */
+const RENEW_BEFORE_MS = 60_000;
+/** The shortest time between two renewals, also after a failed one. */
+const RETRY_MS = 30_000;
+const RENEWAL_TIMEOUT_MS = 15_000;
+/** The longest time setTimeout accepts. */
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
+
+let current: UserInfoTokens | null = null;
+let renewAt = 0;
+let renewal: Promise<UserInfoTokens> | null = null;
+const listeners = new Set<() => void>();
+
+function readSaved(): UserInfoTokens | null {
+  try {
+    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
+function save(session: UserInfoTokens | null) {
+  try {
+    if (session) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    } else {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function expiresAt(accessToken: string): number | undefined {
+  try {
+    const { exp } = jwtDecode(accessToken);
+    return exp === undefined ? undefined : exp * 1000;
+  } catch {
+    return undefined;
+  }
+}
+
+function setCurrent(session: UserInfoTokens | null, nextRenewal: number) {
+  current = session;
+  renewAt = nextRenewal;
+  listeners.forEach((listener) => listener());
+}
+
+/** Uses tokens that were just issued. Counts from now, in case this clock is wrong. */
+function adopt(session: UserInfoTokens) {
+  const lifetime = session.tokens.expires_in * 1000;
+  setCurrent(
+    session,
+    Date.now() + Math.max(lifetime - RENEW_BEFORE_MS, lifetime / 2, RETRY_MS),
+  );
+}
+
+const isSameSignIn = (a: UserInfoTokens | null, b: UserInfoTokens | null) =>
+  a?.tokens.refresh_token === b?.tokens.refresh_token;
+
+export function loadSession(): UserInfoTokens | null {
+  const saved = readSaved();
+  const expiry = saved ? expiresAt(saved.tokens.access_token) : undefined;
+  setCurrent(saved, expiry ? expiry - RENEW_BEFORE_MS : 0);
+  return saved;
+}
+
+export const getSession = () => current;
+
+/** Signs in, or signs out with null. */
+export function setSession(session: UserInfoTokens | null) {
+  save(session);
+  if (session) adopt(session);
+  else setCurrent(null, 0);
+}
+
+export function subscribeToSession(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+async function renew(before: UserInfoTokens): Promise<UserInfoTokens> {
+  // Another tab may have renewed it while this one waited.
+  const saved = readSaved();
+  if (saved?.user.id === before.user.id && !isSameSignIn(saved, before)) {
+    if (isSameSignIn(current, before)) adopt(saved);
+    return saved;
+  }
+  // Another tab may have signed out, or signed in as someone else. Leave its copy alone.
+  const replaceSaved = (session: UserInfoTokens | null) => {
+    if (isSameSignIn(readSaved(), before)) save(session);
+  };
+  try {
+    const renewed = await refreshToken(
+      { refresh_token: before.tokens.refresh_token },
+      AbortSignal.timeout(RENEWAL_TIMEOUT_MS),
+    );
+    // A failed request without a body looks like this.
+    if (!renewed) throw new Error("The renewal returned nothing");
+    if (!isSameSignIn(current, before)) {
+      throw new Error("The sign-in changed during the renewal");
+    }
+    replaceSaved(renewed);
+    adopt(renewed);
+    return renewed;
+  } catch (error) {
+    if (isSameSignIn(current, before)) {
+      // Only a 401 means that the session is over. Try again later after anything else.
+      if (ApiError.isApiError(error) && error.status === 401) {
+        replaceSaved(null);
+        setCurrent(null, 0);
+      } else {
+        setCurrent(current, Date.now() + RETRY_MS);
+      }
+    }
+    throw error;
+  }
+}
+
+/**
+ * Gets new tokens. Calls at the same time share one renewal, also between tabs, because the
+ * server replaces the refresh token each time.
+ */
+export function renewSession(): Promise<UserInfoTokens> {
+  const before = current;
+  if (!before) return Promise.reject(new Error("Not signed in"));
+  renewal ??= (
+    navigator.locks
+      ? navigator.locks.request("renew-session", () => renew(before))
+      : renew(before)
+  ).finally(() => {
+    renewal = null;
+  });
+  return renewal;
+}
+
+/** Renews the session before it expires, and when a sleeping tab wakes up. */
+export function keepSessionFresh() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const check = () => {
+    clearTimeout(timer);
+    if (!current) return;
+    const wait = renewAt - Date.now();
+    if (wait <= 0) {
+      renewSession().catch(() => {});
+    } else {
+      timer = setTimeout(check, Math.min(wait, MAX_TIMEOUT_MS));
+    }
+  };
+  // Another tab renewed the same account's session.
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return;
+    const saved = readSaved();
+    if (saved && saved.user.id === current?.user.id && !isSameSignIn(saved, current)) {
+      adopt(saved);
+    }
+  };
+  const unsubscribe = subscribeToSession(check);
+  window.addEventListener("storage", onStorage);
+  document.addEventListener("visibilitychange", check);
+  check();
+  return () => {
+    clearTimeout(timer);
+    unsubscribe();
+    window.removeEventListener("storage", onStorage);
+    document.removeEventListener("visibilitychange", check);
+  };
+}
+
+/** A session to repeat a refused request with, or null if renewing wouldn't help. */
+async function sessionForRetry(refused: string, serverTime: number) {
+  const hasExpired = (token: string) => {
+    const expiry = expiresAt(token);
+    return expiry !== undefined && expiry <= serverTime;
+  };
+  // A 401 can have other reasons, such as an email that isn't verified.
+  if (!current || !hasExpired(refused)) return null;
+  // Never repeat one account's request as another.
+  if (jwtDecode<{ user_id?: string }>(refused).user_id !== current.user.id) return null;
+  if (!hasExpired(current.tokens.access_token)) return current;
+  return renewSession().catch(() => null);
+}
+
+/** fetch, but a request refused for an expired access token is repeated once with a new one. */
+export async function fetchWithSession(
+  input: string | Request,
+  init?: RequestInit,
+): Promise<Response> {
+  const isRequest = input instanceof Request;
+  const headers = new Headers(init?.headers ?? (isRequest ? input.headers : {}));
+  // The body of a Request can be read only once.
+  const again = isRequest ? input.clone() : input;
+  const response = await fetch(input, init);
+  const refused = headers.get("Authorization")?.replace(/^Bearer /i, "");
+  if (response.status !== 401 || !refused) return response;
+
+  const serverTime = Date.parse(response.headers.get("Date") ?? "") || Date.now();
+  const session = await sessionForRetry(refused, serverTime);
+  if (!session) return response;
+  headers.set("Authorization", `Bearer ${session.tokens.access_token}`);
+  return fetch(again, { ...init, headers });
+}

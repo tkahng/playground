@@ -812,7 +812,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh token
-         * @description Count the number of colors for all themes
+         * @description Replace a refresh token with new tokens. A 401 means that the session is over.
          */
         post: operations["refresh-token"];
         delete?: never;
@@ -7805,8 +7805,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiUserInfoTokens"];
                 };
             };
-            /** @description Not Found */
-            404: {
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
