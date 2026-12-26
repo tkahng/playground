@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icons";
 import { getAuthUrl } from "@/lib/api";
+import { decodeRedirectTo } from "@/lib/url";
 import { toast } from "sonner";
 import { z } from "zod";
 export const GITHUB_PROVIDER_NAME = "github";
@@ -42,7 +43,8 @@ export function ProviderConnectionForm({
     try {
       const url = await getAuthUrl({
         provider: providerName,
-        redirect: redirectTo || undefined,
+        // The API accepts only a full address.
+        redirect: redirectTo ? decodeRedirectTo(redirectTo).href : undefined,
         email,
       });
       window.location.href = url;

@@ -29,7 +29,7 @@ export default function UserTeamInvitationRedirectPage() {
   const { user } = useAuthProvider();
   const token = params.get("token");
   const { data, isLoading, error } = useQuery({
-    queryKey: ["get-team-invitation-by-token"],
+    queryKey: [{ key: "team-invitation-by-token", token }],
     queryFn: async () => {
       if (!token) {
         throw new ApiError("Missing token");
@@ -93,6 +93,11 @@ export default function UserTeamInvitationRedirectPage() {
     declineMutation.mutateAsync(token!);
     setDisabled(false);
   }
+  // This page stays mounted until the sign-up page has loaded. Redirecting
+  // again from there would never end.
+  if (location.pathname === RouteMap.SIGNUP) {
+    return null;
+  }
   if (isLoading) {
     return (
       <div>
@@ -123,14 +128,13 @@ export default function UserTeamInvitationRedirectPage() {
     );
   }
   if (!user) {
-    const searchParams = new URLSearchParams({
-      redirect_to: encodeURIComponent(window.location.href),
-      email: data.email,
-    });
     return (
       <Navigate
         to={RouteMap.SIGNUP}
-        search={() => Object.fromEntries(searchParams.entries())}
+        search={{
+          redirect_to: location.pathname + location.searchStr,
+          email: data.email,
+        }}
       />
     );
   }

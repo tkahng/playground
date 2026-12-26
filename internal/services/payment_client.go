@@ -225,7 +225,7 @@ func (c *StripeClient) CreatePointsCheckoutSession(customerID, userID string, po
 			"points_amount": fmt.Sprintf("%d", pointsAmount),
 		},
 		SuccessURL: stripe.String(c.config.StripeAppUrl + "/payment/points-success?sessionId={CHECKOUT_SESSION_ID}"),
-		CancelURL:  stripe.String(c.config.StripeAppUrl + "/payment/cancel"),
+		CancelURL:  stripe.String(c.config.StripeAppUrl + "/account/settings/points"),
 	}
 	return session.New(sessionParams)
 }

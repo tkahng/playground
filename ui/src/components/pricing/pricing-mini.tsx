@@ -57,7 +57,7 @@ export default function PricingMini({ products, subscription }: Props) {
         toast.error("Please login to checkout.");
         return navigate({
           to: "/signin",
-          search: { redirect_to: encodeURIComponent(window.location.pathname + window.location.search) },
+          search: { redirect_to: window.location.pathname + window.location.search },
         });
       }
       if (!team || !canManageBilling(teamMember)) {
