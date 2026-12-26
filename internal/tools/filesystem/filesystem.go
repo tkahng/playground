@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"mime"
@@ -28,12 +27,7 @@ type StorageClient interface {
 	DeleteObject(ctx context.Context, params *awss3.DeleteObjectInput, optFns ...func(*awss3.Options)) (*awss3.DeleteObjectOutput, error)
 }
 
-type HttpRequestDoer interface {
-	Do(req *http.Request) (*http.Response, error)
-}
-
 type S3FileSystem struct {
-	httpClient    HttpRequestDoer
 	storageClient StorageClient
 	cfg           conf.StorageConfig
 }
@@ -70,7 +64,6 @@ func NewFileSystem(ctx context.Context, cfg conf.StorageConfig) (FileSystem, err
 	return &S3FileSystem{
 		storageClient: client,
 		cfg:           cfg,
-		httpClient:    http.DefaultClient,
 	}, nil
 }
 
@@ -122,42 +115,6 @@ func Snakecase(str string) string {
 	}
 
 	return strings.ToLower(result.String())
-}
-
-func (fs *S3FileSystem) PutNewFileFromURL(ctx context.Context, url string) (*FileDto, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		return nil, err
-	}
-
-	res, err := fs.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-
-	if res.StatusCode < 200 || res.StatusCode > 399 {
-		return nil, fmt.Errorf("failed to download url %s (%d)", url, res.StatusCode)
-	}
-
-	const maxDownloadBytes = 50 * 1024 * 1024 // 50 MB
-
-	lr := &io.LimitedReader{R: res.Body, N: maxDownloadBytes + 1}
-	var buf bytes.Buffer
-	if _, err = io.Copy(&buf, lr); err != nil {
-		return nil, err
-	}
-	if int64(buf.Len()) > maxDownloadBytes {
-		return nil, fmt.Errorf("remote file at %s exceeds the %d MB size limit",
-			url, maxDownloadBytes/(1024*1024))
-	}
-
-	// Use only the path: a query string in the storage key breaks the public link.
-	name := path.Base(req.URL.Path)
-	if name == "." || name == "/" {
-		name = "download"
-	}
-	return fs.PutFileFromBytes(ctx, buf.Bytes(), name)
 }
 
 const binaryContentType = "application/octet-stream"

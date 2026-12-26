@@ -9651,7 +9651,6 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     files?: string[];
-                    urls?: string[];
                 };
             };
         };
