@@ -138,6 +138,52 @@ func TestApi_UploadMedia(t *testing.T) {
 	})
 }
 
+func TestApi_UploadMedia_SavesOnlyFiles(t *testing.T) {
+	t.Parallel()
+	skipContainer(t)
+
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("not an upload"))
+	}))
+	defer source.Close()
+
+	filesystemtest.WithBucket(t, func(_ context.Context, fs filesystem.FileSystem, _ conf.StorageConfig) {
+		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+			testApi := apis.SetupApi(t, ctx, db)
+			testApi.App.SetFs(fs)
+
+			user := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow())
+			header, _ := core.CreateAccessHeaderAndRefreshToken(t, testApi.App, user.User.Email)
+
+			body := &bytes.Buffer{}
+			form := multipart.NewWriter(body)
+			file, err := form.CreateFormFile("files", "hello.txt")
+			require.NoError(t, err)
+			_, err = file.Write([]byte("hello"))
+			require.NoError(t, err)
+			require.NoError(t, form.WriteField("urls", source.URL+"/other.txt"))
+			require.NoError(t, form.Close())
+
+			scenario := apis.ApiScenario{
+				Name:           "other form fields are ignored",
+				Method:         http.MethodPost,
+				URL:            "/media",
+				Body:           body,
+				Headers:        []string{header, "Content-Type: " + form.FormDataContentType()},
+				ExpectedStatus: http.StatusNoContent,
+				TestAppFactory: func(t testing.TB) *apis.TestApi { return testApi },
+				AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
+					medias, err := app.Adapter().Media().FindMedia(ctx, nil)
+					require.NoError(t, err)
+					require.Len(t, medias, 1)
+					assert.Equal(t, "hello.txt", medias[0].OriginalFilename)
+				},
+			}
+			scenario.Test(t)
+		})
+	})
+}
+
 func TestApi_UploadMedia_Unauthenticated(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {

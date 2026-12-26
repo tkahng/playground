@@ -18,9 +18,8 @@ import (
 	"github.com/tkahng/playground/internal/tools/utils"
 )
 
-// maxUploadBytes is the per-file size cap for both multipart file uploads and
-// URL-sourced downloads.  Files larger than this are rejected before any bytes
-// are forwarded to object storage.
+// maxUploadBytes is the size cap for each uploaded file. Larger files are
+// rejected before any bytes are forwarded to object storage.
 const maxUploadBytes = 50 * 1024 * 1024 // 50 MB
 
 // maxUploadRequestBytes caps the whole upload request, which is written to a
@@ -30,7 +29,6 @@ const maxUploadRequestBytes = 100 * 1024 * 1024 // 100 MB
 func (api *Api) UploadMedia(ctx context.Context, input *struct {
 	RawBody huma.MultipartFormFiles[struct {
 		Files []huma.FormFile `form:"files" required:"false" description:"Files to upload"`
-		Urls  []string        `form:"urls" format:"uri" required:"false" description:"Urls to upload"  minItems:"1" maxItems:"10" nullable:"false"`
 	}] `contentType:"multipart/form-data"`
 }) (*struct{}, error) {
 	user := contextstore.GetContextUserInfo(ctx)
@@ -57,31 +55,6 @@ func (api *Api) UploadMedia(ctx context.Context, input *struct {
 						file.Filename, maxUploadBytes/(1024*1024)))
 			}
 			dto, err := api.App().Fs().PutFileFromBytes(ctx, buf.Bytes(), file.Filename)
-			if err != nil {
-				return nil, err
-			}
-			publicURL := dto.PublicURL
-			_, err = api.App().Adapter().Media().CreateMedia(ctx, &models.Medium{
-				UserID:           &user.User.ID,
-				StorageKey:       dto.StorageKey,
-				PublicURL:        &publicURL,
-				MimeType:         dto.MimeType,
-				Size:             dto.Size,
-				OriginalFilename: dto.OriginalName,
-				Extension:        dto.Extension,
-				Disk:             dto.Disk,
-				Directory:        dto.Directory,
-				Filename:         dto.Filename,
-			})
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-
-	if formData.Urls != nil {
-		for _, url := range formData.Urls {
-			dto, err := api.App().Fs().PutNewFileFromURL(ctx, url)
 			if err != nil {
 				return nil, err
 			}
