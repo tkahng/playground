@@ -6,6 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-chi/httprate"
+	"github.com/tkahng/playground/internal/middleware"
 	"github.com/tkahng/playground/internal/middleware/humamiddleware"
 	apphttp "github.com/tkahng/playground/internal/tools/http"
 )
@@ -16,7 +17,7 @@ func newAuthRateLimiter(limit int, window time.Duration) func(ctx huma.Context, 
 	return humamiddleware.HumaChiMiddleware(httprate.Limit(
 		limit,
 		window,
-		httprate.WithKeyFuncs(httprate.KeyByRealIP),
+		httprate.WithKeyFuncs(middleware.KeyByClientIP),
 		httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
 			apphttp.WriteErr(w, r, http.StatusTooManyRequests, "too many requests")
 		}),

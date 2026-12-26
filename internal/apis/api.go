@@ -102,6 +102,22 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	})
 }
 
+// limitApiRequests limits how many API requests each visitor can send. One page can load
+// dozens of files, so those don't count.
+func limitApiRequests(limit int, window time.Duration) func(http.Handler) http.Handler {
+	limiter := httprate.LimitBy(limit, window, middleware.KeyByClientIP)
+	return func(next http.Handler) http.Handler {
+		limited := limiter(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/api/") {
+				limited.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 func AddBaseMiddlewares(app core.App, r chi.Router, mw ...func(http.Handler) http.Handler) {
 	r.Use(otelhttp.NewMiddleware("http.server"))
 	r.Use(middleware.InitContextAttrsMiddleware)
@@ -138,7 +154,7 @@ func AddBaseMiddlewares(app core.App, r chi.Router, mw ...func(http.Handler) htt
 		ExposedHeaders:   []string{"Link"},
 		AllowCredentials: true,
 	}))
-	r.Use(httprate.LimitByIP(100, 1*time.Minute))
+	r.Use(limitApiRequests(100, time.Minute))
 	r.Use(mw...)
 }
 

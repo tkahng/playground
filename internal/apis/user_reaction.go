@@ -39,7 +39,7 @@ func (api *Api) bindCreateUserReaction(aapi huma.API) {
 	rateLimitByIp := humamiddleware.HumaChiMiddleware(httprate.Limit(
 		5,
 		3*time.Second,
-		httprate.WithKeyFuncs(httprate.KeyByRealIP),
+		httprate.WithKeyFuncs(middleware.KeyByClientIP),
 		httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
 			apphttp.WriteErr(w, r, http.StatusTooManyRequests, "Too many requests")
 		}),
