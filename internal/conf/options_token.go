@@ -45,7 +45,7 @@ func NewTokenOptions(secret string) AuthOptions {
 		AccessToken: TokenOption{
 			Type:     models.TokenTypesAccessToken,
 			Secret:   secret,
-			Duration: 3600, // 1hr
+			Duration: 900, // 15min
 		},
 		PasswordResetToken: TokenOption{
 			Type:     models.TokenTypesPasswordResetToken,

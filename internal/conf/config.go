@@ -113,7 +113,7 @@ const testJwtSecret = "test-secret-test-secret-test-secret"
 type JwtConfig struct {
 	JwtSecret string `env:"JWT_SECRET,required,notEmpty" json:"-"`
 	// Token lifetimes, in seconds.
-	AccessTokenExpiry  int64 `env:"ACCESS_TOKEN_EXPIRY" envDefault:"3600"`    // 1hr
+	AccessTokenExpiry  int64 `env:"ACCESS_TOKEN_EXPIRY" envDefault:"900"`     // 15min
 	RefreshTokenExpiry int64 `env:"REFRESH_TOKEN_EXPIRY" envDefault:"604800"` // 7days
 }
 

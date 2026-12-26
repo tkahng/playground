@@ -123,7 +123,7 @@ func TestAppConfigGetter_TokenLifetimes(t *testing.T) {
 
 	t.Run("defaults", func(t *testing.T) {
 		opts := conf.AppConfigGetter().AuthOptions
-		assert.Equal(t, int64(3600), opts.AccessToken.Duration)
+		assert.Equal(t, int64(900), opts.AccessToken.Duration)
 		assert.Equal(t, int64(604800), opts.RefreshToken.Duration)
 	})
 
@@ -131,7 +131,7 @@ func TestAppConfigGetter_TokenLifetimes(t *testing.T) {
 		t.Setenv("ACCESS_TOKEN_EXPIRY", "")
 		t.Setenv("REFRESH_TOKEN_EXPIRY", "")
 		opts := conf.AppConfigGetter().AuthOptions
-		assert.Equal(t, int64(3600), opts.AccessToken.Duration)
+		assert.Equal(t, int64(900), opts.AccessToken.Duration)
 		assert.Equal(t, int64(604800), opts.RefreshToken.Duration)
 	})
 
