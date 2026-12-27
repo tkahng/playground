@@ -14,7 +14,6 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/go-chi/httplog/v3"
-	"github.com/go-chi/httprate"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/middleware"
 	"github.com/tkahng/playground/internal/middleware/humamiddleware"
@@ -138,7 +137,7 @@ func AddBaseMiddlewares(app core.App, r chi.Router, mw ...func(http.Handler) htt
 		ExposedHeaders:   []string{"Link"},
 		AllowCredentials: true,
 	}))
-	r.Use(httprate.LimitByIP(100, 1*time.Minute))
+	r.Use(middleware.LimitApiRequests(100, time.Minute))
 	r.Use(mw...)
 }
 

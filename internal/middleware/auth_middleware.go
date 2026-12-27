@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/shared"
@@ -92,6 +94,11 @@ func AuthMiddleware(app core.App) HTTPMiddlewareFunc {
 				return
 			}
 			userInfo, err := app.Auth().VerifyAccessToken(ctx, token)
+			if errors.Is(err, jwt.ErrTokenExpired) {
+				slog.DebugContext(ctx, "access token expired")
+				next.ServeHTTP(w, r)
+				return
+			}
 			if err != nil {
 				slog.ErrorContext(ctx, "failed to handle access token", slog.Any("error", err))
 				next.ServeHTTP(w, r)

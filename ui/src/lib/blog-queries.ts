@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/error";
+import { fetchWithSession } from "@/lib/session";
 
 export type BlogPostStatus = "draft" | "published" | "archived";
 export type BlogContentFormat = "tiptap" | "markdown";
@@ -84,7 +85,7 @@ async function blogFetch<T>(
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
-  const res = await fetch(`/api${path}`, {
+  const res = await fetchWithSession(`/api${path}`, {
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,

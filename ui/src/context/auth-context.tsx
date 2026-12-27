@@ -1,7 +1,13 @@
-import { useNullableLocalStorage } from "@/hooks/use-local-storage";
 import { refreshToken, signIn, signUp as signUpApi } from "@/lib/api";
+import {
+  getSession,
+  keepSessionFresh,
+  loadSession,
+  renewSession,
+  setSession,
+  subscribeToSession,
+} from "@/lib/session";
 import { SigninInput, SignupInput, UserInfoTokens } from "@/schema.types";
-import { jwtDecode } from "jwt-decode";
 import React from "react";
 
 export interface AuthContextType {
@@ -37,59 +43,33 @@ export const AuthContext = React.createContext<AuthContextType>({
 export const AuthProvider: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => {
-  const [user, setUser] = useNullableLocalStorage<UserInfoTokens>(
-    "currentUser",
-    null,
-  );
-  // const values = React.useMemo(() => {
+  // Loads the saved sign-in before the first render uses it.
+  React.useState(loadSession);
+  const user = React.useSyncExternalStore(subscribeToSession, getSession);
+  React.useEffect(() => keepSessionFresh(), []);
+
   const signUp2 = async (args: SignupInput): Promise<UserInfoTokens> => {
     const data = await signUpApi(args);
-    setUser(data);
+    setSession(data);
     return data;
   };
   const login = async (args: SigninInput): Promise<UserInfoTokens> => {
     const data = await signIn(args);
-    setUser(data);
+    setSession(data);
     return data;
   };
   const logout = async () => {
-    setUser(null);
+    setSession(null);
   };
+  /** Renews the session, or signs in with the refresh token of a new one. */
   const getOrRefreshToken = async (token?: string) => {
-    try {
-      if (token) {
-        const data = await refreshToken({ refresh_token: token });
-        setUser(data);
-        return data;
-      }
-      if (!user) {
-        return Promise.reject();
-      } else {
-        const decoded = jwtDecode(user.tokens.access_token);
-        if (!decoded?.exp) {
-          console.error("Token does not have an expiration time.");
-          setUser(null);
-          return Promise.reject();
-        }
-        const data = await refreshToken({
-          refresh_token: user.tokens.refresh_token,
-        });
-        setUser(data);
-        return data;
-      }
-    } catch (error) {
-      console.error("Error refreshing token:", error);
-      setUser(null);
-      return Promise.reject();
-    }
+    if (!token) return renewSession();
+    const data = await refreshToken({ refresh_token: token });
+    setSession(data);
+    return data;
   };
-  const checkAuth = async (refreshTokenParam?: string) => {
-    try {
-      await getOrRefreshToken(refreshTokenParam);
-    } catch (error) {
-      console.error("Error checking auth:", error);
-      return Promise.reject();
-    }
+  const checkAuth = async (token?: string) => {
+    await getOrRefreshToken(token);
   };
 
   return (

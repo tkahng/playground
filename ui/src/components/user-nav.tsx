@@ -37,7 +37,6 @@ import {
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeam } from "@/hooks/use-team";
 import { useUserTeamMembers } from "@/hooks/use-user-team-members";
-import { ApiError } from "@/lib/error";
 import { useUpdateMemberLastSelectedAt } from "@/lib/mutation";
 import { Team } from "@/schema.types";
 import { Check, CheckCircle, CircleX } from "lucide-react";
@@ -47,12 +46,10 @@ import { Spinner } from "./ui/spinner";
 
 export function UserNav() {
   const { theme, setTheme } = useTheme();
-  const { user: auth, logout, checkAuth } = useAuthProvider();
+  const { user: auth, logout } = useAuthProvider();
   const navigate = useNavigate();
   const {
     data,
-    error: teamsError,
-    isError: teamsIsError,
     isLoading: teamsLoading,
   } = useUserTeamMembers({ sort_by: "last_selected_at", sort_order: "desc" });
   const mutation = useUpdateMemberLastSelectedAt();
@@ -79,18 +76,6 @@ export function UserNav() {
   }
   if (teamsLoading) {
     return <Spinner />;
-  }
-  if (teamsIsError) {
-    if (ApiError.isApiError(teamsError)) {
-      if (teamsError.status === 401) {
-        checkAuth();
-      }
-    }
-    <div className="flex items-center gap-4">
-      <NavbarLink title="Sign In" to={RouteMap.SIGNIN} />
-      <NavbarLink title="Sign Up" to={RouteMap.SIGNUP} />
-      <ModeToggle />
-    </div>;
   }
 
   return (

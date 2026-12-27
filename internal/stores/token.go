@@ -27,6 +27,8 @@ type DbTokenStoreInterface interface {
 	GetTokenByValueTypeExpires(ctx context.Context, value string, tokenType models.TokenTypes, expires time.Time) (*models.Token, error)
 	SaveToken(ctx context.Context, token *CreateTokenDTO) error
 	DeleteToken(ctx context.Context, token string) error
+	// ExpireTokenBy makes the token expire at the given time, unless it already expires sooner.
+	ExpireTokenBy(ctx context.Context, token string, at time.Time) error
 }
 
 type DbTokenStore struct {
@@ -102,6 +104,14 @@ func (a *DbTokenStore) SaveToken(ctx context.Context, token *CreateTokenDTO) err
 
 	if err != nil {
 		return fmt.Errorf("error at saving token: %w", err)
+	}
+	return nil
+}
+
+func (a *DbTokenStore) ExpireTokenBy(ctx context.Context, token string, at time.Time) error {
+	_, err := database.Exec(ctx, a.db, "UPDATE auth.tokens SET expires = LEAST(expires, $2) WHERE token = $1", token, at)
+	if err != nil {
+		return fmt.Errorf("error at expiring token: %w", err)
 	}
 	return nil
 }
