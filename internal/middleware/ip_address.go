@@ -7,7 +7,6 @@ import (
 	"net/netip"
 	"strings"
 
-	"github.com/go-chi/httprate"
 	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/tools/logger"
 )
@@ -87,11 +86,6 @@ func isCloudflare(ip netip.Addr) bool {
 		}
 	}
 	return false
-}
-
-// KeyByClientIP makes a request limit count each visitor's address.
-func KeyByClientIP(r *http.Request) (string, error) {
-	return httprate.CanonicalizeIP(ClientIP(r)), nil
 }
 
 // IpAddressMiddleware saves the visitor's address in the context. Private addresses, as in
