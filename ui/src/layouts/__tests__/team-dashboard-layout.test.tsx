@@ -471,8 +471,14 @@ describe("switching teams and accounts", () => {
   });
 });
 
+// An open team page asks for a new notification ticket every 55 seconds. After the session has
+// ended it must stop, or every forgotten tab would send refused requests forever.
+//
+// Unlike the tests above, this one uses the real AuthProvider, because the sign-out has to
+// travel from the refused renewal to the notifications.
 describe("an expired sign-in", () => {
   it("stops asking for tickets once the server refuses to renew it", async () => {
+    // The user is signed in, with an access token that works for 90 more seconds.
     const claims = { user_id: userId, exp: Math.floor(Date.now() / 1000) + 90 };
     localStorage.setItem(
       "currentUser",
@@ -486,8 +492,11 @@ describe("an expired sign-in", () => {
     );
     joinTeam("acme", "member-1");
     saveTeam("acme", "member-1");
+
+    // The session has ended on the server, but the page doesn't know that yet.
     const renewRoute = "POST /api/auth/refresh-token";
     routes[renewRoute] = () => refused(401, "Invalid refresh token");
+
     render(
       <QueryClientProvider client={new QueryClient()}>
         <AuthProvider>
@@ -500,13 +509,15 @@ describe("an expired sign-in", () => {
     await wait(100);
     expect(count(ticketRoute("member-1"))).toBe(1);
 
-    // The computer slept past the end of the token.
+    // The computer slept past the end of the token, so the next ticket request is refused. The
+    // page tries to renew once, and then signs the user out.
     vi.setSystemTime(Date.now() + 3_600_000);
     routes[ticketRoute("member-1")] = notSignedIn;
     await wait(TICKET_MS);
     expect(count(renewRoute)).toBe(1);
     expect(localStorage.getItem("currentUser")).toBeNull();
 
+    // Time for ten more tickets passes, and nothing is sent.
     const sent = network.requests.length;
     await wait(10 * TICKET_MS);
     expect(network.requests).toHaveLength(sent);

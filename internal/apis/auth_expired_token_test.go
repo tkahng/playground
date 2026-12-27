@@ -14,24 +14,33 @@ import (
 	"github.com/tkahng/playground/internal/testdb"
 )
 
+// Access tokens expire every few minutes and the UI renews them, so an expired one is normal.
+// The request is refused, but it isn't logged as an error, which would hide real problems.
+//
 // Not parallel: captureLogs replaces the logger of the whole test binary.
 func TestExpiredAccessToken(t *testing.T) {
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		user := core.CreateUserWithOptions(t, testApi.App)
+
+		// With a negative lifetime, the token has already expired when it is issued.
 		testApi.Cfg.AccessToken.Duration = -60
 		tokens, err := testApi.App.Auth().GenerateAuthTokens(ctx, user.User.Email)
 		require.NoError(t, err)
 
+		// From here on, everything the app logs goes to logs.
 		logs := captureLogs(t)
-		me := func(token string) int {
-			return testApi.TestApi.Get("/auth/me", "Authorization: Bearer "+token).Code
-		}
-		assert.Equal(t, http.StatusUnauthorized, me(tokens.Tokens.AccessToken))
+
+		// An expired token is refused without an error in the log.
+		res := testApi.TestApi.Get("/auth/me", "Authorization: Bearer "+tokens.Tokens.AccessToken)
+		assert.Equal(t, http.StatusUnauthorized, res.Code)
 		assert.NotContains(t, logs.String(), "level=ERROR")
 
-		assert.Equal(t, http.StatusUnauthorized, me("not-a-token"))
-		assert.Contains(t, logs.String(), "level=ERROR", "other failures stay visible")
+		// A token that can't be read is still logged as an error. This also proves that logs
+		// receives errors, so the check above can't pass just because nothing was captured.
+		res = testApi.TestApi.Get("/auth/me", "Authorization: Bearer not-a-token")
+		assert.Equal(t, http.StatusUnauthorized, res.Code)
+		assert.Contains(t, logs.String(), "level=ERROR")
 	})
 }
