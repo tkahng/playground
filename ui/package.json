@@ -7,12 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build && touch ./dist/.gitkeep",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "test": "tsc --noEmit && vitest run",
+    "typecheck": "tsc -b --noEmit",
+    "test": "tsc -b --noEmit && vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "preview": "vite preview",
-    "generate:schema": "openapi-typescript http://localhost:8080/openapi.yaml -o ./src/schema.d.ts",
+    "generate:schema": "mkdir -p node_modules/.tmp && go run .. openapi > node_modules/.tmp/openapi.yaml && openapi-typescript node_modules/.tmp/openapi.yaml -o ./src/schema.d.ts",
     "ui:add": "npx shadcn@latest add"
   },
   "dependencies": {

@@ -13,6 +13,9 @@ import {
   mockAuthContext,
 } from "@/test/test-utils";
 import { AuthContext } from "@/context/auth-context";
+// Loaded here because it also loads the code most pages share. Inside the first
+// test, that counts towards its time limit, and a busy machine exceeds it.
+import Landing from "@/pages/landing/landing";
 
 // ─── Top-level stubs (hoisted by vitest) ────────────────────────────────────
 
@@ -81,7 +84,6 @@ function renderUnauthenticated(ui: React.ReactElement) {
 
 describe("Landing page", () => {
   it("renders without crashing", async () => {
-    const { default: Landing } = await import("@/pages/landing/landing");
     customRender(<Landing />);
     await waitFor(() => expect(document.body).toBeInTheDocument());
   });

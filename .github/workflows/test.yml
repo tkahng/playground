@@ -14,7 +14,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      # The linter needs the history, to report only what the branch changes.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # Downloads while Go compiles. A test that needs an image sooner waits for it.
       - name: Download test images in the background
@@ -29,6 +32,12 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
           go-version: "1.27.5"
+
+      - name: Lint
+        uses: golangci/golangci-lint-action@v10.0.0
+        with:
+          version: v2.16.0
+          args: --new-from-merge-base=origin/main
 
       - name: Run tests
         run: go test -count=1 -timeout 15m -race ./...
@@ -53,8 +62,26 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
 
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          cache: true
+          cache-dependency-path: go.sum
+          go-version: "1.27.5"
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check that the API types are up to date
+        run: |
+          npm run generate:schema
+          git diff --exit-code src/schema.d.ts
+
+      - name: Build
+        run: npm run build
 
       - name: Run tests
         run: npm test

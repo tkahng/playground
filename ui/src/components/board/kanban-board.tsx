@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useAuthProvider } from "@/hooks/use-auth-provider";
@@ -56,9 +56,11 @@ export function KanbanBoard(props: {
   // Sync from server data. Stable because selectTasks is defined outside the
   // parent component — only fires when the server data actually changes.
   // Also re-syncs when workflow statuses change (new column added/removed).
-  useEffect(() => {
+  const [synced, setSynced] = useState({ cards: props.cards, columnIds });
+  if (synced.cards !== props.cards || synced.columnIds !== columnIds) {
+    setSynced({ cards: props.cards, columnIds });
     setItems(buildItems(props.cards, columnIds));
-  }, [props.cards, columnIds]);
+  }
 
   // O(1) task lookup for rendering.
   const taskMap = useMemo(

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { render } from "@/test/test-utils";
 import BlogEditor from "../blog-editor";
 import * as blogQueries from "@/lib/blog-queries";
@@ -77,6 +77,20 @@ describe("BlogEditor — draft post", () => {
     render(<BlogEditor postId="post-1" />);
     const slugInput = await screen.findByDisplayValue("my-draft");
     expect(slugInput).toHaveAttribute("readonly");
+  });
+
+  it("fills the form once, and keeps edits when the post loads again after saving", async () => {
+    vi.spyOn(blogQueries, "updateBlogPost").mockResolvedValue(draftPost);
+    render(<BlogEditor postId="post-1" />);
+    const title = await screen.findByLabelText("Title");
+    expect(title).toHaveValue("Draft Post");
+    fireEvent.change(title, { target: { value: "My edit" } });
+
+    vi.mocked(blogQueries.getBlogPost).mockResolvedValue({ ...draftPost, status: "published" });
+    fireEvent.click(screen.getByRole("button", { name: /save/i }));
+
+    await waitFor(() => expect(screen.getByText("published")).toBeInTheDocument());
+    expect(title).toHaveValue("My edit");
   });
 });
 

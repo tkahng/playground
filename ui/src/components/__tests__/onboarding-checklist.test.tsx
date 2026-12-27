@@ -37,7 +37,7 @@ function setupMocks(
   vi.mocked(getUserTeamMembers).mockResolvedValue({
     data: [],
     meta: { total: teamTotal, page: 0, per_page: 1 },
-  } as any);
+  } as never);
 }
 
 function renderChecklist() {
