@@ -403,40 +403,6 @@ func TestDbRpsGameService_Betting_GuestBetTransferID_SavedAfterSettle(t *testing
 	})
 }
 
-func TestDbRpsGameService_ExpireGamesAndRefundBets_IgnoresNoBetGames(t *testing.T) {
-	t.Parallel()
-	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
-		adapter := stores.NewDbAdapterDecorators(db)
-		ledger := NewDbLedgerService(adapter)
-		betting := NewDbBettingService(adapter, ledger)
-		rpsService := NewDbRpsGameService(adapter, betting)
-
-		player1 := stores.MustCreatePlayer(t, ctx, adapter.Gaming(), stores.WithPlayerEmail("nobet_p1@example.com"))
-		player2 := stores.MustCreatePlayer(t, ctx, adapter.Gaming(), stores.WithPlayerEmail("nobet_p2@example.com"))
-
-		// Game with no bet, expired.
-		noBetGame, err := rpsService.RequestGame(ctx, &RpsGameRequestInput{
-			RequestingPlayerID:   player1.ID,
-			InvitedPlayerID:      player2.ID,
-			RequestingPlayerMove: models.RpsParticipantMoveRock,
-			DurationSeconds:      GameDurationSeconds,
-		})
-		if err != nil {
-			t.Fatalf("RequestGame() error = %v", err)
-		}
-		expireGameInDb(t, ctx, db, noBetGame.RpsGame.ID)
-
-		processed, err := rpsService.ExpireGamesAndRefundBets(ctx)
-		if err != nil {
-			t.Fatalf("ExpireGamesAndRefundBets() error = %v", err)
-		}
-		// No-bet games are not touched by the sweep.
-		if processed != 0 {
-			t.Errorf("processed = %d, want 0 (no-bet game should be ignored)", processed)
-		}
-	})
-}
-
 func TestDbRpsGameService_ExpireGamesAndRefundBets_RefundsBothEscrows(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {

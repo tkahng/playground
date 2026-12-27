@@ -236,8 +236,8 @@ func (s *DbJobStore) ReleaseStuckJobs(ctx context.Context) error {
 	return nil
 }
 
-// MarkDone, MarkFailed and RescheduleJob only change a job that is still processing. One that was
-// queued again under its unique key while it ran is pending, and must run again.
+// MarkDone and RescheduleJob only change a job that is still processing. One that was queued
+// again under its unique key while it ran is pending, and must run again.
 func (s *DbJobStore) MarkDone(ctx context.Context, id uuid.UUID) error {
 	db := database.GetContextOrDefaultDbx(ctx, s.db)
 	_, err := db.Exec(ctx, `
@@ -251,7 +251,7 @@ func (s *DbJobStore) MarkFailed(ctx context.Context, id uuid.UUID, reason string
 	db := database.GetContextOrDefaultDbx(ctx, s.db)
 	_, err := db.Exec(ctx, `
 		UPDATE app.jobs SET status='failed', last_error=$2, updated_at=clock_timestamp()
-		WHERE id=$1 AND status='processing' AND attempts >= max_attempts
+		WHERE id=$1 AND attempts >= max_attempts
 	`, id, reason)
 	return err
 }

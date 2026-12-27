@@ -1,6 +1,7 @@
 package apis_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/notification"
 )
 
 // An event that its stream doesn't list is sent without a name, and the UI ignores it.
@@ -20,8 +22,15 @@ func TestSseStreams_ListEveryNotification(t *testing.T) {
 	t.Parallel()
 	api := apis.NewAppApiWithRouter(core.NewTestBaseApp(conf.ZeroEnvConfig(), &database.Queries{}))
 	api.RegisterRoutes()
-	spec, err := api.Api().OpenAPI().YAML()
-	require.NoError(t, err)
+	paths := api.Api().OpenAPI().Paths
+	streamSpec := func(path string) string {
+		require.Contains(t, paths, path)
+		spec, err := json.Marshal(paths[path].Get)
+		require.NoError(t, err)
+		return string(spec)
+	}
+	teamStream := streamSpec("/api/team-members/{team-member-id}/sse")
+	playerStream := streamSpec("/api/players/{player-id}/sse")
 
 	files, err := filepath.Glob("../notification/*.go")
 	require.NoError(t, err)
@@ -32,7 +41,11 @@ func TestSseStreams_ListEveryNotification(t *testing.T) {
 		require.NoError(t, err)
 		for _, match := range kind.FindAllStringSubmatch(string(source), -1) {
 			found++
-			assert.True(t, strings.Contains(string(spec), "title: Event "+match[1]+"\n"), "no stream lists %s", match[1])
+			stream := playerStream
+			if notification.IsValidTeamNotificationType(match[1]) {
+				stream = teamStream
+			}
+			assert.True(t, strings.Contains(stream, `"title":"Event `+match[1]+`"`), "its stream doesn't list %s", match[1])
 		}
 	}
 	assert.NotZero(t, found)

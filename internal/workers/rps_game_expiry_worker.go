@@ -39,11 +39,11 @@ func SeedRpsGameExpiryJob(ctx context.Context, enqueuer jobs.Enqueuer) error {
 	return enqueueSweep(ctx, enqueuer, &RpsGameExpiryJobArgs{}, time.Now())
 }
 
-// Work voids pending escrow for any expired bet games, then schedules the next run.
+// Work cancels expired games and gives their bets back, then schedules the next run.
 func (w *RpsGameExpiryWorker) Work(ctx context.Context, job *jobs.Job[RpsGameExpiryJobArgs]) error {
 	processed, err := w.rpsGame.ExpireGamesAndRefundBets(ctx)
 	if processed > 0 {
-		slog.InfoContext(ctx, "rps expiry sweep: refunded expired bet games", slog.Int("count", processed))
+		slog.InfoContext(ctx, "rps expiry sweep: cancelled expired games", slog.Int("count", processed))
 	}
 
 	return errors.Join(err, enqueueSweep(ctx, w.enqueuer, &RpsGameExpiryJobArgs{}, time.Now().Add(RpsGameExpirySweepInterval)))

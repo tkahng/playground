@@ -437,14 +437,15 @@ type RpsGameWithParticipants struct {
 	InvitedParticipant    *models.RpsParticipant
 }
 
-// ExpireGamesAndRefundBets finds all pending bet games whose expiry has passed,
-// marks each cancelled, and voids the host's pending escrow transfer.
+// ExpireGamesAndRefundBets finds all pending games whose expiry has passed, marks each
+// cancelled, and voids the host's pending escrow transfer if the game has a bet. Guests who
+// didn't answer are marked declined, because a player can have only one pending invitation.
 // Errors from individual games are logged and collected; the sweep continues
 // for all remaining games and returns a joined error at the end.
 func (d *DbRpsGameService) ExpireGamesAndRefundBets(ctx context.Context) (int, error) {
-	expiredGames, err := d.adapter.Gaming().FindExpiredPendingBetGames(ctx)
+	expiredGames, err := d.adapter.Gaming().FindExpiredPendingGames(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("find expired bet games: %w", err)
+		return 0, fmt.Errorf("find expired games: %w", err)
 	}
 
 	processed := 0
@@ -462,6 +463,19 @@ func (d *DbRpsGameService) ExpireGamesAndRefundBets(ctx context.Context) (int, e
 			locked.Status = models.RpsGameStatusCancelled
 			if _, err := d.adapter.Gaming().UpdateRpsGame(txCtx, locked); err != nil {
 				return fmt.Errorf("cancel expired game %s: %w", game.ID, err)
+			}
+			unanswered, err := d.adapter.Gaming().FindRpsParticipants(txCtx, &stores.RpsParticipantFilter{
+				RpsGameIds: []uuid.UUID{game.ID},
+				Statuses:   []models.RpsParticipantStatus{models.RpsParticipantStatusPending},
+			})
+			if err != nil {
+				return fmt.Errorf("find guest of expired game %s: %w", game.ID, err)
+			}
+			for _, guest := range unanswered {
+				guest.Status = models.RpsParticipantStatusDeclined
+				if _, err := d.adapter.Gaming().UpdateRpsParticipant(txCtx, guest); err != nil {
+					return fmt.Errorf("release guest of expired game %s: %w", game.ID, err)
+				}
 			}
 			if d.betting != nil && game.HostBetTransferID != nil {
 				if game.GuestBetTransferID != nil {
