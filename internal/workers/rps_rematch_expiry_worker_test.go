@@ -67,8 +67,8 @@ func TestRpsRematchExpiryWorker_Work_Success_ReEnqueues(t *testing.T) {
 	if next.UniqueKey == nil || *next.UniqueKey != RpsRematchExpirySweepKind {
 		t.Errorf("re-enqueued UniqueKey = %v, want %q", next.UniqueKey, RpsRematchExpirySweepKind)
 	}
-	if next.MaxAttempts != 1 {
-		t.Errorf("re-enqueued MaxAttempts = %d, want 1", next.MaxAttempts)
+	if next.MaxAttempts < 2 {
+		t.Errorf("re-enqueued MaxAttempts = %d, want more than 1", next.MaxAttempts)
 	}
 }
 
@@ -86,7 +86,7 @@ func TestRpsRematchExpiryWorker_Work_ZeroExpired_StillReEnqueues(t *testing.T) {
 	}
 }
 
-func TestRpsRematchExpiryWorker_Work_ServiceError_DoesNotReEnqueue(t *testing.T) {
+func TestRpsRematchExpiryWorker_Work_ServiceError_StillReEnqueues(t *testing.T) {
 	t.Parallel()
 	svc := &mockRematchSvc{err: errors.New("db failure")}
 	enq := &mockEnqueuer{}
@@ -96,19 +96,19 @@ func TestRpsRematchExpiryWorker_Work_ServiceError_DoesNotReEnqueue(t *testing.T)
 	if err == nil {
 		t.Fatal("Work() expected error, got nil")
 	}
-	if len(enq.enqueued) != 0 {
-		t.Errorf("re-enqueue count = %d, want 0 on service error", len(enq.enqueued))
+	if len(enq.enqueued) != 1 {
+		t.Errorf("re-enqueue count = %d, want 1 on service error", len(enq.enqueued))
 	}
 }
 
-func TestRpsRematchExpiryWorker_Work_EnqueueError_DoesNotSurfaceError(t *testing.T) {
+func TestRpsRematchExpiryWorker_Work_EnqueueError_IsRetried(t *testing.T) {
 	t.Parallel()
 	svc := &mockRematchSvc{processed: 1}
 	enq := &mockEnqueuer{err: errors.New("enqueue failed")}
 	worker := NewRpsRematchExpiryWorker(svc, enq)
 
-	if err := worker.Work(context.Background(), makeRematchJob()); err != nil {
-		t.Errorf("Work() returned %v, want nil (enqueue failure is non-fatal)", err)
+	if err := worker.Work(context.Background(), makeRematchJob()); err == nil {
+		t.Error("Work() returned nil, want the enqueue error")
 	}
 }
 
@@ -190,16 +190,14 @@ func TestRpsRematchExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 		if err != nil {
 			t.Fatalf("find re-enqueued job: %v", err)
 		}
-		if len(rows) == 0 {
-			t.Error("expected a re-enqueued sweep job after execution, found none")
+		if len(rows) != 1 {
+			t.Fatalf("job count = %d, want 1", len(rows))
 		}
-		for _, row := range rows {
-			if row.Status == models.JobStatusDone {
-				continue
-			}
-			if row.Status != models.JobStatusPending {
-				t.Errorf("re-enqueued job status = %q, want %q", row.Status, models.JobStatusPending)
-			}
+		if rows[0].Status != models.JobStatusPending {
+			t.Errorf("job status = %q, want %q", rows[0].Status, models.JobStatusPending)
+		}
+		if !rows[0].RunAfter.After(time.Now()) {
+			t.Errorf("next run = %v, want a time in the future", rows[0].RunAfter)
 		}
 	})
 }

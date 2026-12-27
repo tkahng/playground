@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -141,6 +142,50 @@ func TestPoller_RunsStuckJob(t *testing.T) {
 		require.NoError(t, dbx.QueryRow(ctx, "SELECT status FROM app.jobs").Scan(&status))
 		assert.Equal(t, models.JobStatusDone, status)
 	})
+}
+
+// A job can be queued again under its unique key while it runs, by itself or by a request.
+func TestPoller_KeepsJobQueuedAgainWhileRunning(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name        string
+		maxAttempts int
+		err         error
+	}{
+		{name: "after success", maxAttempts: 1},
+		{name: "after the last attempt fails", maxAttempts: 1, err: errors.New("failed")},
+		{name: "after an attempt fails", maxAttempts: 3, err: errors.New("failed")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
+				testJobs := setupJobs(dbx)
+				key := "same_key"
+				enqueue := func(runAfter time.Time) error {
+					return testJobs.Manager.Enqueue(ctx, &EnqueueParams{
+						Args:        EmailJobArgs{},
+						UniqueKey:   &key,
+						RunAfter:    runAfter,
+						MaxAttempts: tt.maxAttempts,
+					})
+				}
+				nextRun := time.Now().Add(time.Hour)
+				testJobs.Worker.WorkFunc = func(ctx context.Context, job *Job[EmailJobArgs]) error {
+					require.NoError(t, enqueue(nextRun))
+					return tt.err
+				}
+				require.NoError(t, enqueue(time.Now()))
+
+				require.NoError(t, testJobs.Poller.PollOnce(ctx))
+
+				var status models.JobStatus
+				var runAfter time.Time
+				require.NoError(t, dbx.QueryRow(ctx, "SELECT status, run_after FROM app.jobs").Scan(&status, &runAfter))
+				assert.Equal(t, models.JobStatusPending, status)
+				assert.WithinDuration(t, nextRun, runAfter, time.Second)
+			})
+		})
+	}
 }
 
 type TestJobService struct {

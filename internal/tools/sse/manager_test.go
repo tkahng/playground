@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/tkahng/playground/internal/tools/sse"
@@ -85,4 +86,37 @@ func TestManager_IsChannelConnected_TrueWhileOneOfTwoClientsConnected(t *testing
 	cancel2()
 	m.UnregisterClient(c2)
 	assert.False(t, m.IsChannelConnected(channel))
+}
+
+// Streams end after the manager when the app stops, and must not wait for it.
+func TestManager_DoesNotBlockClientsAfterStop(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	m := sse.NewManager(slog.Default())
+	stopped := make(chan struct{})
+	go func() {
+		m.Run(ctx)
+		close(stopped)
+	}()
+	open := sse.NewClient("open", func(any) error { return nil }, slog.Default(), nil)
+	openCtx, openCancel := context.WithCancel(context.Background())
+	m.RegisterClient(openCtx, openCancel, open)
+	cancel()
+	<-stopped
+	assert.Error(t, openCtx.Err(), "stopping ends open streams")
+
+	late := sse.NewClient("late", func(any) error { return nil }, slog.Default(), nil)
+	lateCtx, lateCancel := context.WithCancel(context.Background())
+	defer lateCancel()
+	done := make(chan struct{})
+	go func() {
+		m.UnregisterClient(open)
+		m.RegisterClient(lateCtx, lateCancel, late)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("client is blocked by the stopped manager")
+	}
+	assert.Error(t, lateCtx.Err(), "a stream opened after the stop ends at once")
 }

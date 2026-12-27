@@ -3843,12 +3843,20 @@ export interface components {
             data: components["schemas"]["ProjectStatusChangedNotificationData"];
             notification: components["schemas"]["NotificationContent"];
         };
+        NotificationPayloadRpsGameCancelledData: {
+            data: components["schemas"]["RpsGameCancelledData"];
+            notification: components["schemas"]["NotificationContent"];
+        };
         NotificationPayloadRpsGameChallengedData: {
             data: components["schemas"]["RpsGameChallengedData"];
             notification: components["schemas"]["NotificationContent"];
         };
         NotificationPayloadRpsGameCompletedData: {
             data: components["schemas"]["RpsGameCompletedData"];
+            notification: components["schemas"]["NotificationContent"];
+        };
+        NotificationPayloadRpsGameExpiringSoonData: {
+            data: components["schemas"]["RpsGameExpiringSoonData"];
             notification: components["schemas"]["NotificationContent"];
         };
         NotificationPayloadRpsRematchAcceptedData: {
@@ -4169,6 +4177,10 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        RpsGameCancelledData: {
+            cancelling_player_id: string;
+            game_id: string;
+        };
         RpsGameChallengedData: {
             game_id: string;
             requesting_email: string;
@@ -4179,6 +4191,10 @@ export interface components {
             opponent_move: string;
             result: string;
             your_move: string;
+        };
+        RpsGameExpiringSoonData: {
+            expires_at: string;
+            game_id: string;
         };
         RpsGameRequestInput: {
             /**
@@ -10891,6 +10907,17 @@ export interface operations {
                         /** @description The retry time in milliseconds. */
                         retry?: number;
                     } | {
+                        data: components["schemas"]["NotificationPayloadRpsGameCancelledData"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "rps_game_cancelled";
+                        /** @description The event ID. */
+                        id?: number | string;
+                        /** @description The retry time in milliseconds. */
+                        retry?: number;
+                    } | {
                         data: components["schemas"]["NotificationPayloadRpsGameChallengedData"];
                         /**
                          * @description The event name.
@@ -10908,6 +10935,17 @@ export interface operations {
                          * @constant
                          */
                         event: "rps_game_completed";
+                        /** @description The event ID. */
+                        id?: number | string;
+                        /** @description The retry time in milliseconds. */
+                        retry?: number;
+                    } | {
+                        data: components["schemas"]["NotificationPayloadRpsGameExpiringSoonData"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "rps_game_expiring_soon";
                         /** @description The event ID. */
                         id?: number | string;
                         /** @description The retry time in milliseconds. */
