@@ -14,7 +14,7 @@ var rootCmd = &cobra.Command{
 }
 
 func init() {
-	rootCmd.AddCommand(NewServeCmd(), NewMigrateCmd(), NewSeedCmd(), NewSuperuserCmd(), NewStripeCmd())
+	rootCmd.AddCommand(NewServeCmd(), NewMigrateCmd(), NewSeedCmd(), NewSuperuserCmd(), NewStripeCmd(), NewOpenApiCmd())
 }
 
 func Execute() {

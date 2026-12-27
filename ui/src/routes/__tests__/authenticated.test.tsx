@@ -48,9 +48,7 @@ vi.mock("@tanstack/react-router", async () => {
 
 // ─── Import subject AFTER mocks are in place ────────────────────────────────
 
-// eslint-disable-next-line import/first
 import { useRouterState } from "@tanstack/react-router";
-// eslint-disable-next-line import/first
 import { AuthGuard } from "@/routes/_authenticated";
 
 const mockUseRouterState = vi.mocked(useRouterState);

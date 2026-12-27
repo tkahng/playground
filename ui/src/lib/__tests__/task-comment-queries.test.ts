@@ -38,14 +38,14 @@ afterEach(() => vi.clearAllMocks());
 
 describe("listTaskComments", () => {
   it("calls GET /api/tasks/{task-id}/comments with auth header", async () => {
-    vi.mocked((client as any).GET).mockResolvedValue({
+    vi.mocked(client.GET).mockResolvedValue({
       data: [mockComment],
       error: null,
-    });
+    } as never);
 
     const result = await listTaskComments(TOKEN, TASK_ID);
 
-    expect((client as any).GET).toHaveBeenCalledWith(
+    expect(client.GET).toHaveBeenCalledWith(
       `/api/tasks/{task-id}/comments`,
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: `Bearer ${TOKEN}` }),
@@ -57,32 +57,32 @@ describe("listTaskComments", () => {
   });
 
   it("returns empty array when data is null", async () => {
-    vi.mocked((client as any).GET).mockResolvedValue({ data: null, error: null });
+    vi.mocked(client.GET).mockResolvedValue({ data: null, error: null } as never);
     const result = await listTaskComments(TOKEN, TASK_ID);
     expect(result).toEqual([]);
   });
 
   it("throws ApiError on server error", async () => {
-    vi.mocked((client as any).GET).mockResolvedValue({
+    vi.mocked(client.GET).mockResolvedValue({
       data: null,
       error: { title: "Not Found", status: 404 },
-    });
+    } as never);
     await expect(listTaskComments(TOKEN, TASK_ID)).rejects.toThrow();
   });
 });
 
 describe("createTaskComment", () => {
   it("calls POST /api/tasks/{task-id}/comments with body", async () => {
-    vi.mocked((client as any).POST).mockResolvedValue({
+    vi.mocked(client.POST).mockResolvedValue({
       data: mockComment,
       error: null,
-    });
+    } as never);
 
     const result = await createTaskComment(TOKEN, TASK_ID, {
       content: "hello world",
     });
 
-    expect((client as any).POST).toHaveBeenCalledWith(
+    expect(client.POST).toHaveBeenCalledWith(
       `/api/tasks/{task-id}/comments`,
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: `Bearer ${TOKEN}` }),
@@ -95,10 +95,10 @@ describe("createTaskComment", () => {
   });
 
   it("throws ApiError on server error", async () => {
-    vi.mocked((client as any).POST).mockResolvedValue({
+    vi.mocked(client.POST).mockResolvedValue({
       data: null,
       error: { title: "Unprocessable Entity", status: 422 },
-    });
+    } as never);
     await expect(
       createTaskComment(TOKEN, TASK_ID, { content: "" }),
     ).rejects.toThrow();
@@ -108,16 +108,16 @@ describe("createTaskComment", () => {
 describe("updateTaskComment", () => {
   it("calls PUT /api/tasks/{task-id}/comments/{comment-id}", async () => {
     const updated = { ...mockComment, content: "edited" };
-    vi.mocked((client as any).PUT).mockResolvedValue({
+    vi.mocked(client.PUT).mockResolvedValue({
       data: updated,
       error: null,
-    });
+    } as never);
 
     const result = await updateTaskComment(TOKEN, TASK_ID, COMMENT_ID, {
       content: "edited",
     });
 
-    expect((client as any).PUT).toHaveBeenCalledWith(
+    expect(client.PUT).toHaveBeenCalledWith(
       `/api/tasks/{task-id}/comments/{comment-id}`,
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: `Bearer ${TOKEN}` }),
@@ -129,10 +129,10 @@ describe("updateTaskComment", () => {
   });
 
   it("throws ApiError when not the author", async () => {
-    vi.mocked((client as any).PUT).mockResolvedValue({
+    vi.mocked(client.PUT).mockResolvedValue({
       data: null,
       error: { title: "Forbidden", status: 403 },
-    });
+    } as never);
     await expect(
       updateTaskComment(TOKEN, TASK_ID, COMMENT_ID, { content: "x" }),
     ).rejects.toThrow();
@@ -141,14 +141,14 @@ describe("updateTaskComment", () => {
 
 describe("deleteTaskComment", () => {
   it("calls DELETE /api/tasks/{task-id}/comments/{comment-id}", async () => {
-    vi.mocked((client as any).DELETE).mockResolvedValue({
+    vi.mocked(client.DELETE).mockResolvedValue({
       data: null,
       error: null,
-    });
+    } as never);
 
     await deleteTaskComment(TOKEN, TASK_ID, COMMENT_ID);
 
-    expect((client as any).DELETE).toHaveBeenCalledWith(
+    expect(client.DELETE).toHaveBeenCalledWith(
       `/api/tasks/{task-id}/comments/{comment-id}`,
       expect.objectContaining({
         headers: expect.objectContaining({ Authorization: `Bearer ${TOKEN}` }),
@@ -158,10 +158,10 @@ describe("deleteTaskComment", () => {
   });
 
   it("throws ApiError on 403", async () => {
-    vi.mocked((client as any).DELETE).mockResolvedValue({
+    vi.mocked(client.DELETE).mockResolvedValue({
       data: null,
       error: { title: "Forbidden", status: 403 },
-    });
+    } as never);
     await expect(
       deleteTaskComment(TOKEN, TASK_ID, COMMENT_ID),
     ).rejects.toThrow();

@@ -51,10 +51,10 @@ The dev server runs on port 5173 and sends `/api` requests to the backend on por
 |---|---|
 | `npm run dev` | Starts the dev server |
 | `npm run build` | Checks types and builds into `dist/` |
-| `npm test` | Runs the tests once |
+| `npm test` | Checks types and runs the tests once |
 | `npm run test:watch` | Runs the tests again on each change |
 | `npm run lint` | Runs ESLint |
-| `npm run generate:schema` | Updates `schema.d.ts` from the running backend |
+| `npm run generate:schema` | Updates `schema.d.ts` from the backend's code. Needs Go. |
 | `npm run ui:add <name>` | Adds a shadcn/ui component |
 
-After changing an API route, run `generate:schema` and use the generated types instead of writing your own. To find type errors, use `npm run build`: `tsc --noEmit` alone checks no files here.
+After changing an API route, run `generate:schema` and use the generated types instead of writing your own. `npm run typecheck` finds type errors: `tsc --noEmit` without `-b` checks no files here.

@@ -37,7 +37,7 @@ function mockTeams(total: number) {
   vi.mocked(getUserTeamMembers).mockResolvedValue({
     data: total > 0 ? [{ team: { name: "Alpha", slug: "alpha" }, role: "owner" }] : [],
     meta: { total, page: 0, per_page: 10 },
-  } as any);
+  } as never);
 }
 
 function renderPage(verified = false) {

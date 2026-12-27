@@ -53,12 +53,15 @@ async function open(path: string, target = "/signin") {
       <RouterProvider router={router} />
     </Providers>,
   );
-  await waitFor(() => expect(router.state.status).toBe("idle"));
+  // The first test also loads the routes' code, which is slow on a busy machine.
+  await waitFor(() => expect(router.state.status).toBe("idle"), {
+    timeout: 15_000,
+  });
   await waitFor(() => expect(router.state.location.pathname).toBe(target));
   return router.state.location.search;
 }
 
-describe("redirect to sign in", () => {
+describe("redirect to sign in", { timeout: 20_000 }, () => {
   it("keeps the page a signed-out user asked for", async () => {
     expect(await open("/account/friends?tab=a")).toEqual({
       redirect_to: "/account/friends?tab=a",

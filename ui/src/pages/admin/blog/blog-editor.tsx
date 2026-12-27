@@ -31,7 +31,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type MediaItem } from "@/lib/media-queries";
 import { ArrowLeft, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 interface BlogEditorProps {
@@ -55,7 +55,7 @@ export default function BlogEditor({ postId }: BlogEditorProps) {
   const [featuredImage, setFeaturedImage] = useState<MediaItem | null>(null);
   // Track whether the form has been initialised from server data so a
   // background refetch after saving does not reset in-progress edits.
-  const initializedRef = useRef(false);
+  const [initialized, setInitialized] = useState(false);
 
   const { data: existingPost, isLoading: loadingPost, isError: loadError } = useQuery({
     queryKey: ["admin-blog-post", postId],
@@ -71,34 +71,32 @@ export default function BlogEditor({ postId }: BlogEditorProps) {
     queryFn: listBlogTags,
   });
 
-  useEffect(() => {
-    // Only initialise once — subsequent background refetches must not reset
-    // in-progress edits the user has made since the last save.
-    if (existingPost && !initializedRef.current) {
-      initializedRef.current = true;
-      setTitle(existingPost.title);
-      setContent(existingPost.content);
-      setContentFormat(existingPost.content_format);
-      setSeoTitle(existingPost.seo_title ?? "");
-      setSeoDescription(existingPost.seo_description ?? "");
-      setSelectedTagIds((existingPost.tags ?? []).map((t) => t.id));
-      if (existingPost.featured_image_id && existingPost.featured_image_url) {
-        setFeaturedImage({
-          id: existingPost.featured_image_id,
-          url: existingPost.featured_image_url,
-          storage_key: existingPost.featured_image_id,
-          mime_type: "",
-          size: 0,
-          original_filename: "",
-          alt_text: null,
-          width: null,
-          height: null,
-          created_at: "",
-          updated_at: "",
-        });
-      }
+  // Only initialise once — subsequent background refetches must not reset
+  // in-progress edits the user has made since the last save.
+  if (existingPost && !initialized) {
+    setInitialized(true);
+    setTitle(existingPost.title);
+    setContent(existingPost.content);
+    setContentFormat(existingPost.content_format);
+    setSeoTitle(existingPost.seo_title ?? "");
+    setSeoDescription(existingPost.seo_description ?? "");
+    setSelectedTagIds((existingPost.tags ?? []).map((t) => t.id));
+    if (existingPost.featured_image_id && existingPost.featured_image_url) {
+      setFeaturedImage({
+        id: existingPost.featured_image_id,
+        url: existingPost.featured_image_url,
+        storage_key: existingPost.featured_image_id,
+        mime_type: "",
+        size: 0,
+        original_filename: "",
+        alt_text: null,
+        width: null,
+        height: null,
+        created_at: "",
+        updated_at: "",
+      });
     }
-  }, [existingPost]);
+  }
 
   const createMutation = useMutation({
     mutationFn: (input: CreateBlogPostInput) => createBlogPost(token, input),
