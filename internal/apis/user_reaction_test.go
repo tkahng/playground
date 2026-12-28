@@ -37,6 +37,7 @@ func TestUserReactionStats_ReturnOnlyWhatThePageShows(t *testing.T) {
 		}
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &stats))
 		assertPublicHello(t, hello, stats.LastCreated)
+		assertNoVisitorDetails(t, w.Body.String())
 	})
 }
 
@@ -62,16 +63,22 @@ func TestUserReactionStream_SendsOnlyWhatThePageShows(t *testing.T) {
 		}
 		require.NoError(t, json.Unmarshal(message, &event))
 		assertPublicHello(t, hello, event.Stats.LastCreated)
+		assertNoVisitorDetails(t, string(message))
 	})
 }
 
-// createHello saves a hello with every detail that the app stores about a visitor.
+const (
+	visitorAddress = "203.0.113.7"
+	visitorCity    = "Paris"
+)
+
+// createHello saves a hello with an address and a city, which the app stores but doesn't show.
 func createHello(t *testing.T, ctx context.Context, db database.Dbx) *models.UserReaction {
 	t.Helper()
 	hello, err := stores.NewDbUserReactionStore(db).CreateUserReaction(ctx, &models.UserReaction{
 		Type:      "hello",
-		IpAddress: types.Pointer("203.0.113.7"),
-		City:      types.Pointer("Paris"),
+		IpAddress: types.Pointer(visitorAddress),
+		City:      types.Pointer(visitorCity),
 		Country:   types.Pointer("FR"),
 	})
 	require.NoError(t, err)
@@ -85,6 +92,13 @@ func assertPublicHello(t *testing.T, hello *models.UserReaction, got map[string]
 	assert.Equal(t, "FR", got["country"])
 	assert.Contains(t, got, "created_at")
 	assert.Len(t, got, 3, "only the ID, country and time are public")
+}
+
+// assertNoVisitorDetails checks the whole response, not only the part about the last hello.
+func assertNoVisitorDetails(t *testing.T, response string) {
+	t.Helper()
+	assert.NotContains(t, response, visitorAddress)
+	assert.NotContains(t, response, visitorCity)
 }
 
 // recordingStream keeps the last message instead of sending it to browsers.
