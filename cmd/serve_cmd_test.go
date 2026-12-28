@@ -17,8 +17,10 @@ import (
 func TestShutdown_WaitsForOpenRequests(t *testing.T) {
 	t.Parallel()
 
-	// A request that is still working when the shutdown starts.
+	// started is closed when the handler starts, which unblocks the receive below.
 	started := make(chan struct{})
+
+	// A server whose request is still working when the shutdown starts.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		close(started)
 		time.Sleep(300 * time.Millisecond)
@@ -58,9 +60,12 @@ func TestShutdown_WaitsForOpenRequests(t *testing.T) {
 func TestShutdown_ClosesAppWhenRequestTakesTooLong(t *testing.T) {
 	t.Parallel()
 
-	// A request that only ends when its connection is closed.
+	// started is closed when the handler starts, which unblocks the receive below.
 	started := make(chan struct{})
+	// requestEnded is closed when the handler returns.
 	requestEnded := make(chan struct{})
+
+	// A server whose request only ends when its connection is closed.
 	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		close(started)
 		<-r.Context().Done()

@@ -25,12 +25,16 @@ func TestSseStreams_ListEveryNotification(t *testing.T) {
 	api := apis.NewAppApiWithRouter(core.NewTestBaseApp(conf.ZeroEnvConfig(), &database.Queries{}))
 	api.RegisterRoutes()
 	paths := api.Api().OpenAPI().Paths
+
+	// streamSpec returns the description of one stream as text.
 	streamSpec := func(path string) string {
 		require.Contains(t, paths, path)
 		spec, err := json.Marshal(paths[path].Get)
 		require.NoError(t, err)
 		return string(spec)
 	}
+
+	// The app has two streams: one for a team member and one for a player.
 	teamStream := streamSpec("/api/team-members/{team-member-id}/sse")
 	playerStream := streamSpec("/api/players/{player-id}/sse")
 
@@ -39,6 +43,8 @@ func TestSseStreams_ListEveryNotification(t *testing.T) {
 	files, err := filepath.Glob("../notification/*.go")
 	require.NoError(t, err)
 	kind := regexp.MustCompile(`Kind\(\) string \{\s*return "(\w+)"`)
+
+	// Check each type against its own stream, and count them.
 	found := 0
 	for _, file := range files {
 		source, err := os.ReadFile(file)

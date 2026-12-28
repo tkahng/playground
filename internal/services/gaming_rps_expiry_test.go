@@ -26,10 +26,12 @@ func TestExpireGames_FreesBothPlayers(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
-				// Two players with 1000 points each.
+				// Set up the services on the test's database.
 				adapter := stores.NewDbAdapterDecorators(db)
 				ledger := NewDbLedgerService(adapter)
 				service := NewDbRpsGameService(adapter, NewDbBettingService(adapter, ledger))
+
+				// newPlayer creates a player with a user account and 1000 points.
 				newPlayer := func(email string) *models.Player {
 					user := mustCreateUser(t, ctx, adapter, email)
 					player, err := adapter.Gaming().CreatePlayer(ctx, &models.Player{Email: email, UserID: &user.ID})
@@ -37,9 +39,11 @@ func TestExpireGames_FreesBothPlayers(t *testing.T) {
 					mustFundPlayerWallet(t, ctx, adapter, ledger, player.UserID, 1000)
 					return player
 				}
+
+				// Two players with 1000 points each.
 				host, guest := newPlayer("expiry-host@example.com"), newPlayer("expiry-guest@example.com")
 
-				// Starts a game. The first player has already chosen a move, and the second must still answer.
+				// challenge starts a game. The first player has already chosen a move, and the second must still answer.
 				challenge := func(from, to *models.Player) *RpsGameWithParticipants {
 					game, err := service.RequestGame(ctx, &RpsGameRequestInput{
 						RequestingPlayerID:   from.ID,

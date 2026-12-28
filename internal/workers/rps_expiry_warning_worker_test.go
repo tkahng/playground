@@ -37,17 +37,21 @@ func TestRpsExpiryWarningWorker_WarnsOnceAndRepeats(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
 
-		// A pending game with one player. It expires in an hour, and warnings go out a day ahead.
+		// A player with a user account.
 		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "expiry-warning@example.com"})
 		require.NoError(t, err)
 		player, err := adapter.Gaming().CreatePlayer(ctx, &models.Player{Email: user.Email, UserID: &user.ID})
 		require.NoError(t, err)
+
+		// A pending game that expires in an hour. Warnings go out a day ahead, so it is due.
 		game, err := adapter.Gaming().CreateRpsGame(ctx, &models.RpsGame{
 			Status:    models.RpsGameStatusPending,
 			ExpiresAt: time.Now().Add(time.Hour),
 			Metadata:  []byte("{}"),
 		})
 		require.NoError(t, err)
+
+		// The player takes part in the game, so the warning goes to them.
 		_, err = adapter.Gaming().CreateRpsParticipant(ctx, &models.RpsParticipant{
 			GameID:   game.ID,
 			PlayerID: player.ID,
@@ -59,11 +63,13 @@ func TestRpsExpiryWarningWorker_WarnsOnceAndRepeats(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		// Run the job twice. The first run marks the game as warned, so the second must send nothing.
+		// Set up the job. It records what it sends and queues.
 		sender := &recordingWarningSender{}
 		enqueuer := &mockEnqueuer{}
 		worker := NewRpsExpiryWarningWorker(adapter, sender, enqueuer)
 		job := &jobs.Job[RpsExpiryWarningJobArgs]{JobRow: &models.JobRow{}}
+
+		// Run the job twice. The first run marks the game as warned, so the second must send nothing.
 		require.NoError(t, worker.Work(ctx, job))
 		require.NoError(t, worker.Work(ctx, job))
 

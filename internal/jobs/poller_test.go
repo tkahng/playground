@@ -165,7 +165,8 @@ func TestPoller_KeepsJobQueuedAgainWhileRunning(t *testing.T) {
 			testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 				testJobs := setupJobs(dbx)
 
-				// With the same unique key, queuing again changes the existing row instead of adding one.
+				// enqueue queues the job, always with the same unique key. Queuing it again changes the
+				// existing row instead of adding one.
 				key := "same_key"
 				enqueue := func(runAfter time.Time) error {
 					return testJobs.Manager.Enqueue(ctx, &EnqueueParams{
