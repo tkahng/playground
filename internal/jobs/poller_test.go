@@ -145,8 +145,12 @@ func TestPoller_RunsStuckJob(t *testing.T) {
 }
 
 // A job can be queued again under its unique key while it runs, by itself or by a request.
+// That next run must not be lost when the current one ends.
 func TestPoller_KeepsJobQueuedAgainWhileRunning(t *testing.T) {
 	t.Parallel()
+
+	// The poller updates the job when a run ends. Each case is a different update, and none may
+	// overwrite the run that was queued meanwhile.
 	for _, tt := range []struct {
 		name        string
 		maxAttempts int
@@ -160,6 +164,8 @@ func TestPoller_KeepsJobQueuedAgainWhileRunning(t *testing.T) {
 			t.Parallel()
 			testdb.WithClone(t, func(ctx context.Context, dbx database.Dbx) {
 				testJobs := setupJobs(dbx)
+
+				// With the same unique key, queuing again changes the existing row instead of adding one.
 				key := "same_key"
 				enqueue := func(runAfter time.Time) error {
 					return testJobs.Manager.Enqueue(ctx, &EnqueueParams{
@@ -169,15 +175,19 @@ func TestPoller_KeepsJobQueuedAgainWhileRunning(t *testing.T) {
 						MaxAttempts: tt.maxAttempts,
 					})
 				}
+
+				// While it runs, the job queues itself again for an hour later. Then it succeeds or fails.
 				nextRun := time.Now().Add(time.Hour)
 				testJobs.Worker.WorkFunc = func(ctx context.Context, job *Job[EmailJobArgs]) error {
 					require.NoError(t, enqueue(nextRun))
 					return tt.err
 				}
-				require.NoError(t, enqueue(time.Now()))
 
+				// Queue the first run for now, and let the poller run it once.
+				require.NoError(t, enqueue(time.Now()))
 				require.NoError(t, testJobs.Poller.PollOnce(ctx))
 
+				// The job still waits for its next run. It isn't done or failed, and its time hasn't changed.
 				var status models.JobStatus
 				var runAfter time.Time
 				require.NoError(t, dbx.QueryRow(ctx, "SELECT status, run_after FROM app.jobs").Scan(&status, &runAfter))

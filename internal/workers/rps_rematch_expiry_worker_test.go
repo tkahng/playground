@@ -67,6 +67,7 @@ func TestRpsRematchExpiryWorker_Work_Success_ReEnqueues(t *testing.T) {
 	if next.UniqueKey == nil || *next.UniqueKey != RpsRematchExpirySweepKind {
 		t.Errorf("re-enqueued UniqueKey = %v, want %q", next.UniqueKey, RpsRematchExpirySweepKind)
 	}
+	// With one attempt, a sweep that couldn't queue its next run would stop until the app restarts.
 	if next.MaxAttempts < 2 {
 		t.Errorf("re-enqueued MaxAttempts = %d, want more than 1", next.MaxAttempts)
 	}
@@ -86,21 +87,27 @@ func TestRpsRematchExpiryWorker_Work_ZeroExpired_StillReEnqueues(t *testing.T) {
 	}
 }
 
+// One failed sweep must not stop the later ones.
 func TestRpsRematchExpiryWorker_Work_ServiceError_StillReEnqueues(t *testing.T) {
 	t.Parallel()
 	svc := &mockRematchSvc{err: errors.New("db failure")}
 	enq := &mockEnqueuer{}
 	worker := NewRpsRematchExpiryWorker(svc, enq)
 
+	// The error is still returned, so the poller knows that the sweep failed.
 	err := worker.Work(context.Background(), makeRematchJob())
 	if err == nil {
 		t.Fatal("Work() expected error, got nil")
 	}
+
+	// The next sweep is queued anyway.
 	if len(enq.enqueued) != 1 {
 		t.Errorf("re-enqueue count = %d, want 1 on service error", len(enq.enqueued))
 	}
 }
 
+// If the next sweep can't be queued, Work returns the error. The poller then tries again, so the
+// schedule isn't lost.
 func TestRpsRematchExpiryWorker_Work_EnqueueError_IsRetried(t *testing.T) {
 	t.Parallel()
 	svc := &mockRematchSvc{processed: 1}
@@ -160,6 +167,7 @@ func TestSeedRpsRematchExpiryJob_Idempotent(t *testing.T) {
 	})
 }
 
+// Runs the sweep through the real queue: after one run, the same job waits for its next one.
 func TestRpsRematchExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 	t.Parallel()
 	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
@@ -171,6 +179,7 @@ func TestRpsRematchExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 		worker := NewRpsRematchExpiryWorker(svc, manager)
 		jobs.RegisterWorker(dispatcher, worker)
 
+		// Queue the first sweep, and let the poller run it once.
 		if err := SeedRpsRematchExpiryJob(ctx, manager); err != nil {
 			t.Fatalf("SeedRpsRematchExpiryJob() error = %v", err)
 		}
@@ -190,12 +199,14 @@ func TestRpsRematchExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 		if err != nil {
 			t.Fatalf("find re-enqueued job: %v", err)
 		}
+		// The sweep has one row, which it uses again. It must be waiting, not done.
 		if len(rows) != 1 {
 			t.Fatalf("job count = %d, want 1", len(rows))
 		}
 		if rows[0].Status != models.JobStatusPending {
 			t.Errorf("job status = %q, want %q", rows[0].Status, models.JobStatusPending)
 		}
+		// The time is the next run's, not that of the run that just ended.
 		if !rows[0].RunAfter.After(time.Now()) {
 			t.Errorf("next run = %v, want a time in the future", rows[0].RunAfter)
 		}

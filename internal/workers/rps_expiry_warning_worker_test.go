@@ -22,6 +22,7 @@ type sentWarning struct {
 	payload   any
 }
 
+// recordingWarningSender keeps the warnings instead of sending them.
 type recordingWarningSender struct{ sent []sentWarning }
 
 func (r *recordingWarningSender) Notify(_ context.Context, playerID uuid.UUID, notifType string, payload any) error {
@@ -29,10 +30,14 @@ func (r *recordingWarningSender) Notify(_ context.Context, playerID uuid.UUID, n
 	return nil
 }
 
+// A player gets one warning for a game that is about to expire, however often the job runs. The
+// job must also queue its next run each time, or warnings stop.
 func TestRpsExpiryWarningWorker_WarnsOnceAndRepeats(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
+
+		// A pending game with one player. It expires in an hour, and warnings go out a day ahead.
 		user, err := adapter.User().CreateUser(ctx, &models.User{Email: "expiry-warning@example.com"})
 		require.NoError(t, err)
 		player, err := adapter.Gaming().CreatePlayer(ctx, &models.Player{Email: user.Email, UserID: &user.ID})
@@ -54,6 +59,7 @@ func TestRpsExpiryWarningWorker_WarnsOnceAndRepeats(t *testing.T) {
 		})
 		require.NoError(t, err)
 
+		// Run the job twice. The first run marks the game as warned, so the second must send nothing.
 		sender := &recordingWarningSender{}
 		enqueuer := &mockEnqueuer{}
 		worker := NewRpsExpiryWarningWorker(adapter, sender, enqueuer)
@@ -61,16 +67,22 @@ func TestRpsExpiryWarningWorker_WarnsOnceAndRepeats(t *testing.T) {
 		require.NoError(t, worker.Work(ctx, job))
 		require.NoError(t, worker.Work(ctx, job))
 
+		// One warning, to the right player and about the right game.
 		require.Len(t, sender.sent, 1)
 		assert.Equal(t, player.ID, sender.sent[0].playerID)
+		// The UI listens for this name.
 		assert.Equal(t, "rps_game_expiring_soon", sender.sent[0].notifType)
+		// The live stream finds an event's name by its Go type, so the type matters too.
 		payload, ok := sender.sent[0].payload.(*notification.NotificationPayload[notification.RpsGameExpiringSoonData])
 		require.True(t, ok, "payload is %T", sender.sent[0].payload)
 		assert.Equal(t, game.ID, payload.Data.GameID)
+
+		// Both runs queued the next one, including the run that had nothing to send.
 		assert.Len(t, enqueuer.enqueued, 2)
 	})
 }
 
+// One failed run must not stop the later ones.
 func TestRpsExpiryWarningWorker_RepeatsAfterError(t *testing.T) {
 	t.Parallel()
 	enqueuer := &mockEnqueuer{}
@@ -78,6 +90,7 @@ func TestRpsExpiryWarningWorker_RepeatsAfterError(t *testing.T) {
 	adapter := &stores.StorageAdapterDecorator{GamingFunc: &stores.DbGamingStoreDecorator{}}
 	worker := NewRpsExpiryWarningWorker(adapter, &recordingWarningSender{}, enqueuer)
 
+	// The error is returned, so the poller knows that the run failed, and the next run is queued.
 	require.Error(t, worker.Work(context.Background(), &jobs.Job[RpsExpiryWarningJobArgs]{JobRow: &models.JobRow{}}))
 	assert.Len(t, enqueuer.enqueued, 1)
 }

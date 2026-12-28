@@ -98,6 +98,7 @@ func TestRpsGameExpiryWorker_Work_Success_ReEnqueues(t *testing.T) {
 		t.Errorf("re-enqueued UniqueKey = %v, want %q", next.UniqueKey, RpsGameExpirySweepKind)
 	}
 
+	// With one attempt, a sweep that couldn't queue its next run would stop until the app restarts.
 	if next.MaxAttempts < 2 {
 		t.Errorf("re-enqueued MaxAttempts = %d, want more than 1", next.MaxAttempts)
 	}
@@ -119,12 +120,14 @@ func TestRpsGameExpiryWorker_Work_ZeroProcessed_StillReEnqueues(t *testing.T) {
 	}
 }
 
+// One failed sweep must not stop the later ones.
 func TestRpsGameExpiryWorker_Work_ServiceError_StillReEnqueues(t *testing.T) {
 	t.Parallel()
 	svc := &mockRpsGameService{err: errors.New("db down")}
 	enq := &mockEnqueuer{}
 	worker := NewRpsGameExpiryWorker(svc, enq)
 
+	// The error is still returned, so the poller knows that the sweep failed.
 	err := worker.Work(context.Background(), makeJob())
 	if err == nil {
 		t.Fatal("Work() expected error, got nil")
@@ -133,15 +136,16 @@ func TestRpsGameExpiryWorker_Work_ServiceError_StillReEnqueues(t *testing.T) {
 		t.Errorf("Work() error = %q, want %q", err.Error(), "db down")
 	}
 
-	// One failed sweep must not stop the later ones.
+	// The next sweep is queued anyway.
 	if len(enq.enqueued) != 1 {
 		t.Errorf("re-enqueue count = %d, want 1 on service error", len(enq.enqueued))
 	}
 }
 
+// If the next sweep can't be queued, Work returns the error. The poller then tries again, so the
+// schedule isn't lost.
 func TestRpsGameExpiryWorker_Work_EnqueueError_IsRetried(t *testing.T) {
 	t.Parallel()
-	// The error makes the poller try the sweep again, so the schedule isn't lost.
 	svc := &mockRpsGameService{processed: 1}
 	enq := &mockEnqueuer{err: errors.New("enqueue failed")}
 	worker := NewRpsGameExpiryWorker(svc, enq)
@@ -177,6 +181,7 @@ func TestSeedRpsGameExpiryJob_InsertsJobWithCorrectKind(t *testing.T) {
 		if rows[0].UniqueKey == nil || *rows[0].UniqueKey != RpsGameExpirySweepKind {
 			t.Errorf("job UniqueKey = %v, want %q", rows[0].UniqueKey, RpsGameExpirySweepKind)
 		}
+		// The first sweep needs more than one attempt too, for the same reason as the later ones.
 		if rows[0].MaxAttempts < 2 {
 			t.Errorf("job MaxAttempts = %d, want more than 1", rows[0].MaxAttempts)
 		}
@@ -209,6 +214,7 @@ func TestSeedRpsGameExpiryJob_Idempotent(t *testing.T) {
 
 // --- Integration: seed → poller executes → re-enqueue appears in DB ---
 
+// Runs the sweep through the real queue: after one run, the same job waits for its next one.
 func TestRpsGameExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 	t.Parallel()
 	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
@@ -235,7 +241,6 @@ func TestRpsGameExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 			t.Errorf("ExpireGamesAndRefundBets called %d times, want 1", svc.calls)
 		}
 
-		// A new pending job should have been re-enqueued by the worker.
 		rows, err := repository.Job.Get(ctx, db, &map[string]any{
 			"kind":       map[string]any{"_eq": RpsGameExpirySweepKind},
 			"unique_key": map[string]any{"_eq": RpsGameExpirySweepKind},
@@ -243,12 +248,14 @@ func TestRpsGameExpiryWorker_Integration_SelfScheduling(t *testing.T) {
 		if err != nil {
 			t.Fatalf("find re-enqueued job: %v", err)
 		}
+		// The sweep has one row, which it uses again. It must be waiting, not done.
 		if len(rows) != 1 {
 			t.Fatalf("job count = %d, want 1", len(rows))
 		}
 		if rows[0].Status != models.JobStatusPending {
 			t.Errorf("job status = %q, want %q", rows[0].Status, models.JobStatusPending)
 		}
+		// The time is the next run's, not that of the run that just ended.
 		if !rows[0].RunAfter.After(time.Now()) {
 			t.Errorf("next run = %v, want a time in the future", rows[0].RunAfter)
 		}

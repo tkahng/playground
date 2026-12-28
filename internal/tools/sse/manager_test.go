@@ -90,6 +90,7 @@ func TestManager_IsChannelConnected_TrueWhileOneOfTwoClientsConnected(t *testing
 
 // Streams end after the manager when the app stops, and must not wait for it.
 func TestManager_DoesNotBlockClientsAfterStop(t *testing.T) {
+	// Start the manager. stopped tells us when Run has returned.
 	ctx, cancel := context.WithCancel(context.Background())
 	m := sse.NewManager(slog.Default())
 	stopped := make(chan struct{})
@@ -97,16 +98,23 @@ func TestManager_DoesNotBlockClientsAfterStop(t *testing.T) {
 		m.Run(ctx)
 		close(stopped)
 	}()
+
+	// Connect one stream, then stop the manager as the app does.
 	open := sse.NewClient("open", func(any) error { return nil }, slog.Default(), nil)
 	openCtx, openCancel := context.WithCancel(context.Background())
 	m.RegisterClient(openCtx, openCancel, open)
 	cancel()
 	<-stopped
+
 	assert.Error(t, openCtx.Err(), "stopping ends open streams")
 
+	// Nothing answers the manager's channels now. The open stream still has to disconnect, and a
+	// request that was already on its way may still connect.
 	late := sse.NewClient("late", func(any) error { return nil }, slog.Default(), nil)
 	lateCtx, lateCancel := context.WithCancel(context.Background())
 	defer lateCancel()
+
+	// Both calls run in the background, so that a blocked one fails the test instead of hanging it.
 	done := make(chan struct{})
 	go func() {
 		m.UnregisterClient(open)
@@ -118,5 +126,6 @@ func TestManager_DoesNotBlockClientsAfterStop(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("client is blocked by the stopped manager")
 	}
+
 	assert.Error(t, lateCtx.Err(), "a stream opened after the stop ends at once")
 }
