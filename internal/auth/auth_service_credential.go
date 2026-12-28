@@ -37,6 +37,7 @@ type CredentialsAuthenticator interface {
 	Signup(ctx context.Context, params *SignupInput) (*models.UserInfoTokens, error)
 	// Signin credentials user.
 	// If user with given email exists and has a credentials account, it will check password.
+	// A refused sign-in always returns the same error, whatever was wrong.
 	Signin(ctx context.Context, params *SigninInput) (*models.UserInfoTokens, error)
 	// Signout user.
 	// if given refresh token is valid, it will delete the refresh token.
@@ -114,6 +115,7 @@ func (a *AuthServiceImpl) Signup(ctx context.Context, params *SignupInput) (*mod
 // Signin implements AuthService.
 // Signin credentials user.
 // If user with given email exists and has a credentials account, it will check password.
+// A refused sign-in always returns the same error, whatever was wrong.
 func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*models.UserInfoTokens, error) {
 	user, err := a.adapter.User().FindUser(ctx, &stores.UserFilter{
 		Emails: []string{params.Email},
@@ -122,7 +124,7 @@ func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*mod
 		return nil, err
 	}
 	if user == nil {
-		return nil, shared.ErrUserNotFound
+		return nil, shared.ErrCredentialsIncorrect
 	}
 	account, err := a.adapter.UserAccount().FindUserAccount(ctx, &stores.UserAccountFilter{
 		UserIds:   []uuid.UUID{user.ID},
@@ -131,15 +133,15 @@ func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*mod
 	if err != nil {
 		return nil, err
 	}
-	if account == nil {
-		return nil, shared.ErrAccountNotFound
+	if account == nil || account.Password == nil {
+		return nil, shared.ErrCredentialsIncorrect
 	}
 	match, err := a.hash.Verify(params.Password, *account.Password)
 	if err != nil {
 		return nil, err
 	}
 	if !match {
-		return nil, shared.ErrPasswordIncorrect
+		return nil, shared.ErrCredentialsIncorrect
 	}
 	tokens, err := a.GenerateAuthTokens(ctx, params.Email)
 	if err != nil {

@@ -18,7 +18,7 @@ func (r RequiredPasswordField) String() string {
 
 type SignupInput struct {
 	Email    string                `json:"email" form:"email" format:"email" example:"tkahng+01@gmail.com"`
-	Password RequiredPasswordField `json:"password" form:"password" minimum:"8" example:"Password123!"`
+	Password RequiredPasswordField `json:"password" form:"password" minLength:"8" maxLength:"100" example:"Password123!"`
 	Name     *string               `json:"name"`
 }
 

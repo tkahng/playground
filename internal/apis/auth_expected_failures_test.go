@@ -62,6 +62,24 @@ func TestApi_Auth_ExpectedFailures(t *testing.T) {
 			message: "token to validate is empty",
 		},
 		{
+			name: "confirm a password reset with an unknown token",
+			send: func(t *testing.T, testApi *apis.TestApi) *httptest.ResponseRecorder {
+				return testApi.TestApi.Post("/auth/confirm-password-reset",
+					apis.ConfirmPasswordResetInput{Token: "unknown", Password: "Password456!", ConfirmPassword: "Password456!"})
+			},
+			status:  http.StatusNotFound,
+			message: "token not found",
+		},
+		{
+			name: "change password without signing in",
+			send: func(t *testing.T, testApi *apis.TestApi) *httptest.ResponseRecorder {
+				return testApi.TestApi.Post("/auth/password-reset",
+					apis.PasswordResetInput{PreviousPassword: "Password123!", NewPassword: "Password456!"})
+			},
+			status:  http.StatusNotFound,
+			message: "User not found",
+		},
+		{
 			name: "check an unknown password reset token",
 			send: func(t *testing.T, testApi *apis.TestApi) *httptest.ResponseRecorder {
 				return testApi.TestApi.Post("/auth/check-password-reset", map[string]string{"token": "unknown"})

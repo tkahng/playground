@@ -28,7 +28,7 @@ import { z } from "zod";
 
 const formSchema = z.object({
   email: z.string().email("Invalid email address").min(1, "Email is required"),
-  password: z.string().min(1),
+  password: z.string().min(8).max(100),
   email_verified_at: z.boolean().optional(),
 });
 

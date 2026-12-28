@@ -12,7 +12,7 @@ import (
 
 type SigninDto struct {
 	Email    string                `json:"email" form:"email" format:"email" example:"admin@k2dv.io"`
-	Password RequiredPasswordField `json:"password" form:"password" minimum:"8" example:"Password123!" required:"true"`
+	Password RequiredPasswordField `json:"password" form:"password" example:"Password123!" required:"true"`
 }
 
 type AuthenticatedInfoResponse struct {
@@ -33,7 +33,7 @@ func (a *Api) bindSignin(api huma.API) {
 			Summary:     "Sign in",
 			Description: "Count the number of colors for all themes",
 			Tags:        []string{"Auth"},
-			Errors:      []int{http.StatusNotFound, http.StatusTooManyRequests},
+			Errors:      []int{http.StatusUnauthorized, http.StatusTooManyRequests},
 			Middlewares: huma.Middlewares{rl},
 		},
 		a.SignIn,

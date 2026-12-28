@@ -50,7 +50,7 @@ const formSchema = z.object({
 });
 
 const updatePasswordSchema = z.object({
-  password: z.string().min(1, "New password is required"),
+  password: z.string().min(8).max(100),
 });
 
 export default function UserEdit() {

@@ -104,6 +104,7 @@ func TestRefreshToken_UnknownTokenIsRefused(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.Equal(t, http.StatusUnauthorized, postRefreshToken(testApi, token).Code)
+		assert.Equal(t, http.StatusUnauthorized, postRefreshToken(testApi, "").Code, "an empty token is unknown too")
 	})
 }
 

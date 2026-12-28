@@ -7976,8 +7976,8 @@ export interface operations {
                     "application/json": components["schemas"]["ApiUserInfoTokens"];
                 };
             };
-            /** @description Not Found */
-            404: {
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
