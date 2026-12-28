@@ -72,7 +72,7 @@ func Run2() error {
 	}
 
 	app := core.NewApp(opts)
-	if err := app.Adapter().Rbac().CreateTeamRolePermissions(firstCtx, shared.KnownTeamRolePermissionsMap); err != nil {
+	if err := app.Adapter().Rbac().SyncTeamRolePermissions(firstCtx, shared.KnownTeamRolePermissionsMap); err != nil {
 		return fmt.Errorf("sync team role permissions: %w", err)
 	}
 	appApi := apis.NewAppApiWithRouter(app)

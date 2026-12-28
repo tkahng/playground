@@ -22,7 +22,7 @@ type RbacStoreDecorator struct {
 	CreateRolePermissionsFunc        func(ctx context.Context, roleId uuid.UUID, permissionIds ...uuid.UUID) error
 	CreateUserPermissionsFunc        func(ctx context.Context, userId uuid.UUID, permissionIds ...uuid.UUID) error
 	CreateRolesAndPermissionsFunc    func(ctx context.Context, rolePermissionsMap map[string][]string) error
-	CreateTeamRolePermissionsFunc    func(ctx context.Context, rolePermissionsMap map[string][]string) error
+	SyncTeamRolePermissionsFunc      func(ctx context.Context, rolePermissionsMap map[string][]string) error
 	CreateUserRolesFunc              func(ctx context.Context, userId uuid.UUID, roleIds ...uuid.UUID) error
 	DeletePermissionFunc             func(ctx context.Context, id uuid.UUID) error
 	DeleteProductRolesFunc           func(ctx context.Context, productId string, roleIds ...uuid.UUID) error
@@ -84,7 +84,7 @@ func (r *RbacStoreDecorator) Cleanup() {
 	r.CreateRolePermissionsFunc = nil
 	r.CreateUserPermissionsFunc = nil
 	r.CreateRolesAndPermissionsFunc = nil
-	r.CreateTeamRolePermissionsFunc = nil
+	r.SyncTeamRolePermissionsFunc = nil
 	r.DeleteProductPermissionsFunc = nil
 	r.CreateUserRolesFunc = nil
 	r.DeletePermissionFunc = nil
@@ -124,14 +124,14 @@ func (r *RbacStoreDecorator) HasTeamRolePermission(ctx context.Context, role mod
 	return r.Delegate.HasTeamRolePermission(ctx, role, permissionName)
 }
 
-func (r *RbacStoreDecorator) CreateTeamRolePermissions(ctx context.Context, rolePermissionsMap map[string][]string) error {
-	if r.CreateTeamRolePermissionsFunc != nil {
-		return r.CreateTeamRolePermissionsFunc(ctx, rolePermissionsMap)
+func (r *RbacStoreDecorator) SyncTeamRolePermissions(ctx context.Context, rolePermissionsMap map[string][]string) error {
+	if r.SyncTeamRolePermissionsFunc != nil {
+		return r.SyncTeamRolePermissionsFunc(ctx, rolePermissionsMap)
 	}
 	if r.Delegate == nil {
 		return ErrDelegateNil
 	}
-	return r.Delegate.CreateTeamRolePermissions(ctx, rolePermissionsMap)
+	return r.Delegate.SyncTeamRolePermissions(ctx, rolePermissionsMap)
 }
 
 // AssignUserRoles implements DbRbacStoreInterface.

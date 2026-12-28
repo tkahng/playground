@@ -566,3 +566,59 @@ func TestDeleteUserRole(t *testing.T) {
 		assert.NoError(t, adapter.Rbac().DeleteUserRole(ctx, first.ID, role.ID), "removing it again is not an error")
 	})
 }
+
+// The team role permissions in the code decide what each role may do. One that is taken out of
+// the code must also leave the database at the next start, or the role would keep it.
+func TestSyncTeamRolePermissions(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		store := stores.NewDbRBACStore(db)
+
+		// saved returns the permissions a role has in the database.
+		saved := func(role models.TeamMemberRole) []string {
+			names, err := database.QueryManySingleColumn[string](ctx, db,
+				"select permission_name from org.team_role_permissions where role = $1", role)
+			require.NoError(t, err)
+			return names
+		}
+
+		// The first start adds everything.
+		require.NoError(t, store.SyncTeamRolePermissions(ctx, map[string][]string{
+			"owner":  {"tasks.create", "tasks.delete"},
+			"member": {"tasks.create", "tasks.delete"},
+			"guest":  {"tasks.create"},
+		}))
+
+		// The next version gives members one permission less and one more, gives guests none, and
+		// doesn't mention owners.
+		require.NoError(t, store.SyncTeamRolePermissions(ctx, map[string][]string{
+			"member": {"tasks.create", "tasks.edit"},
+			"guest":  {},
+		}))
+
+		// Only the roles in the list change.
+		assert.ElementsMatch(t, []string{"tasks.create", "tasks.edit"}, saved(models.TeamMemberRoleMember))
+		assert.Empty(t, saved(models.TeamMemberRoleGuest))
+		assert.ElementsMatch(t, []string{"tasks.create", "tasks.delete"}, saved(models.TeamMemberRoleOwner))
+	})
+}
+
+// If a change can't be saved, every role keeps the permissions it had. A role must not lose
+// some of them without getting the new ones.
+func TestSyncTeamRolePermissions_ChangesAllOrNothing(t *testing.T) {
+	t.Parallel()
+	// Not WithTx: its transaction would hide a change that was saved on its own.
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		store := stores.NewDbRBACStore(db)
+		require.NoError(t, store.SyncTeamRolePermissions(ctx, map[string][]string{"member": {"tasks.create"}}))
+
+		// The new permission is refused, after the old one was removed.
+		testdb.FailInserts(t, db, "org.team_role_permissions")
+		require.Error(t, store.SyncTeamRolePermissions(ctx, map[string][]string{"member": {"tasks.edit"}}))
+
+		// The old one is still there.
+		allowed, err := store.HasTeamRolePermission(ctx, models.TeamMemberRoleMember, "tasks.create")
+		require.NoError(t, err)
+		assert.True(t, allowed)
+	})
+}

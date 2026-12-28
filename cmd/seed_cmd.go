@@ -66,7 +66,7 @@ func SeedRoles(ctx context.Context, db database.Dbx) error {
 		if err := rbacStore.CreateRolesAndPermissions(ctx, shared.KnownRoleNamesPermissionsMap); err != nil {
 			return err
 		}
-		return rbacStore.CreateTeamRolePermissions(ctx, shared.KnownTeamRolePermissionsMap)
+		return rbacStore.SyncTeamRolePermissions(ctx, shared.KnownTeamRolePermissionsMap)
 	})
 }
 

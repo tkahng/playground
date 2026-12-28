@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -54,7 +55,7 @@ type DbRbacStoreInterface interface { // size=16 (0x10)
 	UpdatePermission(ctx context.Context, id uuid.UUID, roledto *UpdatePermissionDto) error
 	UpdateRole(ctx context.Context, id uuid.UUID, roledto *UpdateRoleDto) error
 	CreateRolesAndPermissions(ctx context.Context, rolePermissionsMap map[string][]string) error
-	CreateTeamRolePermissions(ctx context.Context, rolePermissionsMap map[string][]string) error
+	SyncTeamRolePermissions(ctx context.Context, rolePermissionsMap map[string][]string) error
 }
 
 var _ DbRbacStoreInterface = (*DbRbacStore)(nil)
@@ -354,24 +355,43 @@ func (p *DbRbacStore) CreateRolesAndPermissions(ctx context.Context, rolePermiss
 	return nil
 }
 
-func (p *DbRbacStore) CreateTeamRolePermissions(ctx context.Context, rolePermissionsMap map[string][]string) error {
-	for role, permissionNames := range rolePermissionsMap {
-		for _, permissionName := range permissionNames {
+// SyncTeamRolePermissions gives each role in the map exactly those permissions: it adds what is
+// missing and removes the rest. Roles that are not in the map keep what they have.
+func (p *DbRbacStore) SyncTeamRolePermissions(ctx context.Context, rolePermissionsMap map[string][]string) error {
+	return p.db.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// In order, so that two servers that start together can't deadlock each other.
+		for _, role := range slices.Sorted(maps.Keys(rolePermissionsMap)) {
+			permissionNames := rolePermissionsMap[role]
 			_, err := database.Exec(
-				ctx,
+				txCtx,
 				p.db,
 				`
-					insert into org.team_role_permissions (role, permission_name)
-					values ($1::org.team_member_role, $2)
-					on conflict do nothing
+					delete from org.team_role_permissions
+					where role = $1::org.team_member_role and permission_name <> all($2)
 				`,
 				role,
-				permissionName,
+				permissionNames,
 			)
 			if err != nil {
 				return err
 			}
+			for _, permissionName := range permissionNames {
+				_, err := database.Exec(
+					txCtx,
+					p.db,
+					`
+						insert into org.team_role_permissions (role, permission_name)
+						values ($1::org.team_member_role, $2)
+						on conflict do nothing
+					`,
+					role,
+					permissionName,
+				)
+				if err != nil {
+					return err
+				}
+			}
 		}
-	}
-	return nil
+		return nil
+	})
 }
