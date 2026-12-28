@@ -244,19 +244,7 @@ func (api *Api) TeamTaskUpdateBind(humaApi huma.API) {
 					return err
 				}
 
-				task.Name = input.Body.Name
-				task.Description = input.Body.Description
-				if input.Body.Status != "" {
-					task.Status = models.TaskStatus(input.Body.Status)
-				}
-				if input.Body.Status != "" || input.Body.WorkflowStatusID != nil {
-					task.WorkflowStatusID = input.Body.WorkflowStatusID
-				}
-				task.StartAt = input.Body.StartAt
-				task.EndAt = input.Body.EndAt
-				task.AssigneeID = input.Body.AssigneeID
-				task.ReporterID = input.Body.ReporterID
-				task.ParentID = input.Body.ParentID
+				input.Body.ApplyTo(task)
 
 				if err := tx.Task().UpdateTask(ctx, task); err != nil {
 					return err

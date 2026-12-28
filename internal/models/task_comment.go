@@ -21,6 +21,11 @@ type TaskComment struct {
 
 var mentionRe = regexp.MustCompile(`@\[([^\]]+)\]\(([0-9a-f-]{36})\)`)
 
+// MentionsAsNames replaces @[Name](uuid) mention syntax with @Name.
+func MentionsAsNames(content string) string {
+	return mentionRe.ReplaceAllString(content, "@$1")
+}
+
 // ParseMentionedMemberIDs extracts unique team member UUIDs from @[Name](uuid) mention syntax.
 func ParseMentionedMemberIDs(content string) []uuid.UUID {
 	matches := mentionRe.FindAllStringSubmatch(content, -1)

@@ -10,6 +10,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/mapper"
+	"github.com/tkahng/playground/internal/tools/types"
 	"github.com/tkahng/playground/internal/workers"
 )
 
@@ -103,8 +104,10 @@ func (api *Api) TaskCommentCreate(ctx context.Context, input *TaskCommentCreateI
 	mentionedIDs := allMentionedIDs[:0]
 	if len(allMentionedIDs) > 0 {
 		teamMembers, err := api.App().Adapter().TeamMember().FindTeamMembers(ctx, &stores.TeamMemberFilter{
-			Ids:     allMentionedIDs,
-			TeamIds: []uuid.UUID{teamInfo.Team.ID},
+			PaginatedInput: stores.PaginatedInput{PerPage: int64(len(allMentionedIDs))},
+			Ids:            allMentionedIDs,
+			TeamIds:        []uuid.UUID{teamInfo.Team.ID},
+			Active:         types.OptionalParam[bool]{IsSet: true, Value: true},
 		})
 		if err != nil {
 			return nil, err

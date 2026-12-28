@@ -26,7 +26,7 @@ vi.mock("@/lib/task-comment-queries", () => ({
 
 import { useTeam } from "@/hooks/use-team";
 import { createTaskComment, listTaskComments } from "@/lib/task-comment-queries";
-import { findTaskById } from "@/lib/task-queries";
+import { findTaskById, updateTask } from "@/lib/task-queries";
 import { getTeamTeamMembers } from "@/lib/team-queries";
 import { TeamMemberRole } from "@/schema.types";
 import TaskEdit from "../projects/tasks/task-edit";
@@ -48,6 +48,9 @@ const task = {
   assignee_id: "member-2",
   end_at: "2026-03-04T00:00:00Z",
   rank: 0,
+  parent_id: null,
+  reporter_id: null,
+  start_at: null,
 };
 
 describe("TaskEdit", () => {
@@ -143,5 +146,76 @@ describe("TaskEdit", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  // The server keeps the task in its column when the status is unchanged and no column is sent.
+  it("saves a new name without choosing a column, and shows it", async () => {
+    setRole("owner");
+    const user = userEvent.setup();
+    render(<TaskEdit />);
+
+    // The server returns the new name once the task is saved.
+    vi.mocked(updateTask).mockImplementation(async () => {
+      vi.mocked(findTaskById).mockResolvedValue({
+        ...task,
+        name: "Write better docs",
+      } as never);
+      return undefined as never;
+    });
+
+    // Rename the task and save.
+    const name = await screen.findByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Write better docs");
+    await user.click(screen.getByRole("button", { name: "Update Task" }));
+
+    // The heading comes from the loaded task, so it changes only if the page loads it again.
+    expect(
+      await screen.findByRole("heading", { name: "Write better docs" }),
+    ).toBeInTheDocument();
+    expect(updateTask).toHaveBeenCalledWith(
+      "test-access-token",
+      "task-1",
+      expect.objectContaining({
+        name: "Write better docs",
+        status: "in_progress",
+        workflow_status_id: null,
+      }),
+    );
+  });
+
+  it("shows who wrote each comment", async () => {
+    setRole("owner");
+    const comment = {
+      task_id: "task-1",
+      created_at: "2026-03-04T00:00:00Z",
+      updated_at: "2026-03-04T00:00:00Z",
+    };
+    // One author with a name, one with only an email, and one who left the team.
+    vi.mocked(listTaskComments).mockResolvedValue([
+      {
+        ...comment,
+        id: "comment-1",
+        content: "one",
+        created_by_member: { user: { name: "Ada", email: "ada@example.com" } },
+      },
+      {
+        ...comment,
+        id: "comment-2",
+        content: "two",
+        created_by_member: { user: { name: null, email: "bob@example.com" } },
+      },
+      {
+        ...comment,
+        id: "comment-3",
+        content: "three",
+        created_by_member: { active: false },
+      },
+    ] as never);
+    render(<TaskEdit />);
+
+    expect(await screen.findByText("Ada")).toBeInTheDocument();
+    expect(screen.getByText("bob@example.com")).toBeInTheDocument();
+    expect(screen.getByText("Former member")).toBeInTheDocument();
   });
 });
