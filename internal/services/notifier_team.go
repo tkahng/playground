@@ -215,7 +215,7 @@ func (d *DbNotifier) NotifyMembersOfNewMember(ctx context.Context, teamMemberID 
 	if !newMember.Active || newMember.User == nil {
 		return nil
 	}
-	members, err := d.adapter.TeamMember().FindTeamMembers(ctx, &stores.TeamMemberFilter{TeamIds: []uuid.UUID{newMember.TeamID}})
+	memberIDs, err := d.adapter.TeamMember().FindActiveTeamMemberIDs(ctx, newMember.TeamID)
 	if err != nil {
 		return err
 	}
@@ -233,10 +233,10 @@ func (d *DbNotifier) NotifyMembersOfNewMember(ctx context.Context, teamMemberID 
 	if err != nil {
 		return err
 	}
-	recipientIDs := make([]uuid.UUID, 0, len(members))
-	for _, m := range members {
-		if m.ID != teamMemberID {
-			recipientIDs = append(recipientIDs, m.ID)
+	recipientIDs := make([]uuid.UUID, 0, len(memberIDs))
+	for _, id := range memberIDs {
+		if id != teamMemberID {
+			recipientIDs = append(recipientIDs, id)
 		}
 	}
 	return d.sendToMembers(ctx, recipientIDs, payload.Kind(), payloadBytes, notificationPayload)

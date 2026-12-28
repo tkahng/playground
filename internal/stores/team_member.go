@@ -41,6 +41,8 @@ type DbTeamMemberStoreInterface interface {
 	LoadTeamMembersByUserAndTeamIds(ctx context.Context, userId uuid.UUID, teamIds ...uuid.UUID) ([]*models.TeamMember, error)
 	LoadTeamMembersByIds(ctx context.Context, teamMemberIds ...uuid.UUID) ([]*models.TeamMember, error)
 	FindTeamMembers(ctx context.Context, filter *TeamMemberFilter) ([]*models.TeamMember, error)
+	// FindActiveTeamMemberIDs returns everyone who is in the team now, without a page size.
+	FindActiveTeamMemberIDs(ctx context.Context, teamID uuid.UUID) ([]uuid.UUID, error)
 	CountTeamMembers(ctx context.Context, filter *TeamMemberFilter) (int64, error)
 	CreateTeamFromUser(ctx context.Context, user *models.User) (*models.TeamMember, error)
 	CreateTeamMember(ctx context.Context, model *models.TeamMember) (*models.TeamMember, error)
@@ -209,6 +211,12 @@ func (s *DbTeamMemberStore) FindTeamMembers(ctx context.Context, filter *TeamMem
 		return nil, err
 	}
 	return members, nil
+}
+
+// FindActiveTeamMemberIDs implements DbTeamMemberStoreInterface.
+func (s *DbTeamMemberStore) FindActiveTeamMemberIDs(ctx context.Context, teamID uuid.UUID) ([]uuid.UUID, error) {
+	return database.QueryManySingleColumn[uuid.UUID](ctx, s.db,
+		"SELECT id FROM org.team_members WHERE team_id = $1 AND active", teamID)
 }
 
 // enum:"team.name,team.slug,team.created_at,team.updated_at,user.email,user.name,user.created_at,user.updated_at"
