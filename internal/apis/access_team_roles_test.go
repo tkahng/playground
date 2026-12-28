@@ -126,7 +126,7 @@ var teamAccessRules = []teamAccessRule{
 	// team and members
 	{operation: "get-team-by-slug", allow: everyRole},
 	{operation: "update-select-team", allow: everyRole},
-	{operation: "update-team", allow: owners, body: fixedBody(apis.UpdateTeamDto{Name: "Renamed team", Slug: "renamed-team"})},
+	{operation: "update-team", allow: owners, body: fixedBody(apis.UpdateTeamDto{Name: "Renamed team"})},
 	{operation: "delete-team", allow: owners},
 	{operation: "get-team-team-members", allow: everyRole},
 	{operation: "find-team-team-member-by-id", allow: everyRole},

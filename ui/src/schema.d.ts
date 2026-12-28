@@ -4900,7 +4900,11 @@ export interface components {
              */
             readonly $schema?: string;
             name: string;
-            slug: string;
+            /**
+             * @deprecated
+             * @description Ignored. A team keeps its slug.
+             */
+            slug?: string;
         };
         UpdateTeamMemberDto: {
             /**

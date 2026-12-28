@@ -58,7 +58,6 @@ export default function TeamSettingsPage() {
       }
       await updateTeam(user.tokens.access_token, data.id, {
         name: formData.name,
-        slug: data.slug,
       });
     },
     onSuccess: async () => {
