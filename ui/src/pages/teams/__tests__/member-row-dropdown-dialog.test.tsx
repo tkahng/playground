@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
-import { expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/test-utils";
 import { TeamMember, TeamMemberRole } from "@/schema.types";
 
@@ -87,6 +87,54 @@ it("keeps the role dialog open when saving fails", async () => {
 
   await waitFor(() => expect(error).toHaveBeenCalled());
   expect(screen.getByRole("dialog")).toBeInTheDocument();
+});
+
+// The dialog must always start from the role the member has now. Otherwise Save applies a choice
+// that was cancelled, or puts back a role that was changed somewhere else.
+describe("the role the dialog opens with", () => {
+  // The options of the role list need these, and jsdom doesn't have them.
+  beforeAll(() => {
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.scrollIntoView = () => {};
+  });
+
+  async function openRoleDialog(user: UserEvent) {
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    return screen.findByRole("combobox", { name: "Role" });
+  }
+
+  it("forgets a choice that was cancelled", async () => {
+    mockRole("owner");
+    const user = userEvent.setup();
+    renderMenu();
+
+    // Choose another role, then close the dialog without saving.
+    await user.click(await openRoleDialog(user));
+    await user.click(await screen.findByRole("option", { name: "Guest" }));
+    expect(screen.getByRole("combobox", { name: "Role" })).toHaveTextContent(
+      "Guest",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    // The dialog shows the member's own role again.
+    expect(await openRoleDialog(user)).toHaveTextContent("Owner");
+  });
+
+  it("shows a role that was changed somewhere else", async () => {
+    mockRole("owner");
+    const user = userEvent.setup();
+    const { rerender } = renderMenu();
+
+    // The member list was loaded again, and the member now has another role.
+    rerender(
+      <MemberRowDropdownMenuDialog
+        member={{ id: "member-2", role: "guest" } as TeamMember}
+      />,
+    );
+
+    expect(await openRoleDialog(user)).toHaveTextContent("Guest");
+  });
 });
 
 it.each(["member", "guest", null] as const)(

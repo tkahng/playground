@@ -187,7 +187,13 @@ export function MemberRowDropdownMenuDialog({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-[160px]" align="end">
-          <DropdownMenuItem onSelect={() => setShowEditDialog(true)}>
+          <DropdownMenuItem
+            onSelect={() => {
+              // The form may still hold a cancelled choice or an older role.
+              updateForm.reset({ role: member.role });
+              setShowEditDialog(true);
+            }}
+          >
             Edit
           </DropdownMenuItem>
           {enableReassign && (
