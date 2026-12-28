@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -137,6 +138,42 @@ describe("TeamDashboard", () => {
     });
   });
 
+  // Lists stay in memory while the user moves around. A list saved without its team would show one
+  // team's projects under another team's name.
+  it("doesn't show the previous team's projects after switching teams", async () => {
+    // One client for both teams, as in the app.
+    const queryClient = new QueryClient();
+    const page = () => (
+      <QueryClientProvider client={queryClient}>
+        <TeamDashboard />
+      </QueryClientProvider>
+    );
+    mockProjects([
+      { id: "p-1", name: "Apollo", status: "todo", created_at: "", updated_at: "" },
+    ]);
+    const { rerender } = render(page());
+    expect(await screen.findByText("Apollo")).toBeInTheDocument();
+
+    // Switch to another team, whose projects are still loading.
+    vi.mocked(taskProjectList).mockReturnValue(new Promise(() => {}));
+    vi.mocked(useTeam).mockReturnValue({
+      team: { id: "team-2", name: "Globex", slug: "globex" },
+      teamMember: { id: "member-2", team_id: "team-2", role: "owner" },
+      setTeam: vi.fn(),
+    } as unknown as ReturnType<typeof useTeam>);
+    rerender(page());
+
+    // The first team's project is gone, and the second team's list was asked for.
+    expect(screen.queryByText("Apollo")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(taskProjectList).toHaveBeenLastCalledWith(
+        "test-access-token",
+        "team-2",
+        expect.anything(),
+      ),
+    );
+  });
+
   describe("team header", () => {
     it("shows the team name", async () => {
       mockProjects([]);
@@ -228,6 +265,69 @@ describe("TeamDashboard", () => {
       await user.click(text);
 
       expect(linkClicked).toHaveBeenCalledWith(false);
+    });
+
+    // The menu is drawn outside the card, but React still sends its clicks to the card's link.
+    it("doesn't open the project from a click on the menu's edge", async () => {
+      mockProjects(projects);
+      const user = userEvent.setup();
+      renderDashboard();
+
+      // Open the menu, and click the menu itself instead of one of its items.
+      await user.click(await screen.findByRole("button", { name: "Open menu" }));
+      const menu = await screen.findByRole("menu");
+      let click: Event | undefined;
+      window.addEventListener("click", (e) => (click = e), {
+        capture: true,
+        once: true,
+      });
+      await user.click(menu);
+
+      // The router follows a link by cancelling the browser's own navigation.
+      expect(click?.defaultPrevented).toBe(false);
+    });
+
+    // A second request for the same project can only fail, and shows an error for a delete that
+    // worked.
+    it("doesn't offer Delete again until the project is gone from the list", async () => {
+      mockProjects(projects);
+      const user = userEvent.setup();
+      renderDashboard();
+
+      // The server has not answered the first delete yet.
+      let finishDelete!: () => void;
+      vi.mocked(deleteTaskProject).mockReturnValue(
+        new Promise<void>((resolve) => (finishDelete = resolve)) as never,
+      );
+      const openMenu = async () => {
+        await user.click(screen.getByRole("button", { name: "Open menu" }));
+        return screen.findByRole("menuitem", { name: "Delete" });
+      };
+      await screen.findByText("Apollo");
+      await user.click(await openMenu());
+      await user.click(await screen.findByRole("button", { name: "Delete" }));
+
+      // The card is still there, but its Delete can't be used.
+      expect(await openMenu()).toHaveAttribute("aria-disabled", "true");
+
+      // The server has deleted the project, but the new list is still loading.
+      let finishList!: () => void;
+      vi.mocked(taskProjectList).mockReturnValue(
+        new Promise((resolve) => {
+          finishList = () =>
+            resolve({ data: [], meta: { total: 0, page: 0, per_page: 6 } } as never);
+        }),
+      );
+      finishDelete();
+      await waitFor(() => expect(taskProjectList).toHaveBeenCalledTimes(2));
+      expect(screen.getByRole("menuitem", { name: "Delete" })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+
+      // With the new list, the card is gone.
+      finishList();
+      expect(await screen.findByText("No projects yet")).toBeInTheDocument();
     });
 
     it("lets an owner open the invitation dialog", async () => {
