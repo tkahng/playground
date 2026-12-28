@@ -84,7 +84,7 @@ func (api *Api) CheckPasswordReset(ctx context.Context, input *struct {
 
 type ConfirmPasswordResetInput struct {
 	Token           string `form:"token" json:"token"`
-	Password        string `form:"password" json:"password"`
+	Password        string `form:"password" json:"password" minLength:"8" maxLength:"100"`
 	ConfirmPassword string `form:"confirm_password" json:"confirm_password"`
 }
 
@@ -109,6 +109,10 @@ func (a *Api) bindConfirmPasswordReset(api huma.API) {
 func (api *Api) ConfirmPasswordReset(ctx context.Context, input *struct {
 	Body *ConfirmPasswordResetInput `json:"body" required:"true"`
 }) (*RequestPasswordResetOutput, error) {
+	// Checked first, because the token can be used only once.
+	if input.Body.Password != input.Body.ConfirmPassword {
+		return nil, huma.Error400BadRequest("passwords do not match")
+	}
 	err := api.App().Auth().ConfirmPasswordReset(ctx, input.Body.Token, input.Body.Password)
 	if err != nil {
 		return nil, err
@@ -118,7 +122,7 @@ func (api *Api) ConfirmPasswordReset(ctx context.Context, input *struct {
 
 type PasswordResetInput struct {
 	PreviousPassword string `form:"previous_password" json:"previous_password"`
-	NewPassword      string `form:"new_password" json:"new_password"`
+	NewPassword      string `form:"new_password" json:"new_password" minLength:"8" maxLength:"100"`
 }
 
 func (a *Api) bindResetPassword(api huma.API) {

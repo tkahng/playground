@@ -118,6 +118,11 @@ export default function ResetPasswordPage() {
       return;
     }
 
+    if (password.length > 100) {
+      setError("Password must be at most 100 characters long");
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       return;

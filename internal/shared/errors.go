@@ -11,7 +11,6 @@ var (
 	ErrInvalidToken            = apierrors.Unauthorized("invalid token")
 	ErrTokenExpired            = apierrors.Unauthorized("token expired")
 	ErrTokenNotFound           = apierrors.NotFound("token not found")
-	ErrPasswordIncorrect       = apierrors.Unauthorized("password is incorrect")
-	ErrAccountNotFound         = apierrors.NotFound("account not found")
+	ErrCredentialsIncorrect    = apierrors.Unauthorized("email or password is incorrect")
 	ErrAccountProviderConflict = apierrors.Conflict("there is already an account with this provider")
 )

@@ -144,6 +144,8 @@ export default function SignupPage() {
                     id="password"
                     required
                     name="password"
+                    pattern=".{8,100}"
+                    title="Use 8 to 100 characters"
                     placeholder="Password123!"
                     type="password"
                     onChange={handleChange}

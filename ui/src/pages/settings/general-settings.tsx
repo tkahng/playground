@@ -1,7 +1,15 @@
 import { CenteredSpinner } from "@/components/centered-spinner";
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { settingsSidebarLinks } from "@/components/links";
+import { RouteMap } from "@/components/route-map";
 import { Button } from "@/components/ui/button";
+import {
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -13,6 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
+import { ConfirmDialog, useDialog } from "@/hooks/use-dialog";
 import {
   deleteUser,
   requestVerification,
@@ -23,12 +32,12 @@ import { GetError } from "@/lib/error";
 import { useMeQuery } from "@/lib/queries";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { CheckCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
-// import { useNavigate } from "react-router-dom";
 
 const formSchema = z.object({
   name: z.string().min(1).optional(),
@@ -36,12 +45,14 @@ const formSchema = z.object({
 
 const resetPasswordSchema = z.object({
   currentPassword: z.string().min(1, "Current password is required"),
-  newPassword: z.string().min(1, "New password is required"),
+  newPassword: z.string().min(8).max(100),
 });
 
 export default function AccountSettingsPage() {
   const [, setIsPending] = useState(false);
-  const { user } = useAuthProvider();
+  const { user, logout } = useAuthProvider();
+  const navigate = useNavigate();
+  const deleteDialog = useDialog();
   const { data, isLoading, isError, error } = useMeQuery();
   const credentialsAccount = data?.accounts?.find(
     (account) => account.provider === "credentials",
@@ -76,17 +87,13 @@ export default function AccountSettingsPage() {
     },
     onError: (error) => {
       const err = GetError(error);
-      if (err) {
-        toast.error(`${err.detail || err.title}`);
-      } else {
-        toast.error(`Failed to reset password: ${error.message}`);
-      }
+      toast.error(err.detail || err.title || "Failed to delete account");
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: [{ key: "me" }],
-      });
       toast.success("Account deleted successfully");
+      // Leave first: signing out here would redirect to the sign-in page.
+      await navigate({ to: RouteMap.HOME });
+      await logout();
     },
   });
   const resetPasswordMutation = useMutation({
@@ -285,12 +292,33 @@ export default function AccountSettingsPage() {
           </p>
           <Button
             variant="destructive"
-            onClick={() => {
-              deleteUserMutation.mutate();
-            }}
+            onClick={deleteDialog.trigger}
+            disabled={deleteUserMutation.isPending}
           >
             Delete Account
           </Button>
+          <ConfirmDialog dialogProps={deleteDialog.props}>
+            <DialogHeader>
+              <DialogTitle>Delete your account?</DialogTitle>
+            </DialogHeader>
+            <DialogDescription>
+              This deletes your account and removes you from your teams. The
+              teams and their projects stay. It cannot be undone.
+            </DialogDescription>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Cancel</Button>
+              </DialogClose>
+              <DialogClose asChild>
+                <Button
+                  variant="destructive"
+                  onClick={() => deleteUserMutation.mutate()}
+                >
+                  Delete
+                </Button>
+              </DialogClose>
+            </DialogFooter>
+          </ConfirmDialog>
         </div>
       </div>
     </div>
