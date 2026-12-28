@@ -201,7 +201,7 @@ func (api *Api) AdminUsersUpdatePassword(ctx context.Context, input *struct {
 	if !ok {
 		return nil, huma.Error400BadRequest("Cannot update super user password")
 	}
-	err = api.App().Adapter().UserAccount().UpdateUserPassword(ctx, input.ID, input.Body.Password)
+	err = api.App().Auth().SetPassword(ctx, input.ID, input.Body.Password)
 	if err != nil {
 		return nil, err
 	}

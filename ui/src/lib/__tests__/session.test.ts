@@ -13,6 +13,7 @@ const START = new Date("2026-01-01T12:00:00Z");
 const LIFETIME_S = 900;
 const RENEW = "/api/auth/refresh-token";
 const DATA = "/api/data";
+const PASSWORD = "/api/auth/password-reset";
 
 type Session = typeof import("../session");
 type Handler = (request: Request) => Response | Promise<Response>;
@@ -409,6 +410,111 @@ describe("a change in another tab", () => {
     tab.setSession(null);
 
     await expect(renewal).rejects.toThrow();
+    expect(tab.getSession()).toBeNull();
+    expect(saved()).toBeNull();
+  });
+});
+
+// Changing the password ends every session, and the answer contains the tokens of a new one.
+// The device that changed it must stay signed in, in all of its tabs.
+describe("changing the password", () => {
+  /** Changes the password the way the settings page does. */
+  async function changePassword(tab: Session) {
+    // After openTab, so that api.ts uses the session module of the last opened tab.
+    const { resetPassword } = await import("../api");
+    return tab.replaceSession((token, signal) =>
+      resetPassword(token, "old password", "new password", signal),
+    );
+  }
+
+  /** Makes the server end the old sessions: it renews only the token it returns here. */
+  function endOldSessions() {
+    let valid: string | undefined;
+    handlers[PASSWORD] = () => {
+      const session = issue();
+      valid = session.tokens.refresh_token;
+      return json(200, session);
+    };
+    handlers[RENEW] = async (r) =>
+      !valid || (await r.json()).refresh_token === valid
+        ? json(200, issue())
+        : problem(401);
+  }
+
+  it("continues with the new tokens in every tab", async () => {
+    save(issue());
+    const other = await openTab();
+    const tab = await openTab();
+    endOldSessions();
+
+    // Both tabs want to renew when the server has ended the old sessions, but its answer has
+    // not arrived yet.
+    const renewals: Promise<unknown>[] = [];
+    const answer = handlers[PASSWORD]!;
+    handlers[PASSWORD] = async (r) => {
+      const response = await answer(r);
+      renewals.push(tab.renewSession(), other.renewSession());
+      return response;
+    };
+    await changePassword(tab);
+    await Promise.all(renewals);
+
+    // Nobody was signed out, and the tabs share one session.
+    expect(tab.getSession()).not.toBeNull();
+    expect(tab.getSession()).toEqual(saved());
+    expect(other.getSession()).toEqual(saved());
+  });
+
+  // A tab that was asleep has an expired token, so it must renew before it asks.
+  it("renews an expired token first", async () => {
+    save(issue());
+    const tab = await openTab({ fresh: false });
+    endOldSessions();
+    expireToken();
+
+    await changePassword(tab);
+
+    expect(sent.map((r) => r.path)).toEqual([RENEW, PASSWORD]);
+    // refresh-2 came from the renewal, and refresh-3 from the password change.
+    expect(saved()?.tokens.refresh_token).toBe("refresh-3");
+    expect(tab.getSession()).toEqual(saved());
+  });
+
+  it.each<[string, Handler]>([
+    ["a 400", () => problem(400)],
+    ["a 502 without a body", () => new Response(null, { status: 502, headers: { "Content-Length": "0" } })],
+    // By the server's clock the token has expired, but this tab's clock is behind. Renewing
+    // here would wait for the lock that the password change holds, and never finish.
+    ["a 401 for an expired token", () =>
+      new Response(JSON.stringify({ status: 401, detail: "refused" }), {
+        status: 401,
+        headers: { Date: new Date(START.getTime() + 3_600_000).toUTCString() },
+      })],
+  ])("keeps the session after %s", async (_, refuse) => {
+    const session = issue();
+    save(session);
+    const tab = await openTab();
+    handlers[PASSWORD] = refuse;
+
+    await expect(changePassword(tab)).rejects.toThrow();
+    expect(tab.getSession()).toEqual(session);
+    expect(saved()).toEqual(session);
+
+    // The lock is free again, so the tab can still renew.
+    await tab.renewSession();
+    expect(saved()?.tokens.refresh_token).toBe("refresh-2");
+  });
+
+  // The answer arrives after the user signed out. It must not sign them in again.
+  it("doesn't undo signing out", async () => {
+    save(issue());
+    const tab = await openTab();
+    handlers[PASSWORD] = () => {
+      tab.setSession(null);
+      return json(200, issue());
+    };
+
+    await changePassword(tab);
     expect(tab.getSession()).toBeNull();
     expect(saved()).toBeNull();
   });

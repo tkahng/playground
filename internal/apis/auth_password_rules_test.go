@@ -87,7 +87,8 @@ func TestPasswordLength(t *testing.T) {
 					core.CreateTokenHeader(t, testApi.App, user.User.Email),
 					map[string]string{"previous_password": currentPassword, "new_password": tt.password})
 
-				assertPasswordSet(t, testApi, res, user.User.Email, tt.password, tt.accepted)
+				// The answer to an accepted password contains new tokens.
+				assertPasswordSet(t, testApi, res, http.StatusOK, user.User.Email, tt.password, tt.accepted)
 			})
 		})
 
@@ -103,7 +104,7 @@ func TestPasswordLength(t *testing.T) {
 					"confirm_password": tt.password,
 				})
 
-				assertPasswordSet(t, testApi, res, user.User.Email, tt.password, tt.accepted)
+				assertPasswordSet(t, testApi, res, http.StatusNoContent, user.User.Email, tt.password, tt.accepted)
 			})
 		})
 	}
@@ -111,10 +112,11 @@ func TestPasswordLength(t *testing.T) {
 
 // assertPasswordSet checks the answer to a password change, and that signing in works with the
 // new password if it was accepted, and still with the current one if it was refused.
-func assertPasswordSet(t *testing.T, testApi *apis.TestApi, res *httptest.ResponseRecorder, email, password string, accepted bool) {
+// acceptedStatus is what the route answers when it accepts the password.
+func assertPasswordSet(t *testing.T, testApi *apis.TestApi, res *httptest.ResponseRecorder, acceptedStatus int, email, password string, accepted bool) {
 	t.Helper()
 	if accepted {
-		assert.Equal(t, http.StatusNoContent, res.Code, res.Body.String())
+		assert.Equal(t, acceptedStatus, res.Code, res.Body.String())
 		assert.Equal(t, http.StatusOK, postSignin(testApi, email, password).Code, "the new password works")
 	} else {
 		assert.Equal(t, http.StatusUnprocessableEntity, res.Code, res.Body.String())
@@ -159,7 +161,7 @@ func TestChangePassword_ReplacesTheOldPassword(t *testing.T) {
 			core.CreateTokenHeader(t, testApi.App, user.User.Email),
 			apis.PasswordResetInput{PreviousPassword: currentPassword, NewPassword: newPassword})
 
-		assert.Equal(t, http.StatusNoContent, res.Code, res.Body.String())
+		assert.Equal(t, http.StatusOK, res.Code, res.Body.String())
 		assert.Equal(t, http.StatusOK, postSignin(testApi, user.User.Email, newPassword).Code)
 		assert.Equal(t, http.StatusUnauthorized, postSignin(testApi, user.User.Email, currentPassword).Code)
 	})

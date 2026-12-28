@@ -129,6 +129,10 @@ async function renew(before: UserInfoTokens): Promise<UserInfoTokens> {
   }
 }
 
+/** Runs one task at a time, also between tabs, because each task replaces the refresh token. */
+const withRenewalLock = <T>(task: () => Promise<T>): Promise<T> =>
+  navigator.locks ? navigator.locks.request("renew-session", task) : task();
+
 /**
  * Gets new tokens. Calls at the same time share one renewal, also between tabs, because the
  * server replaces the refresh token each time.
@@ -136,14 +140,33 @@ async function renew(before: UserInfoTokens): Promise<UserInfoTokens> {
 export function renewSession(): Promise<UserInfoTokens> {
   const before = current;
   if (!before) return Promise.reject(new Error("Not signed in"));
-  renewal ??= (
-    navigator.locks
-      ? navigator.locks.request("renew-session", () => renew(before))
-      : renew(before)
-  ).finally(() => {
+  renewal ??= withRenewalLock(() => renew(before)).finally(() => {
     renewal = null;
   });
   return renewal;
+}
+
+/**
+ * Sends a request that ends all sessions and returns the tokens of a new one, and uses those.
+ * No tab renews meanwhile, because its refresh token would be refused and sign the user out.
+ * The request can't use fetchWithSession: a renewal inside it would wait for this lock forever.
+ */
+export function replaceSession(
+  send: (accessToken: string, signal: AbortSignal) => Promise<UserInfoTokens>,
+): Promise<void> {
+  return withRenewalLock(async () => {
+    if (!current) throw new Error("Not signed in");
+    const before = renewAt > Date.now() ? current : await renew(current);
+    const session = await send(
+      before.tokens.access_token,
+      AbortSignal.timeout(RENEWAL_TIMEOUT_MS),
+    );
+    // A failed request without a body looks like this.
+    if (!session) throw new Error("The request returned nothing");
+    // The user may have signed out, or signed in as someone else, in this tab or another.
+    if (readSaved()?.user.id === before.user.id) save(session);
+    if (current?.user.id === before.user.id) adopt(session);
+  });
 }
 
 /** Renews the session before it expires, and when a sleeping tab wakes up. */

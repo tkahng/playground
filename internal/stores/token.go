@@ -28,7 +28,10 @@ type DbTokenStoreInterface interface {
 	SaveToken(ctx context.Context, token *CreateTokenDTO) error
 	DeleteToken(ctx context.Context, token string) error
 	// ExpireTokenBy makes the token expire at the given time, unless it already expires sooner.
+	// It returns ErrTokenNotFound if the token was deleted.
 	ExpireTokenBy(ctx context.Context, token string, at time.Time) error
+	// DeleteRefreshTokens deletes every refresh token of the user with this email.
+	DeleteRefreshTokens(ctx context.Context, email string) error
 }
 
 type DbTokenStore struct {
@@ -109,9 +112,23 @@ func (a *DbTokenStore) SaveToken(ctx context.Context, token *CreateTokenDTO) err
 }
 
 func (a *DbTokenStore) ExpireTokenBy(ctx context.Context, token string, at time.Time) error {
-	_, err := database.Exec(ctx, a.db, "UPDATE auth.tokens SET expires = LEAST(expires, $2) WHERE token = $1", token, at)
+	updated, err := database.Exec(ctx, a.db, "UPDATE auth.tokens SET expires = LEAST(expires, $2) WHERE token = $1", token, at)
 	if err != nil {
 		return fmt.Errorf("error at expiring token: %w", err)
+	}
+	if updated == 0 {
+		return shared.ErrTokenNotFound
+	}
+	return nil
+}
+
+func (a *DbTokenStore) DeleteRefreshTokens(ctx context.Context, email string) error {
+	_, err := repository.Token.Delete(ctx, a.db, &map[string]any{
+		"type":       map[string]any{"_eq": models.TokenTypesRefreshToken},
+		"identifier": map[string]any{"_eq": email},
+	})
+	if err != nil {
+		return fmt.Errorf("error at deleting refresh tokens: %w", err)
 	}
 	return nil
 }
