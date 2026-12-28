@@ -829,6 +829,26 @@ type UpdateTaskDto struct {
 	ParentID         *uuid.UUID        `db:"parent_id" json:"parent_id" nullable:"true"`
 }
 
+// ApplyTo copies the input to the task. The task keeps its column when the input has no
+// column and the same status, because a status can have several columns.
+func (input *UpdateTaskDto) ApplyTo(task *models.Task) {
+	if input.WorkflowStatusID != nil {
+		task.WorkflowStatusID = input.WorkflowStatusID
+	} else if input.Status != "" && input.Status != task.Status {
+		task.WorkflowStatusID = nil // UpdateTask picks the first column of the new status
+	}
+	if input.Status != "" {
+		task.Status = input.Status
+	}
+	task.Name = input.Name
+	task.Description = input.Description
+	task.StartAt = input.StartAt
+	task.EndAt = input.EndAt
+	task.AssigneeID = input.AssigneeID
+	task.ReporterID = input.ReporterID
+	task.ParentID = input.ParentID
+}
+
 func (s *DbTaskStore) FindAndUpdateTask(ctx context.Context, taskID uuid.UUID, input *UpdateTaskDto) error {
 	task, err := s.FindTaskByID(ctx, taskID)
 	if err != nil {
@@ -838,19 +858,7 @@ func (s *DbTaskStore) FindAndUpdateTask(ctx context.Context, taskID uuid.UUID, i
 		return apierrors.NotFound("task not found")
 	}
 
-	task.Name = input.Name
-	task.Description = input.Description
-	if input.Status != "" {
-		task.Status = models.TaskStatus(input.Status)
-	}
-	if input.Status != "" || input.WorkflowStatusID != nil {
-		task.WorkflowStatusID = input.WorkflowStatusID
-	}
-	task.StartAt = input.StartAt
-	task.EndAt = input.EndAt
-	task.AssigneeID = input.AssigneeID
-	task.ReporterID = input.ReporterID
-	task.ParentID = input.ParentID
+	input.ApplyTo(task)
 	err = s.UpdateTask(ctx, task)
 	if err != nil {
 		return err
@@ -1526,6 +1534,8 @@ func (s *DbTaskStore) UpdateTaskProject(ctx context.Context, taskProjectID uuid.
 	}
 	taskProject.Name = input.Name
 	taskProject.Description = input.Description
+	// The same status keeps the workflow status, because a status can have several of them.
+	statusChanged := input.Status != "" && (input.Status != taskProject.Status || taskProject.WorkflowStatusID == nil)
 	if input.Status != "" {
 		taskProject.Status = models.TaskProjectStatus(input.Status)
 	}
@@ -1541,7 +1551,7 @@ func (s *DbTaskStore) UpdateTaskProject(ctx context.Context, taskProjectID uuid.
 		taskProject.WorkflowID = &workflow.ID
 		workflowChanged = true
 	}
-	if input.Status != "" || input.WorkflowStatusID != nil {
+	if statusChanged || input.WorkflowStatusID != nil {
 		status, workflowStatusID, err := s.resolveProjectWorkflowStatus(ctx, taskProject.TeamID, taskProject.CreatedByMemberID, input.WorkflowStatusID, taskProject.Status)
 		if err != nil {
 			return err
