@@ -1,17 +1,14 @@
 import { taskProjectGet } from "@/lib/task-queries";
+import { taskQueryKeys } from "@/lib/task-query-keys";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { useAuthProvider } from "./use-auth-provider";
 
-/**
- *
- * @queryKey ["project", projectId]
- */
 export function useProject() {
   const { user } = useAuthProvider();
   const { projectId } = useParams({ strict: false });
   return useQuery({
-    queryKey: [{ key: "project", project_id: projectId }],
+    queryKey: taskQueryKeys.project(projectId),
     queryFn: async () => {
       return await taskProjectGet(user!.tokens.access_token, projectId!);
     },

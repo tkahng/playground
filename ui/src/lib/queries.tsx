@@ -6,6 +6,7 @@ import { TeamWithMember } from "@/schema.types";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 import { findTaskById } from "./task-queries";
+import { taskQueryKeys } from "./task-query-keys";
 
 export const useTeamTeamMembers = () => {
   const { user } = useAuthProvider();
@@ -36,7 +37,7 @@ export const useTeamTeamMembers = () => {
 export const useTaskQuery = (taskId?: string) => {
   const { user } = useAuthProvider();
   return useQuery({
-    queryKey: [{ key: "task", task_id: taskId }],
+    queryKey: taskQueryKeys.task(taskId),
     queryFn: async () => {
       return await findTaskById(user!.tokens.access_token, taskId!);
     },

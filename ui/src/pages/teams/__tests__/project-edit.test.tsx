@@ -31,6 +31,8 @@ import { useTeam } from "@/hooks/use-team";
 import {
   boardTaskList,
   taskProjectGet,
+  taskProjectUpdate,
+  updateTask,
   workflowList,
 } from "@/lib/task-queries";
 import { getTeamTeamMembers } from "@/lib/team-queries";
@@ -77,6 +79,9 @@ describe("ProjectEdit", () => {
           workflow_status_id: "todo",
           assignee_id: "member-2",
           end_at: "2026-03-04T00:00:00Z",
+          parent_id: null,
+          reporter_id: null,
+          start_at: null,
         },
       ],
       hasHiddenTasks: false,
@@ -162,5 +167,66 @@ describe("ProjectEdit", () => {
 
     expect(await screen.findByText("Workflow columns")).toBeInTheDocument();
     expect(button("Add status")).toBeInTheDocument();
+  });
+
+  it("shows the new project name after an edit", async () => {
+    const user = userEvent.setup();
+    render(<ProjectEdit />);
+
+    // The server returns the new name once the project is saved.
+    vi.mocked(taskProjectUpdate).mockImplementation(async () => {
+      const project = await taskProjectGet("token", "project-1");
+      vi.mocked(taskProjectGet).mockResolvedValue({
+        ...project,
+        name: "Relaunch",
+      });
+      return undefined as never;
+    });
+
+    // Rename the project and save.
+    await user.click(
+      await screen.findByRole("button", { name: "Edit Project" }),
+    );
+    const name = await screen.findByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Relaunch");
+    await user.click(screen.getByRole("button", { name: /update project/i }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Relaunch" }),
+    ).toBeInTheDocument();
+  });
+
+  // The server keeps the task in its column when the status is unchanged and no column is sent.
+  it("saves a task from the board without choosing a column, and shows it", async () => {
+    const user = userEvent.setup();
+    render(<ProjectEdit />);
+
+    // The server returns the new name once the task is saved.
+    vi.mocked(updateTask).mockImplementation(async () => {
+      const board = await boardTaskList("token", "project-1", [], "");
+      vi.mocked(boardTaskList).mockResolvedValue({
+        ...board,
+        tasks: [{ ...board.tasks[0], name: "Write better docs" }],
+      } as never);
+      return undefined as never;
+    });
+
+    // Rename the task in its dialog and save.
+    fireEvent.doubleClick(await screen.findByText(/Write docs/));
+    const name = await screen.findByLabelText("Name");
+    await user.clear(name);
+    await user.type(name, "Write better docs");
+    await user.click(screen.getByRole("button", { name: "Update Task" }));
+
+    expect(await screen.findByText(/Write better docs/)).toBeInTheDocument();
+    expect(updateTask).toHaveBeenCalledWith(
+      "test-access-token",
+      "task-1",
+      expect.objectContaining({
+        status: "in_progress",
+        workflow_status_id: null,
+      }),
+    );
   });
 });

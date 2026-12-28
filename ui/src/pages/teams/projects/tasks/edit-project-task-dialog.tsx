@@ -38,6 +38,7 @@ import { useDialog } from "@/hooks/use-dialog";
 import { useTeam } from "@/hooks/use-team";
 import { useTeamPermission } from "@/hooks/use-team-permission";
 import { updateTask } from "@/lib/task-queries";
+import { taskQueryKeys } from "@/lib/task-query-keys";
 import { getTeamTeamMembers } from "@/lib/team-queries";
 import { cn } from "@/lib/utils";
 import { Task } from "@/schema.types";
@@ -138,9 +139,14 @@ export function EditProjectTaskDialog({
       });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: [{ key: "project-tasks", project_id: task.project_id }],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: taskQueryKeys.projectTasks(task.project_id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: taskQueryKeys.task(task.id),
+        }),
+      ]);
       toast.success("Task updated successfully");
       props?.onOpenChange(false);
     },

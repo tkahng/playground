@@ -8,6 +8,7 @@ import { useTeam } from "@/hooks/use-team";
 import { useTeamPermission } from "@/hooks/use-team-permission";
 import { ApiError } from "@/lib/error";
 import { taskProjectList, deleteTaskProject } from "@/lib/task-queries";
+import { taskQueryKeys } from "@/lib/task-query-keys";
 import { useQueryClient, useQuery, useMutation } from "@tanstack/react-query";
 import {
   PaginationState,
@@ -49,7 +50,13 @@ export default function TeamDashboard() {
   };
 
   const { data, error, isError, isLoading } = useQuery({
-    queryKey: [{ key: "projects-list", page: pageIndex, per_page: pageSize }],
+    queryKey: [
+      {
+        ...taskQueryKeys.projectList()[0],
+        page: pageIndex,
+        per_page: pageSize,
+      },
+    ],
     queryFn: async () => {
       if (!user?.tokens.access_token) {
         throw new Error("Missing access token or role ID");
@@ -99,13 +106,13 @@ export default function TeamDashboard() {
     },
     onSuccess: async () => {
       queryClient.invalidateQueries({
-        queryKey: [{ key: "projects-list" }],
+        queryKey: taskQueryKeys.projectList(),
       });
       toast.success("Project deleted");
     },
     onError: (error: ApiError) => {
       queryClient.invalidateQueries({
-        queryKey: [{ key: "projects-list" }],
+        queryKey: taskQueryKeys.projectList(),
       });
       toast.error(error.message, {
         description: error.detail,

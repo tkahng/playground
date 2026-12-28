@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { updateTaskPositionStatus } from "@/lib/task-queries";
+import { taskQueryKeys } from "@/lib/task-query-keys";
 import { WorkflowStatus } from "@/schema.types";
 import {
   closestCorners,
@@ -95,7 +96,7 @@ export function KanbanBoard(props: {
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [{ key: "project-tasks", project_id: props.projectId }],
+        queryKey: taskQueryKeys.projectTasks(props.projectId),
       });
     },
     onError: (error, variables) => {

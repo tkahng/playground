@@ -5,6 +5,7 @@ import { TaskCreateParams } from "@/schema.types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { createTask, updateTaskPositionStatus } from "./task-queries";
+import { taskQueryKeys } from "./task-query-keys";
 
 export function useUpdateTaskPosition() {
   const { user } = useAuthProvider();
@@ -29,7 +30,7 @@ export function useUpdateTaskPosition() {
     },
     onSuccess: async (_, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: [{ key: "project-tasks", project_id: variables.projectId }],
+        queryKey: taskQueryKeys.projectTasks(variables.projectId),
       });
       toast.success("Task updated");
     },
@@ -54,7 +55,7 @@ export function useCreateProjectTask(projectId: string, onSuccess: () => void) {
     onSuccess: async () => {
       onSuccess();
       await queryClient.invalidateQueries({
-        queryKey: [{ key: "project-tasks", project_id: projectId }],
+        queryKey: taskQueryKeys.projectTasks(projectId),
       });
       toast.success("Task created successfully");
     },

@@ -27,6 +27,7 @@ import {
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeamPermission } from "@/hooks/use-team-permission";
 import { taskProjectUpdate } from "@/lib/task-queries";
+import { taskQueryKeys } from "@/lib/task-query-keys";
 import { TaskStatus } from "@/schema.types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -82,12 +83,15 @@ function EditProjectDialog({ project }: ProjectEditDialogProps) {
     },
     onSuccess: async () => {
       setDialogOpen(false);
-      await queryClient.invalidateQueries({
-        queryKey: ["project-with-tasks", project.id],
-      });
-      await queryClient.invalidateQueries({
-        queryKey: ["recent-projects"],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: taskQueryKeys.project(project.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: taskQueryKeys.projectList(),
+        }),
+        queryClient.invalidateQueries({ queryKey: ["recent-projects"] }),
+      ]);
       toast.success("Project updated successfully");
     },
     onError: (error) => {

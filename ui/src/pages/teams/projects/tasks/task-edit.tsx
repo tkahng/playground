@@ -43,6 +43,7 @@ import { useTeamPermission } from "@/hooks/use-team-permission";
 import { GetError } from "@/lib/error";
 import { useTaskQuery } from "@/lib/queries";
 import { updateTask } from "@/lib/task-queries";
+import { taskQueryKeys } from "@/lib/task-query-keys";
 import { getTeamTeamMembers } from "@/lib/team-queries";
 import { cn } from "@/lib/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -150,9 +151,14 @@ export default function TaskEdit() {
       });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: ["task", task?.id],
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: taskQueryKeys.task(task?.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: taskQueryKeys.projectTasks(task?.project_id),
+        }),
+      ]);
       toast.success("Task updated successfully");
     },
     onError: (error) => {

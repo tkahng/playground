@@ -13,6 +13,7 @@ import {
   boardTaskList,
   workflowList,
 } from "@/lib/task-queries";
+import { taskQueryKeys } from "@/lib/task-query-keys";
 import { WorkflowStatus } from "@/schema.types";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -78,7 +79,7 @@ export default function ProjectEdit() {
   } = useQuery({
     select: selectTasks,
     queryKey: [
-      { key: "project-tasks", project_id: project?.id, query, columnIds },
+      { ...taskQueryKeys.projectTasks(project?.id)[0], query, columnIds },
     ],
     queryFn: () =>
       boardTaskList(user!.tokens.access_token, project!.id, columnIds, query),

@@ -26,6 +26,7 @@ import {
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useTeam } from "@/hooks/use-team";
 import { updateTask } from "@/lib/task-queries";
+import { taskQueryKeys } from "@/lib/task-query-keys";
 import { Task } from "@/schema.types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -97,7 +98,7 @@ export function EditTaskDialog2({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [{ key: "project-tasks", project_id: task.project_id }],
+        queryKey: taskQueryKeys.projectTasks(task.project_id),
       });
       toast.success("Task created successfully");
     },
