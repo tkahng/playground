@@ -18,30 +18,21 @@ type UserReactionStats struct {
 	LastCreated      *UserReaction       `json:"last_created" required:"false"`
 }
 
+// UserReaction is what everyone can see of a hello. The stats and the live stream are public,
+// so add a field only if the page shows it.
 type UserReaction struct {
-	ID        uuid.UUID `db:"id" json:"id"`
-	Type      string    `db:"type" json:"type"`
-	IpAddress string    `db:"ip_address" json:"ip_address"`
-	Country   string    `db:"country" json:"country"`
-	City      string    `db:"city" json:"city"`
-	CreatedAt time.Time `db:"created_at" json:"created_at"`
-	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
+	ID        uuid.UUID `json:"id"`
+	Country   string    `json:"country"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 func FromModelUserReaction(ur *models.UserReaction) *UserReaction {
-	if ur == nil {
-		return nil
-	}
-	if ur.IpAddress == nil || ur.City == nil || ur.Country == nil {
+	if ur == nil || ur.Country == nil {
 		return nil
 	}
 	return &UserReaction{
 		ID:        ur.ID,
-		Type:      ur.Type,
-		IpAddress: *ur.IpAddress,
 		Country:   *ur.Country,
-		City:      *ur.City,
 		CreatedAt: ur.CreatedAt,
-		UpdatedAt: ur.UpdatedAt,
 	}
 }

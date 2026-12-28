@@ -5002,15 +5002,10 @@ export interface components {
             name?: string;
         };
         UserReaction: {
-            city: string;
             country: string;
             /** Format: date-time */
             created_at: string;
             id: string;
-            ip_address: string;
-            type: string;
-            /** Format: date-time */
-            updated_at: string;
         };
         UserReactionDto: {
             /**
