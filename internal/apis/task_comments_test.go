@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
@@ -260,5 +261,28 @@ func TestApi_TaskCommentDelete(t *testing.T) {
 		for _, scenario := range scenarios {
 			scenario.Test(t)
 		}
+	})
+}
+
+// A comment and the jobs that notify people about it are saved together. If a job can't be
+// queued, the request fails and no comment is left behind, so that sending it again doesn't
+// post it twice.
+func TestApi_TaskCommentCreate_SavesNothingWhenNotificationsCannotBeQueued(t *testing.T) {
+	t.Parallel()
+	// Not WithTx: after the failed insert, its transaction couldn't be read any more.
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		team, task := setupTaskCommentFixture(t, ctx, testApi)
+		tokenHeader, _ := core.CreateAccessHeaderAndRefreshToken(t, testApi.App, team.User.Email)
+
+		// Every new job is refused.
+		testdb.FailInserts(t, db, "app.jobs")
+
+		resp := testApi.TestApi.Post(fmt.Sprintf("/tasks/%s/comments", task.ID), tokenHeader,
+			apis.CreateTaskCommentBody{Content: "hello"})
+		assert.Equal(t, http.StatusInternalServerError, resp.Code)
+
+		// The comment was not saved either.
+		assert.Zero(t, repository.MustCountAllCtx(t, ctx, repository.TaskComment, db, nil))
 	})
 }
