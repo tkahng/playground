@@ -2,11 +2,11 @@ package workers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"github.com/tkahng/playground/internal/jobs"
-	"github.com/tkahng/playground/internal/tools/types"
 )
 
 const RpsRematchExpirySweepKind = "rps_rematch_expiry_sweep"
@@ -28,29 +28,13 @@ func NewRpsRematchExpiryWorker(svc RpsGameExpiryServiceInterface, enqueuer jobs.
 }
 
 func SeedRpsRematchExpiryJob(ctx context.Context, enqueuer jobs.Enqueuer) error {
-	return enqueuer.Enqueue(ctx, &jobs.EnqueueParams{
-		Args:        &RpsRematchExpiryJobArgs{},
-		RunAfter:    time.Now(),
-		MaxAttempts: 1,
-		UniqueKey:   types.Pointer(RpsRematchExpirySweepKind),
-	})
+	return enqueueSweep(ctx, enqueuer, &RpsRematchExpiryJobArgs{}, time.Now())
 }
 
 func (w *RpsRematchExpiryWorker) Work(ctx context.Context, job *jobs.Job[RpsRematchExpiryJobArgs]) error {
 	count, err := w.svc.ExpireRematches(ctx)
-	if err != nil {
-		return err
-	}
 	if count > 0 {
 		slog.InfoContext(ctx, "rps rematch expiry sweep: expired pending rematches", slog.Int("count", count))
 	}
-	if err := w.enqueuer.Enqueue(context.Background(), &jobs.EnqueueParams{
-		Args:        &RpsRematchExpiryJobArgs{},
-		RunAfter:    time.Now().Add(RpsRematchExpirySweepInterval),
-		MaxAttempts: 1,
-		UniqueKey:   types.Pointer(RpsRematchExpirySweepKind),
-	}); err != nil {
-		slog.ErrorContext(ctx, "rps rematch expiry sweep: failed to schedule next run", slog.Any("error", err))
-	}
-	return nil
+	return errors.Join(err, enqueueSweep(ctx, w.enqueuer, &RpsRematchExpiryJobArgs{}, time.Now().Add(RpsRematchExpirySweepInterval)))
 }

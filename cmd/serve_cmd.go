@@ -95,16 +95,7 @@ func Run2() error {
 		signal.Stop(quit)
 		slog.Info(fmt.Sprintf("quit signal: %q received. starting graceful shutdown\n", quitSignal.String()), slog.String("signal", quitSignal.String()))
 		firstCancel()
-
-		ctx, cancel := context.WithTimeout(firstCtx, 10*time.Second)
-		defer cancel()
-
-		if err := httpServer.Shutdown(ctx); err != nil {
-			serverShutdownErr <- err
-			return
-		}
-		appApi.App().Close()
-		serverShutdownErr <- nil
+		serverShutdownErr <- shutdown(httpServer, appApi.App().Close, shutdownWait)
 	}()
 
 	app.RunBackgroundProcesses(firstCtx)
@@ -123,4 +114,22 @@ func Run2() error {
 	}
 
 	return nil
+}
+
+// shutdownWait is how long open requests get to finish. Docker kills the app 10 seconds after
+// asking it to stop, so some of that time is left for the running job.
+const shutdownWait = 7 * time.Second
+
+// shutdown lets open requests finish before it closes the app. Requests that take longer than wait
+// are cut off, because closing the app waits for the database connections they hold.
+func shutdown(server *http.Server, closeApp func(), wait time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	defer cancel()
+
+	err := server.Shutdown(ctx)
+	if err != nil {
+		err = errors.Join(err, server.Close())
+	}
+	closeApp()
+	return err
 }

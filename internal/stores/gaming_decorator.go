@@ -31,7 +31,7 @@ type DbGamingStoreDecorator struct {
 	FindRpsGamesFunc               func(ctx context.Context, filter *RpsGameFilter) ([]*models.RpsGame, error)
 	CountRpsGamesFunc              func(ctx context.Context, filter *RpsGameFilter) (int64, error)
 	FindRpsGameForUpdateFunc       func(ctx context.Context, gameID uuid.UUID) (*models.RpsGame, error)
-	FindExpiredPendingBetGamesFunc func(ctx context.Context) ([]*models.RpsGame, error)
+	FindExpiredPendingGamesFunc func(ctx context.Context) ([]*models.RpsGame, error)
 	CountRpsParticipantsFunc  func(ctx context.Context, filter *RpsParticipantFilter) (int64, error)
 	CreateRpsParticipantFunc  func(ctx context.Context, participant *models.RpsParticipant) (*models.RpsParticipant, error)
 	CreateRpsParticipantsFunc func(ctx context.Context, participant []*models.RpsParticipant) ([]*models.RpsParticipant, error)
@@ -442,15 +442,15 @@ func (s *DbGamingStoreDecorator) FindRpsGameForUpdate(ctx context.Context, gameI
 	return s.Delegate.FindRpsGameForUpdate(ctx, gameID)
 }
 
-// FindExpiredPendingBetGames implements [GamingStore].
-func (s *DbGamingStoreDecorator) FindExpiredPendingBetGames(ctx context.Context) ([]*models.RpsGame, error) {
-	if s.FindExpiredPendingBetGamesFunc != nil {
-		return s.FindExpiredPendingBetGamesFunc(ctx)
+// FindExpiredPendingGames implements [GamingStore].
+func (s *DbGamingStoreDecorator) FindExpiredPendingGames(ctx context.Context) ([]*models.RpsGame, error) {
+	if s.FindExpiredPendingGamesFunc != nil {
+		return s.FindExpiredPendingGamesFunc(ctx)
 	}
 	if s.Delegate == nil {
-		return nil, fmt.Errorf("Gaming store decorator FindExpiredPendingBetGames %w", ErrDelegateNil)
+		return nil, fmt.Errorf("Gaming store decorator FindExpiredPendingGames %w", ErrDelegateNil)
 	}
-	return s.Delegate.FindExpiredPendingBetGames(ctx)
+	return s.Delegate.FindExpiredPendingGames(ctx)
 }
 
 // FindPendingGamesExpiringWithin implements [GamingStore].

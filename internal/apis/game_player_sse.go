@@ -158,6 +158,8 @@ func (api *Api) PlayerSseEventsBind(humapi huma.API) {
 			"friend_request":       &notification.NotificationPayload[notification.FriendRequestNotificationData]{},
 			"rps_game_challenged":  &notification.NotificationPayload[notification.RpsGameChallengedData]{},
 			"rps_game_completed":   &notification.NotificationPayload[notification.RpsGameCompletedData]{},
+			"rps_game_cancelled":   &notification.NotificationPayload[notification.RpsGameCancelledData]{},
+			"rps_game_expiring_soon": &notification.NotificationPayload[notification.RpsGameExpiringSoonData]{},
 			"rps_rematch_requested": &notification.NotificationPayload[notification.RpsRematchRequestedData]{},
 			"rps_rematch_accepted": &notification.NotificationPayload[notification.RpsRematchAcceptedData]{},
 			"rps_rematch_declined": &notification.NotificationPayload[notification.RpsRematchDeclinedData]{},

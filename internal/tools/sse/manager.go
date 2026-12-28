@@ -26,6 +26,8 @@ type manager struct {
 	clients    map[Client]context.CancelFunc
 	register   chan regreq
 	unregister chan regreq
+	// stopped is closed when Run returns. Nothing reads register and unregister after that.
+	stopped chan struct{}
 }
 
 // Send implements Manager.
@@ -93,6 +95,7 @@ func NewManager(logger *slog.Logger) Manager {
 		clients:    make(map[Client]context.CancelFunc),
 		register:   make(chan regreq),
 		unregister: make(chan regreq),
+		stopped:    make(chan struct{}),
 	}
 }
 
@@ -107,7 +110,8 @@ func (m *manager) Clients() []Client {
 	return res
 }
 
-// RegisterClient adds the Client to the Manager's store.
+// RegisterClient adds the Client to the Manager's store. If the Manager has stopped, it ends
+// the Client's stream instead.
 func (m *manager) RegisterClient(ctx context.Context, cf context.CancelFunc, c Client) {
 	done := make(chan struct{})
 	rr := regreq{
@@ -116,8 +120,12 @@ func (m *manager) RegisterClient(ctx context.Context, cf context.CancelFunc, c C
 		client:  c,
 		done:    done,
 	}
-	m.register <- rr
-	<-done
+	select {
+	case m.register <- rr:
+		<-done
+	case <-m.stopped:
+		cf()
+	}
 }
 
 // UnregisterClient removes the Client from the Manager's store.
@@ -128,12 +136,17 @@ func (m *manager) UnregisterClient(c Client) {
 		client: c,
 		done:   done,
 	}
-	m.unregister <- rr
-	<-done
+	select {
+	case m.unregister <- rr:
+		<-done
+	case <-m.stopped:
+	}
 }
 
 // Run runs in its own goroutine processing (un)registration requests.
 func (m *manager) Run(ctx context.Context) {
+	defer close(m.stopped)
+
 	// helper fn for cleaning up client
 	cleanupClient := func(c Client) {
 		cancel, ok := m.clients[c]

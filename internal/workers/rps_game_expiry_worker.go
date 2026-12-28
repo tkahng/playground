@@ -2,11 +2,11 @@ package workers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"github.com/tkahng/playground/internal/jobs"
-	"github.com/tkahng/playground/internal/tools/types"
 )
 
 const RpsGameExpirySweepKind = "rps_game_expiry_sweep"
@@ -36,34 +36,15 @@ func NewRpsGameExpiryWorker(rpsGame RpsGameExpiryServiceInterface, enqueuer jobs
 // SeedRpsGameExpiryJob enqueues the first sweep job. Idempotent — the unique_key
 // prevents a duplicate if a pending or processing job already exists.
 func SeedRpsGameExpiryJob(ctx context.Context, enqueuer jobs.Enqueuer) error {
-	return enqueuer.Enqueue(ctx, &jobs.EnqueueParams{
-		Args:        &RpsGameExpiryJobArgs{},
-		RunAfter:    time.Now(),
-		MaxAttempts: 1,
-		UniqueKey:   types.Pointer(RpsGameExpirySweepKind),
-	})
+	return enqueueSweep(ctx, enqueuer, &RpsGameExpiryJobArgs{}, time.Now())
 }
 
-// Work voids pending escrow for any expired bet games, then schedules the next run.
+// Work cancels expired games and gives their bets back, then schedules the next run.
 func (w *RpsGameExpiryWorker) Work(ctx context.Context, job *jobs.Job[RpsGameExpiryJobArgs]) error {
 	processed, err := w.rpsGame.ExpireGamesAndRefundBets(ctx)
-	if err != nil {
-		return err
-	}
 	if processed > 0 {
-		slog.InfoContext(ctx, "rps expiry sweep: refunded expired bet games", slog.Int("count", processed))
+		slog.InfoContext(ctx, "rps expiry sweep: cancelled expired games", slog.Int("count", processed))
 	}
 
-	// Self-schedule the next run. Use context.Background so a job-level timeout
-	// on the current execution does not cancel the re-enqueue write.
-	if err := w.enqueuer.Enqueue(context.Background(), &jobs.EnqueueParams{
-		Args:        &RpsGameExpiryJobArgs{},
-		RunAfter:    time.Now().Add(RpsGameExpirySweepInterval),
-		MaxAttempts: 1,
-		UniqueKey:   types.Pointer(RpsGameExpirySweepKind),
-	}); err != nil {
-		slog.ErrorContext(ctx, "rps expiry sweep: failed to schedule next run", slog.Any("error", err))
-	}
-
-	return nil
+	return errors.Join(err, enqueueSweep(ctx, w.enqueuer, &RpsGameExpiryJobArgs{}, time.Now().Add(RpsGameExpirySweepInterval)))
 }

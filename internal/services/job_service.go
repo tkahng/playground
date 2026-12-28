@@ -94,8 +94,8 @@ func (d *DbJobService) EnqueueTeamMemberAddedJob(ctx context.Context, job *worke
 }
 
 // EnqueueTeamSeatsJob updates the team's seats in Stripe. Call it in the transaction that
-// changes the members. The job has no unique key: enqueueing over a running job would lose
-// the new change when that job is marked done.
+// changes the members. The job has no unique key, so a change made while an earlier job
+// runs gets a job and attempts of its own.
 func (d *DbJobService) EnqueueTeamSeatsJob(ctx context.Context, job *workers.TeamSeatsJobArgs) error {
 	return d.manager.Enqueue(ctx, &jobs.EnqueueParams{
 		Args:     job,

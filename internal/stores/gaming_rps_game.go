@@ -23,7 +23,7 @@ type RpsGameStore interface {
 	FindRpsGames(ctx context.Context, filter *RpsGameFilter) ([]*models.RpsGame, error)
 	FindRpsGame(ctx context.Context, filter *RpsGameFilter) (*models.RpsGame, error)
 	FindRpsGameForUpdate(ctx context.Context, gameID uuid.UUID) (*models.RpsGame, error)
-	FindExpiredPendingBetGames(ctx context.Context) ([]*models.RpsGame, error)
+	FindExpiredPendingGames(ctx context.Context) ([]*models.RpsGame, error)
 	FindPendingGamesExpiringWithin(ctx context.Context, within time.Duration) ([]*models.RpsGame, error)
 	MarkRpsGameExpirySent(ctx context.Context, game *models.RpsGame) error
 	CreateRpsGame(ctx context.Context, game *models.RpsGame) (*models.RpsGame, error)
@@ -197,12 +197,11 @@ func (s *DBGamingStore) MarkRpsGameExpirySent(ctx context.Context, game *models.
 	return err
 }
 
-// FindExpiredPendingBetGames returns pending games with a host bet escrow whose
-// expiry time has passed. These need their host escrow refunded and status set to cancelled.
-func (s *DBGamingStore) FindExpiredPendingBetGames(ctx context.Context) ([]*models.RpsGame, error) {
+// FindExpiredPendingGames returns pending games whose expiry time has passed.
+func (s *DBGamingStore) FindExpiredPendingGames(ctx context.Context) ([]*models.RpsGame, error) {
 	cols := strings.Join(repository.RpsGameBuilder.ColumnNames(), ", ")
 	query := fmt.Sprintf(
-		"SELECT %s FROM gaming.rps_games WHERE status = $1 AND expires_at < clock_timestamp() AND host_bet_transfer_id IS NOT NULL",
+		"SELECT %s FROM gaming.rps_games WHERE status = $1 AND expires_at < clock_timestamp()",
 		cols,
 	)
 	return database.QueryAll[*models.RpsGame](ctx, s.db, query, string(models.RpsGameStatusPending))

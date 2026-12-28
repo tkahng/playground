@@ -2,14 +2,15 @@ package workers
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/jobs"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/notification"
 	"github.com/tkahng/playground/internal/stores"
-	"github.com/tkahng/playground/internal/tools/types"
 )
 
 const (
@@ -44,20 +45,11 @@ func NewRpsExpiryWarningWorker(
 }
 
 func SeedRpsExpiryWarningJob(ctx context.Context, enqueuer jobs.Enqueuer) error {
-	return enqueuer.Enqueue(ctx, &jobs.EnqueueParams{
-		Args:        &RpsExpiryWarningJobArgs{},
-		RunAfter:    time.Now(),
-		MaxAttempts: 1,
-		UniqueKey:   types.Pointer(RpsExpiryWarningSweepKind),
-	})
+	return enqueueSweep(ctx, enqueuer, &RpsExpiryWarningJobArgs{}, time.Now())
 }
 
 func (w *RpsExpiryWarningWorker) Work(ctx context.Context, job *jobs.Job[RpsExpiryWarningJobArgs]) error {
 	games, err := w.adapter.Gaming().FindPendingGamesExpiringWithin(ctx, RpsExpiryWarningWindow)
-	if err != nil {
-		return err
-	}
-
 	for _, game := range games {
 		w.sendWarningForGame(ctx, game)
 		if err := w.adapter.Gaming().MarkRpsGameExpirySent(ctx, game); err != nil {
@@ -70,21 +62,7 @@ func (w *RpsExpiryWarningWorker) Work(ctx context.Context, job *jobs.Job[RpsExpi
 		slog.InfoContext(ctx, "rps expiry warning: sent warnings", slog.Int("count", len(games)))
 	}
 
-	if err := w.enqueuer.Enqueue(context.Background(), &jobs.EnqueueParams{
-		Args:        &RpsExpiryWarningJobArgs{},
-		RunAfter:    time.Now().Add(RpsExpiryWarningSweepInterval),
-		MaxAttempts: 1,
-		UniqueKey:   types.Pointer(RpsExpiryWarningSweepKind),
-	}); err != nil {
-		slog.ErrorContext(ctx, "rps expiry warning: failed to schedule next run", slog.Any("error", err))
-	}
-	return nil
-}
-
-type rpsExpiryWarningPayload struct {
-	Type      string `json:"type"`
-	GameID    string `json:"game_id"`
-	ExpiresAt string `json:"expires_at"`
+	return errors.Join(err, enqueueSweep(ctx, w.enqueuer, &RpsExpiryWarningJobArgs{}, time.Now().Add(RpsExpiryWarningSweepInterval)))
 }
 
 func (w *RpsExpiryWarningWorker) sendWarningForGame(ctx context.Context, game *models.RpsGame) {
@@ -96,13 +74,16 @@ func (w *RpsExpiryWarningWorker) sendWarningForGame(ctx context.Context, game *m
 			slog.String("game_id", game.ID.String()), slog.Any("error", err))
 		return
 	}
-	payload := rpsExpiryWarningPayload{
-		Type:      "rps_game_expiring_soon",
-		GameID:    game.ID.String(),
-		ExpiresAt: game.ExpiresAt.Format(time.RFC3339),
-	}
+	payload := notification.NewNotificationPayload(
+		"Game expiring soon",
+		"A pending game expires within a day",
+		notification.RpsGameExpiringSoonData{
+			GameID:    game.ID,
+			ExpiresAt: game.ExpiresAt.Format(time.RFC3339),
+		},
+	)
 	for _, p := range participants {
-		if err := w.notifier.Notify(ctx, p.PlayerID, "rps_game_expiring_soon", payload); err != nil {
+		if err := w.notifier.Notify(ctx, p.PlayerID, payload.Data.Kind(), payload); err != nil {
 			slog.WarnContext(ctx, "rps expiry warning: notify failed",
 				slog.String("player_id", p.PlayerID.String()), slog.Any("error", err))
 		}
