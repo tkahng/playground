@@ -63,10 +63,11 @@ function CommentItem({
     },
   });
 
+  // Someone who has left the team is still a member, but without a user.
   const authorName =
-    comment.created_by_member?.user?.name ??
-    comment.created_by_member?.user?.email ??
-    "Unknown";
+    comment.created_by_member?.user?.name ||
+    comment.created_by_member?.user?.email ||
+    "Former member";
 
   return (
     <div className="flex flex-col gap-1 rounded-md border p-3">

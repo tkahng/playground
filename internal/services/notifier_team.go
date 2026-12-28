@@ -14,6 +14,7 @@ import (
 	"github.com/tkahng/playground/internal/notification"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/sse"
+	"github.com/tkahng/playground/internal/tools/types"
 	"github.com/tkahng/playground/internal/workers"
 )
 
@@ -119,9 +120,17 @@ func (d *DbNotifier) sendToMembers(ctx context.Context, memberIDs []uuid.UUID, n
 			return nil
 		}
 	}
-	members, err := d.adapter.TeamMember().FindTeamMembers(ctx, &stores.TeamMemberFilter{Ids: memberIDs})
+	// Someone who has left the team can still be a task's assignee, reporter or creator.
+	members, err := d.adapter.TeamMember().FindTeamMembers(ctx, &stores.TeamMemberFilter{
+		PaginatedInput: stores.PaginatedInput{PerPage: int64(len(memberIDs))},
+		Ids:            memberIDs,
+		Active:         types.OptionalParam[bool]{IsSet: true, Value: true},
+	})
 	if err != nil {
 		return err
+	}
+	if len(members) == 0 {
+		return nil
 	}
 	notifications := make([]models.Notification, 0, len(members))
 	for _, member := range members {
@@ -501,6 +510,16 @@ func NewProjectStatusChangedWorker(notifier Notifier) *ProjectStatusChangedWorke
 
 var _ jobs.Worker[workers.ProjectStatusChangedJobArgs] = (*ProjectStatusChangedWorker)(nil)
 
+// commentExcerpt returns the start of a comment as shown in notifications. Mentions become
+// names first, so that the cut can't fall inside a mention's code.
+func commentExcerpt(content string) string {
+	content = models.MentionsAsNames(content)
+	if runes := []rune(content); len(runes) > 100 {
+		return string(runes[:100]) + "..."
+	}
+	return content
+}
+
 // NotifyTaskCommentCreated notifies task assignee and reporter of a new comment,
 // excluding the author and any members who will receive a separate mention notification.
 func (d *DbNotifier) NotifyTaskCommentCreated(ctx context.Context, taskID uuid.UUID, commentID uuid.UUID, authorID uuid.UUID, mentionedIDs []uuid.UUID) error {
@@ -509,20 +528,16 @@ func (d *DbNotifier) NotifyTaskCommentCreated(ctx context.Context, taskID uuid.U
 		return err
 	}
 	if task == nil {
-		return errors.New("task not found")
+		return nil // deleted, and its comments with it
 	}
 	comment, err := d.adapter.TaskComment().FindTaskCommentByID(ctx, commentID)
 	if err != nil {
 		return err
 	}
 	if comment == nil {
-		return errors.New("comment not found")
+		return nil // deleted before this job ran
 	}
-	runes := []rune(comment.Content)
-	excerpt := comment.Content
-	if len(runes) > 100 {
-		excerpt = string(runes[:100]) + "..."
-	}
+	excerpt := commentExcerpt(comment.Content)
 	payload := notification.TaskCommentCreatedNotificationData{
 		TaskID:    taskID,
 		CommentID: commentID,
@@ -568,20 +583,16 @@ func (d *DbNotifier) NotifyTaskCommentMention(ctx context.Context, taskID uuid.U
 		return err
 	}
 	if task == nil {
-		return errors.New("task not found")
+		return nil // deleted, and its comments with it
 	}
 	comment, err := d.adapter.TaskComment().FindTaskCommentByID(ctx, commentID)
 	if err != nil {
 		return err
 	}
 	if comment == nil {
-		return errors.New("comment not found")
+		return nil // deleted before this job ran
 	}
-	runes := []rune(comment.Content)
-	excerpt := comment.Content
-	if len(runes) > 100 {
-		excerpt = string(runes[:100]) + "..."
-	}
+	excerpt := commentExcerpt(comment.Content)
 	payload := notification.TaskCommentMentionNotificationData{
 		TaskID:      taskID,
 		CommentID:   commentID,
