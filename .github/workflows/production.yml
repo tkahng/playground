@@ -12,14 +12,30 @@ permissions:
   contents: read
   packages: write
 
+# One release at a time, in order. Without "queue: max", a waiting release is
+# cancelled when any other run joins the group.
+concurrency:
+  group: production
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
+      pull-requests: read
+      checks: read
     steps:
       - uses: actions/checkout@v4
+
+      # In this job, not one of its own, so that starting the build again
+      # always checks again.
+      - name: Check that this commit passed the tests
+        run: .github/scripts/check-deployable.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
