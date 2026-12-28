@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -99,5 +100,58 @@ func TestNotifyMembersOfNewMember_NotifiesWholeTeam(t *testing.T) {
 			"select team_member_id from messaging.notifications where type = 'new_team_member'")
 		require.NoError(t, err)
 		assert.ElementsMatch(t, want, notified)
+	})
+}
+
+// A task or project can be deleted before its notification jobs run. Then there is nothing to
+// tell anyone, so the jobs must end without an error. With one, they would be tried again and
+// recorded as failed.
+func TestTaskNotifications_DeletedTaskOrProjectSendsNothing(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+
+		// Deleting the project deletes its task too.
+		require.NoError(t, adapter.Task().DeleteTaskProject(ctx, task.ProjectID))
+		deleted, err := adapter.Task().FindTaskByID(ctx, task.ID)
+		require.NoError(t, err)
+		require.Nil(t, deleted)
+
+		// No job fails.
+		assert.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, assignee.ID))
+		assert.NoError(t, notifier.NotifyTaskDueToday(ctx, task.ID))
+		assert.NoError(t, notifier.NotifyTaskOverdue(ctx, task.ID))
+		assert.NoError(t, notifier.NotifyTaskCompleted(ctx, task.ID, assigner.ID, time.Now()))
+		assert.NoError(t, notifier.NotifyTaskStatusChanged(ctx, task.ID, "todo", "in_progress", assigner.ID))
+		assert.NoError(t, notifier.NotifyProjectStatusChanged(ctx, task.ProjectID, "todo", "in_progress", assigner.ID))
+
+		// The person who assigned the task may have left the team as well.
+		assigner.Active = false
+		assigner.UserID = nil
+		_, err = adapter.TeamMember().UpdateTeamMember(ctx, assigner)
+		require.NoError(t, err)
+		assert.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, assignee.ID))
+	})
+}
+
+// If the database can't say whether the task or project exists, the job must fail, so that it
+// is tried again. Otherwise the notification would be lost.
+func TestTaskNotifications_DatabaseErrorFailsTheJob(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+
+		// After a statement fails, Postgres refuses every query until the transaction ends.
+		_, err := db.Exec(ctx, "select 1/0")
+		require.Error(t, err)
+
+		assert.Error(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, assignee.ID))
+		assert.Error(t, notifier.NotifyTaskDueToday(ctx, task.ID))
+		assert.Error(t, notifier.NotifyTaskOverdue(ctx, task.ID))
+		assert.Error(t, notifier.NotifyTaskCompleted(ctx, task.ID, assigner.ID, time.Now()))
+		assert.Error(t, notifier.NotifyTaskStatusChanged(ctx, task.ID, "todo", "in_progress", assigner.ID))
+		assert.Error(t, notifier.NotifyProjectStatusChanged(ctx, task.ProjectID, "todo", "in_progress", assigner.ID))
 	})
 }
