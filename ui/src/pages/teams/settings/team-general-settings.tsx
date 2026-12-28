@@ -105,13 +105,12 @@ export default function TeamSettingsPage() {
   const onSubmit = (values: z.infer<typeof formSchema>) => {
     mutation.mutate(values);
   };
+  // Only for a new name: the team is loaded again whenever the user comes back
+  // to the page, which must not undo what they typed.
+  const savedName = data?.name;
   useEffect(() => {
-    if (data) {
-      form.reset({
-        name: data.name || "",
-      });
-    }
-  }, [data, form]);
+    form.reset({ name: savedName || "" });
+  }, [savedName, form]);
   if (!data) return <p>User not found</p>;
   return (
     <div className="flex">
