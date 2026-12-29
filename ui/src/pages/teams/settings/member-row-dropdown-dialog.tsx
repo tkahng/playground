@@ -88,8 +88,10 @@ export function MemberRowDropdownMenuDialog({
         role,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({
+    onSuccess: async () => {
+      // Until the list is loaded again, "member" has the old role, and opening
+      // the dialog would start from it.
+      await queryClient.invalidateQueries({
         queryKey: [{ key: "team-team-members" }],
       });
       setShowEditDialog(false);
@@ -188,6 +190,7 @@ export function MemberRowDropdownMenuDialog({
         </DropdownMenuTrigger>
         <DropdownMenuContent className="w-[160px]" align="end">
           <DropdownMenuItem
+            disabled={updateMutation.isPending}
             onSelect={() => {
               // The form may still hold a cancelled choice or an older role.
               updateForm.reset({ role: member.role });
@@ -280,7 +283,11 @@ export function MemberRowDropdownMenuDialog({
             <DialogClose asChild>
               <Button variant="outline">Cancel</Button>
             </DialogClose>
-            <Button type="submit" form="form-update-team-member">
+            <Button
+              type="submit"
+              form="form-update-team-member"
+              disabled={updateMutation.isPending}
+            >
               Save
             </Button>
           </DialogFooter>

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
@@ -133,6 +134,50 @@ describe("the role the dialog opens with", () => {
       />,
     );
 
+    expect(await openRoleDialog(user)).toHaveTextContent("Guest");
+  });
+
+  it("can't be opened with the old role right after saving", async () => {
+    mockRole("owner");
+    vi.mocked(updateTeamMember).mockResolvedValue(undefined as never);
+    const saved = vi.spyOn(toast, "success").mockClear();
+    const user = userEvent.setup();
+
+    // The member comes from a list, as on the page. After the save the list is loaded again,
+    // and that answer waits until the test sends it.
+    let sendNewList!: (member: TeamMember) => void;
+    const loadMember = vi
+      .fn<() => Promise<TeamMember>>()
+      .mockResolvedValueOnce({ id: "member-2", role: "owner" } as TeamMember)
+      .mockReturnValueOnce(new Promise((resolve) => (sendNewList = resolve)));
+    function MemberList() {
+      const { data } = useQuery({
+        queryKey: [{ key: "team-team-members" }],
+        queryFn: loadMember,
+      });
+      return data ? <MemberRowDropdownMenuDialog member={data} /> : null;
+    }
+    render(<MemberList />);
+    await screen.findByRole("button", { name: "Open menu" });
+
+    // Save another role. The dialog stays open while the list is loading.
+    await user.click(await openRoleDialog(user));
+    await user.click(await screen.findByRole("option", { name: "Guest" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(loadMember).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    // Closing it by hand doesn't help: Edit is off until the new role is there.
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    expect(
+      await screen.findByRole("menuitem", { name: "Edit" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+
+    // The list arrives, and the dialog opens with the saved role.
+    sendNewList({ id: "member-2", role: "guest" } as TeamMember);
+    await waitFor(() => expect(saved).toHaveBeenCalled());
     expect(await openRoleDialog(user)).toHaveTextContent("Guest");
   });
 });
