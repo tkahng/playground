@@ -25,7 +25,7 @@ import (
 // which, as in "insert on app.jobs for each row when (new.kind = 'task_completed')".
 func refuseWrites(t *testing.T, ctx context.Context, db database.Dbx, trigger string) {
 	t.Helper()
-	_, err := db.Exec(ctx, `create function public.refuse_write() returns trigger language plpgsql as
+	_, err := db.Exec(ctx, `create or replace function public.refuse_write() returns trigger language plpgsql as
 		$$ begin raise exception 'write refused by test'; end $$`)
 	require.NoError(t, err)
 	_, err = db.Exec(ctx, "create trigger refuse_write before "+trigger+" execute function public.refuse_write()")

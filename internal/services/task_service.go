@@ -10,6 +10,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/types"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 type TaskFields struct {
@@ -65,7 +66,35 @@ func (s *taskService) CreateTask(ctx context.Context, teamID uuid.UUID, projectI
 		EndAt:             input.EndAt,
 		ParentID:          input.ParentID,
 	}
-	task, err := s.adapter.Task().CreateTask(ctx, &setter)
+	// The task and its jobs are saved together, so that a new task is never saved without its
+	// reminders, and trying again after an error doesn't create it twice.
+	var task *models.Task
+	err := s.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		var err error
+		task, err = s.adapter.Task().CreateTask(txCtx, &setter)
+		if err != nil {
+			return err
+		}
+		if task.EndAt != nil {
+			dueDate := *task.EndAt
+			if dueDate.Before(time.Now()) {
+				dueDate = time.Now().Add(10 * time.Second)
+			}
+			if err := s.jobService.EnqueTaskDueJob(txCtx, &workers.TaskDueTodayJobArgs{
+				TaskID:  task.ID,
+				DueDate: dueDate,
+			}); err != nil {
+				return err
+			}
+			if err := s.jobService.EnqueueTaskOverdueJob(txCtx, &workers.TaskOverdueJobArgs{
+				TaskID:  task.ID,
+				DueDate: dueDate,
+			}); err != nil {
+				return err
+			}
+		}
+		return s.adapter.Task().UpdateTaskProjectUpdateDate(txCtx, projectID)
+	})
 	if err != nil {
 		return nil, err
 	}
