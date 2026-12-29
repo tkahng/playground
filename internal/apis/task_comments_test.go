@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
@@ -260,5 +261,36 @@ func TestApi_TaskCommentDelete(t *testing.T) {
 		for _, scenario := range scenarios {
 			scenario.Test(t)
 		}
+	})
+}
+
+// A comment and the jobs that notify people about it are saved together. If a job can't be
+// queued, the request fails and no comment is left behind, so that sending it again doesn't
+// post it twice.
+func TestApi_TaskCommentCreate_SavesNothingWhenNotificationsCannotBeQueued(t *testing.T) {
+	t.Parallel()
+	// Not WithTx: after the failed insert, its transaction couldn't be read any more.
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		team, task := setupTaskCommentFixture(t, ctx, testApi)
+		tokenHeader, _ := core.CreateAccessHeaderAndRefreshToken(t, testApi.App, team.User.Email)
+
+		// The comment needs two jobs: one for the task's people and one for the person it mentions.
+		// The first is accepted and the second is refused.
+		_, err := db.Exec(ctx, `
+			create function public.refuse_mention() returns trigger language plpgsql as
+				$$ begin raise exception 'mention refused by test'; end $$;
+			create trigger refuse_mention before insert on app.jobs
+				for each row when (new.kind = 'task_comment_mention') execute function public.refuse_mention()`)
+		require.NoError(t, err)
+		resp := testApi.TestApi.Post(fmt.Sprintf("/tasks/%s/comments", task.ID), tokenHeader,
+			apis.CreateTaskCommentBody{Content: fmt.Sprintf("hello @[Owner](%s)", team.Member.ID)})
+		assert.Equal(t, http.StatusInternalServerError, resp.Code)
+
+		// Neither the comment nor the first job was saved.
+		assert.Zero(t, repository.MustCountAllCtx(t, ctx, repository.TaskComment, db, nil))
+		var jobs int
+		require.NoError(t, db.QueryRow(ctx, "select count(*) from app.jobs where kind like 'task_comment%'").Scan(&jobs))
+		assert.Zero(t, jobs)
 	})
 }

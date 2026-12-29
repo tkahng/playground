@@ -84,22 +84,6 @@ func (api *Api) TaskCommentCreate(ctx context.Context, input *TaskCommentCreateI
 		return nil, huma.Error400BadRequest("invalid task ID")
 	}
 
-	comment := &models.TaskComment{
-		TaskID:            taskID,
-		CreatedByMemberID: teamInfo.Member.ID,
-		Content:           input.Body.Content,
-	}
-	created, err := api.App().Adapter().TaskComment().CreateTaskComment(ctx, comment)
-	if err != nil {
-		return nil, err
-	}
-
-	// Reload with relations
-	created, err = api.App().Adapter().TaskComment().FindTaskCommentByID(ctx, created.ID)
-	if err != nil {
-		return nil, err
-	}
-
 	allMentionedIDs := models.ParseMentionedMemberIDs(input.Body.Content)
 	mentionedIDs := allMentionedIDs[:0]
 	if len(allMentionedIDs) > 0 {
@@ -117,24 +101,47 @@ func (api *Api) TaskCommentCreate(ctx context.Context, input *TaskCommentCreateI
 		}
 	}
 
-	if err := api.App().JobService().EnqueueTaskCommentCreatedJob(ctx, &workers.TaskCommentCreatedJobArgs{
-		TaskID:       taskID,
-		CommentID:    created.ID,
-		AuthorID:     teamInfo.Member.ID,
-		MentionedIDs: mentionedIDs,
-	}); err != nil {
-		return nil, err
-	}
-
-	for _, mentionedID := range mentionedIDs {
-		if err := api.App().JobService().EnqueueTaskCommentMentionJob(ctx, &workers.TaskCommentMentionJobArgs{
-			TaskID:      taskID,
-			CommentID:   created.ID,
-			AuthorID:    teamInfo.Member.ID,
-			MentionedID: mentionedID,
-		}); err != nil {
-			return nil, err
+	// The comment and its jobs are saved together, so that a comment is never saved without
+	// its notifications.
+	var created *models.TaskComment
+	txErr := api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+		created, err = api.App().Adapter().TaskComment().CreateTaskComment(txCtx, &models.TaskComment{
+			TaskID:            taskID,
+			CreatedByMemberID: teamInfo.Member.ID,
+			Content:           input.Body.Content,
+		})
+		if err != nil {
+			return err
 		}
+
+		// Reload with relations
+		created, err = api.App().Adapter().TaskComment().FindTaskCommentByID(txCtx, created.ID)
+		if err != nil {
+			return err
+		}
+
+		if err := api.App().JobService().EnqueueTaskCommentCreatedJob(txCtx, &workers.TaskCommentCreatedJobArgs{
+			TaskID:       taskID,
+			CommentID:    created.ID,
+			AuthorID:     teamInfo.Member.ID,
+			MentionedIDs: mentionedIDs,
+		}); err != nil {
+			return err
+		}
+		for _, mentionedID := range mentionedIDs {
+			if err := api.App().JobService().EnqueueTaskCommentMentionJob(txCtx, &workers.TaskCommentMentionJobArgs{
+				TaskID:      taskID,
+				CommentID:   created.ID,
+				AuthorID:    teamInfo.Member.ID,
+				MentionedID: mentionedID,
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if txErr != nil {
+		return nil, txErr
 	}
 
 	return &TaskCommentCreateOutput{Body: fromModelTaskComment(created)}, nil

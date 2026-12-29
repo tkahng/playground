@@ -12,6 +12,6 @@ import (
 
 func TestMain(m *testing.M) {
 	testdb.Main(m, func(ctx context.Context, db database.Dbx) error {
-		return stores.NewStorageAdapter(db).Rbac().CreateTeamRolePermissions(ctx, shared.KnownTeamRolePermissionsMap)
+		return stores.NewStorageAdapter(db).Rbac().SyncTeamRolePermissions(ctx, shared.KnownTeamRolePermissionsMap)
 	})
 }
