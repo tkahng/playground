@@ -47,12 +47,16 @@ export const GetError = <T extends Error>(error: T): ApiError => {
   return new ApiError(error.message);
 };
 
+/**
+ * Whether this is the body of a failed request. Don't look for `$schema`: only errors made by
+ * huma have it, not those from middleware or services.
+ */
 export const isErrorModel = (error: unknown): error is ErrorModel => {
   return (
     typeof error === "object" &&
     error !== null &&
-    "$schema" in error &&
-    typeof error.$schema === "string" &&
-    error.$schema.includes("ErrorModel")
+    !(error instanceof Error) &&
+    "status" in error &&
+    typeof error.status === "number"
   );
 };

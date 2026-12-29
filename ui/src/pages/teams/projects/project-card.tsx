@@ -32,9 +32,15 @@ interface ProjectCardProps {
   team: Team;
   project: Project;
   onDelete(projectId: string): void;
+  isDeleting: boolean;
 }
 
-export function ProjectCard({ project, team, onDelete }: ProjectCardProps) {
+export function ProjectCard({
+  project,
+  team,
+  onDelete,
+  isDeleting,
+}: ProjectCardProps) {
   const canDelete = useTeamPermission("deleteProject");
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
@@ -57,9 +63,15 @@ export function ProjectCard({ project, team, onDelete }: ProjectCardProps) {
                       <span className="sr-only">Open menu</span>
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-40">
+                  {/* React sends clicks in the menu to the link around the card */}
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-40"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <DropdownMenuItem
                       variant="destructive"
+                      disabled={isDeleting}
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
@@ -102,7 +114,11 @@ export function ProjectCard({ project, team, onDelete }: ProjectCardProps) {
             <Button variant="outline">Cancel</Button>
           </DialogClose>
           <DialogClose asChild>
-            <Button variant="destructive" onClick={() => onDelete(project.id)}>
+            <Button
+              variant="destructive"
+              disabled={isDeleting}
+              onClick={() => onDelete(project.id)}
+            >
               Delete
             </Button>
           </DialogClose>
