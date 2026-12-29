@@ -167,7 +167,8 @@ func (a *AuthServiceImpl) UpdatePassword(ctx context.Context, userId uuid.UUID, 
 
 func (a *AuthServiceImpl) SetPassword(ctx context.Context, userId uuid.UUID, password string) error {
 	return a.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
-		// A renewal locks the user too. After waiting for it, its new token is deleted as well.
+		// A renewal or sign-in locks the user too. After waiting for it, its new token is deleted
+		// as well.
 		user, err := a.adapter.User().FindUserByIDForUpdate(txCtx, userId)
 		if err != nil {
 			return fmt.Errorf("error locking user: %w", err)
