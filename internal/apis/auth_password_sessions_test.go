@@ -209,6 +209,35 @@ func TestSetPassword_EndsSessionRenewedMeanwhile(t *testing.T) {
 	})
 }
 
+// Two changes with the same current password can arrive together. Only the first one may
+// succeed, because its new password is the current one when the second is checked.
+func TestChangePassword_ChecksThePasswordAfterWaiting(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	// A clone, because the two requests need their own connections.
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithPassword(currentPassword), core.UserWithVerifiedNow())
+		header := core.CreateTokenHeader(t, testApi.App, user.User.Email)
+
+		// The second change starts when the first is done but not committed yet.
+		const firstPassword = "FirstPassword1!"
+		second := make(chan *httptest.ResponseRecorder, 1)
+		require.NoError(t, testApi.App.Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+			if _, err := testApi.App.Auth().UpdatePassword(txCtx, user.User.ID, currentPassword, firstPassword); err != nil {
+				return err
+			}
+			go func() { second <- changePassword(testApi, header, currentPassword) }()
+			assert.True(t, testdb.WaitUntilBlocked(t, db, 1), "the second change waits")
+			return nil
+		}))
+
+		// The second change is refused, and the first password stays.
+		assert.Equal(t, http.StatusBadRequest, (<-second).Code)
+		assert.Equal(t, http.StatusOK, postSignin(testApi, user.User.Email, firstPassword).Code)
+	})
+}
+
 // countRefreshTokens counts the refresh tokens of all users, also those no test has received.
 func countRefreshTokens(t *testing.T, ctx context.Context, db database.Dbx) int {
 	t.Helper()
