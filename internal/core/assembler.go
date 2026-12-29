@@ -121,8 +121,6 @@ func (a *Assembler) setBasicServices(app *BaseApp) {
 	dbx := app.Db()
 	app.ledger = services.NewDbLedgerService(adapter)
 	app.betting = services.NewDbBettingService(adapter, app.ledger)
-	app.rpsGame = services.NewDbRpsGameService(adapter, app.betting).
-		WithHouseThinkDelay(2 * time.Second)
 	app.hash = services.NewHashService()
 	app.encrypt = services.NewCrypto(cfg.EncryptionKey)
 	app.jwt = services.NewJwtService()
@@ -143,6 +141,9 @@ func (a *Assembler) setBasicServices(app *BaseApp) {
 		adapter,
 	)
 	app.playerNotifierPublisher = services.NewDbPlayerNotifier(app.sseManager, adapter)
+	app.rpsGame = services.NewDbRpsGameService(adapter, app.betting).
+		WithHouseThinkDelay(2 * time.Second).
+		WithPlayerNotifier(app.playerNotifierPublisher)
 	app.task = services.NewTaskService(adapter, app.jobService)
 	app.aiUsage = services.NewAiUsageService(adapter)
 	app.token = token.NewTokenService(cfg, adapter.Token())

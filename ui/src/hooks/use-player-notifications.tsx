@@ -82,7 +82,7 @@ export function usePlayerNotifications() {
     toast.info("You've been challenged to Rock Paper Scissors!");
   }, [queryClient]);
 
-  const onRpsGameCompleted = useCallback(() => {
+  const onRpsGameEnded = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: [{ key: "rps-games" }] });
     queryClient.invalidateQueries({ queryKey: [{ key: "find-rps-game" }] });
     queryClient.invalidateQueries({ queryKey: [{ key: "ledger-balance" }] });
@@ -105,7 +105,6 @@ export function usePlayerNotifications() {
   useEventSourceListener(
     activeSource,
     [
-      "rps_game_cancelled",
       "rps_rematch_requested",
       "rps_rematch_accepted",
       "rps_rematch_declined",
@@ -117,9 +116,10 @@ export function usePlayerNotifications() {
 
   useEventSourceListener(
     activeSource,
-    ["rps_game_completed"],
-    onRpsGameCompleted,
-    [onRpsGameCompleted]
+    // These also give points back or pay them out.
+    ["rps_game_completed", "rps_game_cancelled", "rps_game_expired"],
+    onRpsGameEnded,
+    [onRpsGameEnded]
   );
 
   useEventSourceListener(

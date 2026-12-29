@@ -63,3 +63,9 @@ type RpsGameExpiringSoonData struct {
 }
 
 func (RpsGameExpiringSoonData) Kind() string { return "rps_game_expiring_soon" }
+
+type RpsGameExpiredData struct {
+	GameID uuid.UUID `json:"game_id" required:"true"`
+}
+
+func (RpsGameExpiredData) Kind() string { return "rps_game_expired" }

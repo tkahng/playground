@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/notification"
 	"github.com/tkahng/playground/internal/stores"
 )
 
@@ -153,6 +154,7 @@ func (d *DbRpsGameService) AcceptRematch(ctx context.Context, input *RematchAcce
 		return nil, txErr
 	}
 	if expired {
+		d.notifyRematchExpired(ctx, updated)
 		return nil, apierrors.Gone("rematch request has expired")
 	}
 	return updated, nil
@@ -203,7 +205,20 @@ func (d *DbRpsGameService) ExpireRematches(ctx context.Context) (int, error) {
 		}
 		if expired {
 			count++
+			d.notifyRematchExpired(ctx, r)
 		}
 	}
 	return count, errors.Join(errs...)
+}
+
+func (d *DbRpsGameService) notifyRematchExpired(ctx context.Context, rematch *models.RpsRematchRequest) {
+	payload := notification.NewNotificationPayload(
+		"Rematch expired",
+		"The rematch request wasn't answered in time",
+		notification.RpsRematchExpiredData{
+			RematchRequestID: rematch.ID,
+			OriginalGameID:   rematch.OriginalGameID,
+		},
+	)
+	d.notifyPlayers(ctx, payload.Data.Kind(), payload, rematch.RequestingPlayerID, rematch.InvitedPlayerID)
 }

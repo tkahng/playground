@@ -198,3 +198,24 @@ describe("losing the live connection", () => {
     expect(openStreams()).toHaveLength(0);
   });
 });
+
+// An open page must show what the server changed, including points that were returned.
+describe("game events", () => {
+  it.each([
+    // A game that ends returns or pays out points.
+    ["rps_game_expired", { games: 1, game: 1, balance: 1 }],
+    ["rps_game_cancelled", { games: 1, game: 1, balance: 1 }],
+    ["rps_game_completed", { games: 1, game: 1, balance: 1 }],
+    // A rematch has no bet.
+    ["rps_rematch_expired", { games: 1, game: 1 }],
+  ])("%s refreshes what it changed", async (event, expected) => {
+    await openPage();
+    current().opens();
+    await settle();
+
+    loads = {};
+    current().receives(event);
+    await settle();
+    expect(loads).toEqual(expected);
+  });
+});

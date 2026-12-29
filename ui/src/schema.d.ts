@@ -3855,6 +3855,10 @@ export interface components {
             data: components["schemas"]["RpsGameCompletedData"];
             notification: components["schemas"]["NotificationContent"];
         };
+        NotificationPayloadRpsGameExpiredData: {
+            data: components["schemas"]["RpsGameExpiredData"];
+            notification: components["schemas"]["NotificationContent"];
+        };
         NotificationPayloadRpsGameExpiringSoonData: {
             data: components["schemas"]["RpsGameExpiringSoonData"];
             notification: components["schemas"]["NotificationContent"];
@@ -4191,6 +4195,9 @@ export interface components {
             opponent_move: string;
             result: string;
             your_move: string;
+        };
+        RpsGameExpiredData: {
+            game_id: string;
         };
         RpsGameExpiringSoonData: {
             expires_at: string;
@@ -10955,6 +10962,17 @@ export interface operations {
                          * @constant
                          */
                         event: "rps_game_completed";
+                        /** @description The event ID. */
+                        id?: number | string;
+                        /** @description The retry time in milliseconds. */
+                        retry?: number;
+                    } | {
+                        data: components["schemas"]["NotificationPayloadRpsGameExpiredData"];
+                        /**
+                         * @description The event name.
+                         * @constant
+                         */
+                        event: "rps_game_expired";
                         /** @description The event ID. */
                         id?: number | string;
                         /** @description The retry time in milliseconds. */
