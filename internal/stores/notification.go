@@ -35,6 +35,9 @@ type NotificationStore interface {
 	// FindMembersOverRateLimit returns the subset of memberIDs that have already
 	// received more than limit notifications of notifType since the given time.
 	FindMembersOverRateLimit(ctx context.Context, memberIDs []uuid.UUID, notifType string, since time.Time, limit int) ([]uuid.UUID, error)
+	// CreateTaskReminders records that members are told about a task's due date. It returns
+	// the members who had no such record yet.
+	CreateTaskReminders(ctx context.Context, taskID uuid.UUID, dueDate time.Time, notifType string, memberIDs []uuid.UUID) ([]uuid.UUID, error)
 }
 
 type DbNotificationStore struct {
@@ -282,6 +285,15 @@ func (s *DbNotificationStore) FindMembersOverRateLimit(ctx context.Context, memb
 	return over, rows.Err()
 }
 
+func (s *DbNotificationStore) CreateTaskReminders(ctx context.Context, taskID uuid.UUID, dueDate time.Time, notifType string, memberIDs []uuid.UUID) ([]uuid.UUID, error) {
+	return database.QueryManySingleColumn[uuid.UUID](ctx, s.db, `
+		INSERT INTO messaging.task_reminders (task_id, team_member_id, type, due_date)
+		SELECT $1, member_id, $2, $3 FROM unnest($4::uuid[]) AS member_id
+		ON CONFLICT DO NOTHING
+		RETURNING team_member_id
+	`, taskID, notifType, dueDate, memberIDs)
+}
+
 func (d *DbNotificationStore) sort(filter *NotificationFilter) *map[string]string {
 	sortBy, sortOrder := filter.Sort()
 	if slices.Contains(repository.NotificationBuilder.FieldNames(), sortBy) {
@@ -444,6 +456,11 @@ func (n *NotificationStoreDecorator) FindMembersOverRateLimit(ctx context.Contex
 		return nil, errors.New("delegate is nil in FindMembersOverRateLimit")
 	}
 	return n.Delegate.FindMembersOverRateLimit(ctx, memberIDs, notifType, since, limit)
+}
+
+// CreateTaskReminders implements NotificationStore.
+func (n *NotificationStoreDecorator) CreateTaskReminders(ctx context.Context, taskID uuid.UUID, dueDate time.Time, notifType string, memberIDs []uuid.UUID) ([]uuid.UUID, error) {
+	return n.Delegate.CreateTaskReminders(ctx, taskID, dueDate, notifType, memberIDs)
 }
 
 var _ NotificationStore = (*NotificationStoreDecorator)(nil)

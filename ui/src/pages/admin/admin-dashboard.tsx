@@ -90,11 +90,7 @@ export default function AdminDashboardPage() {
                 {data?.verifiedUserCount} / {data?.userCount}
               </div>
               <Progress
-                value={
-                  (data?.task_stats.completed_projects /
-                    data?.task_stats.total_projects) *
-                  100
-                }
+                value={(data.verifiedUserCount / data.userCount) * 100}
                 className="mt-2"
               />
             </CardContent>

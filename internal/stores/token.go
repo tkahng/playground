@@ -32,6 +32,8 @@ type DbTokenStoreInterface interface {
 	ExpireTokenBy(ctx context.Context, token string, at time.Time) error
 	// DeleteRefreshTokens deletes every refresh token of the user.
 	DeleteRefreshTokens(ctx context.Context, userID uuid.UUID) error
+	// DeletePasswordResetTokens deletes every password reset token that was sent to the email.
+	DeletePasswordResetTokens(ctx context.Context, email string) error
 }
 
 type DbTokenStore struct {
@@ -129,6 +131,17 @@ func (a *DbTokenStore) DeleteRefreshTokens(ctx context.Context, userID uuid.UUID
 	})
 	if err != nil {
 		return fmt.Errorf("error at deleting refresh tokens: %w", err)
+	}
+	return nil
+}
+
+func (a *DbTokenStore) DeletePasswordResetTokens(ctx context.Context, email string) error {
+	_, err := repository.Token.Delete(ctx, a.db, &map[string]any{
+		"type":       map[string]any{"_eq": models.TokenTypesPasswordResetToken},
+		"identifier": map[string]any{"_eq": email},
+	})
+	if err != nil {
+		return fmt.Errorf("error at deleting password reset tokens: %w", err)
 	}
 	return nil
 }
