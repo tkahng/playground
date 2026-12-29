@@ -14,12 +14,12 @@ import { Link } from "@tanstack/react-router";
 import { CreatePermissionDialog } from "./create-permission-dialog";
 import { PermissionsActionDropdown } from "./permissions-action-dropdown";
 import { CenteredSpinner } from "@/components/centered-spinner";
+import { getPagination } from "@/lib/search-params";
 
 export default function PermissionListPage() {
   const { user } = useAuthProvider();
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
   const q = searchParams.get("q") || "";
   const queryClient = useQueryClient();
   const onPaginationChange = (updater: Updater<PaginationState>) => {

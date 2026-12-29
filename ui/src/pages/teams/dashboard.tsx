@@ -25,6 +25,7 @@ import { CreateProjectDialog } from "./projects/create-project-dialog";
 import { ProjectCard } from "./projects/project-card";
 import { InviteTeamMemberDialog } from "./settings/invite-team-member-dialog";
 import { Separator } from "@/components/ui/separator";
+import { getPagination } from "@/lib/search-params";
 
 export default function TeamDashboard() {
   const { user } = useAuthProvider();
@@ -34,8 +35,7 @@ export default function TeamDashboard() {
   const teamId = team?.id;
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "6", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams, 6);
   const onPaginationChange = (updater: Updater<PaginationState>) => {
     const newState =
       typeof updater === "function"

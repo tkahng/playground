@@ -7,6 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Calendar, Clock } from "lucide-react";
 import { useState } from "react";
+import { getPagination } from "@/lib/search-params";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", {
@@ -64,8 +65,7 @@ function PostCard({ post }: { post: BlogPost }) {
 
 export default function BlogListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const perPage = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize: perPage } = getPagination(searchParams);
   const [q, setQ] = useState(searchParams.get("q") || "");
 
   const { data, isLoading, isError } = useQuery({

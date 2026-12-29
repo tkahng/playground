@@ -26,12 +26,12 @@ import { Ellipsis, Pencil, Trash } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { getPagination } from "@/lib/search-params";
 
 export default function RolesListPage() {
   const { user } = useAuthProvider();
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
   const q = searchParams.get("q") || "";
   const queryClient = useQueryClient();
   const onPaginationChange = (updater: Updater<PaginationState>) => {

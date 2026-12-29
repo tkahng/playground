@@ -25,6 +25,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImageIcon, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { getPagination } from "@/lib/search-params";
 
 function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -168,7 +169,7 @@ export default function AdminMediaListPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const page = parseInt(searchParams.get("page") || "0", 10);
+  const { pageIndex: page } = getPagination(searchParams);
   const perPage = 20;
 
   const { data, isLoading } = useQuery({

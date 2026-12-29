@@ -14,14 +14,14 @@ import { CheckCheck, CheckCircle, Circle } from "lucide-react";
 import {  } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { TeamNotificationActionDropdown } from "./team-notifications-action";
+import { getPagination } from "@/lib/search-params";
 
 export default function TeamNotifications() {
   const { user } = useAuthProvider();
   const { teamMember, team } = useTeam();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
 
   const onPaginationChange = (updater: Updater<PaginationState>) => {
     const newState =

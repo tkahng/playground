@@ -13,11 +13,11 @@ import { useQuery } from "@tanstack/react-query";
 import { PaginationState, Updater } from "@tanstack/react-table";
 import { Users } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { getPagination } from "@/lib/search-params";
 
 export default function AccountTeamsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
 
   const onPaginationChange = (updater: Updater<PaginationState>) => {
     const newState =

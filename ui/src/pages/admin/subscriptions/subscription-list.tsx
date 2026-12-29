@@ -12,13 +12,13 @@ import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { adminStripeSubscriptions } from "@/lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { PaginationState, Updater } from "@tanstack/react-table";
+import { getPagination } from "@/lib/search-params";
 
 export default function SubscriptionsListPage() {
   const { user } = useAuthProvider();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
   const sortBy = searchParams.get("sort_by") || "updated_at";
   const sortOrder = (searchParams.get("sort_order") || "desc") as "asc" | "desc";
 

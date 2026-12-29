@@ -347,3 +347,112 @@ describe("useSearchParams", () => {
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Values that look like numbers
+// ---------------------------------------------------------------------------
+
+// The router puts quotes around text that looks like a number, so page 1 is
+// ?page=%221%22 in the address. Every hook must give back the text it was given:
+// with the quotes left in, a list asks the server for page NaN.
+describe("reading back a value that looks like a number", () => {
+  it("useSearchParams returns it without quotes", async () => {
+    const { Wrapper, router } = createWrapper("/");
+    const { result } = renderHook(() => useSearchParams(), {
+      wrapper: Wrapper,
+    });
+
+    act(() => {
+      result.current[1]({ page: "1", q: "123" });
+    });
+
+    await waitFor(() => {
+      expect(result.current[0].get("page")).toBe("1");
+      expect(result.current[0].get("q")).toBe("123");
+    });
+
+    // The address does have the quotes, so the checks above can fail.
+    expect(router.state.location.searchStr).toContain("page=%221%22");
+  });
+
+  it("useSearchParams keeps it through a second change", async () => {
+    const { Wrapper } = createWrapper("/");
+    const { result } = renderHook(() => useSearchParams(), {
+      wrapper: Wrapper,
+    });
+
+    act(() => {
+      result.current[1]({ page: "1" });
+    });
+    await waitFor(() => expect(result.current[0].has("page")).toBe(true));
+
+    // Changing another value writes the page again. It must not collect quotes.
+    act(() => {
+      result.current[1]((prev) => {
+        prev.set("team_id", "a");
+        return prev;
+      });
+    });
+
+    await waitFor(() => {
+      expect(result.current[0].get("team_id")).toBe("a");
+      expect(result.current[0].get("page")).toBe("1");
+    });
+  });
+
+  it("useSearchParams keeps quotes that the user typed", async () => {
+    const { Wrapper } = createWrapper("/");
+    const { result } = renderHook(() => useSearchParams(), {
+      wrapper: Wrapper,
+    });
+
+    act(() => {
+      result.current[1]({ q: '"exact words"' });
+    });
+
+    await waitFor(() => {
+      expect(result.current[0].get("q")).toBe('"exact words"');
+    });
+  });
+
+  it("useQueryParams returns it without quotes", async () => {
+    const { Wrapper } = createWrapper("/");
+    const { result } = renderHook(() => useQueryParams("page"), {
+      wrapper: Wrapper,
+    });
+
+    act(() => {
+      result.current.onClick("2");
+    });
+
+    await waitFor(() => expect(result.current.param).toBe("2"));
+  });
+
+  it("useSortParams returns it without quotes", async () => {
+    const { Wrapper } = createWrapper("/");
+    const { result } = renderHook(() => useSortParams(), { wrapper: Wrapper });
+
+    act(() => {
+      result.current.handlePageChange(null, 3);
+    });
+
+    await waitFor(() => {
+      expect(result.current.searchParams).toEqual({ page: "3" });
+    });
+  });
+
+  it("useTabs keeps the other values unchanged", async () => {
+    const { Wrapper, router } = createWrapper("/?page=%222%22");
+    const { result } = renderHook(() => useTabs("overview", ["overview", "billing"]), {
+      wrapper: Wrapper,
+    });
+
+    act(() => {
+      result.current.onClick("billing");
+    });
+
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ page: "2", tab: "billing" });
+    });
+  });
+});

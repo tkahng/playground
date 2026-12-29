@@ -11,13 +11,13 @@ import { useQuery } from "@tanstack/react-query";
 import { PaginationState, Updater } from "@tanstack/react-table";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { getPagination } from "@/lib/search-params";
 
 export default function TeamSelect() {
   const { user } = useAuthProvider();
   const isVerified = !!user?.user?.email_verified_at;
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
 
   const onPaginationChange = (updater: Updater<PaginationState>) => {
     const newState =
