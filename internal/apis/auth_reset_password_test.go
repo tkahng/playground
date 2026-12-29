@@ -8,11 +8,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/auth"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/test"
 	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/token"
@@ -151,5 +154,69 @@ func TestApi_ResetPassword(t *testing.T) {
 		for _, tt := range tests {
 			tt.Test(t)
 		}
+	})
+}
+
+// Asking for a reset gets the same answer for every address, so a typing mistake isn't an error.
+// Only an account with a password gets an email, and never the super user.
+func TestRequestPasswordReset_SameAnswerForEveryEmail(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	tests := []struct {
+		name  string
+		email string
+		mails int
+	}{
+		{"account with a password", "password@example.com", 1},
+		{"unknown email", "unknown@example.com", 0},
+		{"Google account", "google@example.com", 0},
+		{"no saved password", "none@example.com", 0},
+		{"super user", shared.SuperUserEmail, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+				testApi := apis.SetupApi(t, ctx, db)
+				mails := core.ExtractTestMailer(t, testApi.App)
+
+				// One user has a password, one only ever signed in with Google, and one has an
+				// account for signing in with a password but none saved.
+				core.CreateUserWithOptions(t, testApi.App,
+					core.UserWithEmail("password@example.com"), core.UserWithPassword(currentPassword))
+				core.CreateUserWithOptions(t, testApi.App,
+					core.UserWithEmail("google@example.com"), core.UserWithProvider(models.ProvidersGoogle))
+				core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail("none@example.com"))
+				core.CreateUserWithOptions(t, testApi.App,
+					core.UserWithEmail(shared.SuperUserEmail), core.UserWithPassword(currentPassword))
+
+				res := testApi.TestApi.Post("/auth/request-password-reset", apis.RequestPasswordResetInput{Email: tt.email})
+
+				assert.Equal(t, http.StatusNoContent, res.Code, res.Body.String())
+				assert.Empty(t, res.Body.String())
+
+				// The email is sent by a job.
+				require.NoError(t, testApi.App.JobManager().PollOnce(ctx))
+				require.Len(t, mails.Messages, tt.mails)
+				for _, mail := range mails.Messages {
+					assert.Equal(t, tt.email, mail.To)
+				}
+			})
+		})
+	}
+}
+
+// If the email can't be queued, the person must learn that none is coming.
+func TestRequestPasswordReset_FailedSaveIsAnError(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithPassword(currentPassword))
+		testdb.FailInserts(t, db, "app.jobs")
+
+		res := testApi.TestApi.Post("/auth/request-password-reset", apis.RequestPasswordResetInput{Email: user.User.Email})
+
+		assert.Equal(t, http.StatusInternalServerError, res.Code, res.Body.String())
 	})
 }

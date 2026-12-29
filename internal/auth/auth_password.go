@@ -21,7 +21,8 @@ type PasswordManager interface {
 	ConfirmPasswordReset(ctx context.Context, token, password string) error
 	// CheckPasswordResetToken checks if the token is valid
 	CheckPasswordResetToken(ctx context.Context, token string) error
-	// RequestPasswordReset sends password reset email
+	// RequestPasswordReset sends a password reset email if the address has an account with a
+	// password, and isn't the super user's. Otherwise it does nothing and returns no error.
 	RequestPasswordReset(ctx context.Context, email string) error
 	// UpdatePassword updates user's password given that the current password is provided correctly.
 	// It ends the user's sessions, and returns the tokens of a new one for the current device.
@@ -101,8 +102,9 @@ func (a *AuthServiceImpl) RequestPasswordReset(ctx context.Context, email string
 	if err != nil {
 		return fmt.Errorf("error getting user by email: %w", err)
 	}
-	if user == nil {
-		return fmt.Errorf("user not found")
+	// The super user can't reset the password by email.
+	if user == nil || user.Email == shared.SuperUserEmail {
+		return nil
 	}
 	account, err := a.adapter.UserAccount().FindUserAccount(ctx, &stores.UserAccountFilter{
 		UserIds:   []uuid.UUID{user.ID},
@@ -111,8 +113,8 @@ func (a *AuthServiceImpl) RequestPasswordReset(ctx context.Context, email string
 	if err != nil {
 		return fmt.Errorf("error getting user account: %w", err)
 	}
-	if account == nil {
-		return fmt.Errorf("user account not found")
+	if account == nil || account.Password == nil {
+		return nil
 	}
 	err = a.job.EnqueueOtpMailJob(ctx, &workers.OtpEmailJobArgs{
 		UserID: user.ID,
