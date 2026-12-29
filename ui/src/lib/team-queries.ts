@@ -57,7 +57,7 @@ export const getTeamBySlug = async (token: string, slug: string) => {
     },
   });
   if (error) {
-    throw error;
+    throw ApiError.fromErrorModel(error);
   }
   return data;
 };
@@ -102,7 +102,7 @@ export const getTeamTeamMembers = async ({
     },
   });
   if (error) {
-    throw error;
+    throw ApiError.fromErrorModel(error);
   }
   return data;
 };
@@ -518,7 +518,7 @@ export const reassignBillingAccess = async ({
     }
   );
   if (error) {
-    throw error;
+    throw ApiError.fromErrorModel(error);
   }
   return data;
 };

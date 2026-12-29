@@ -372,6 +372,7 @@ export default function TaskEdit() {
                                   {members?.data?.map((member) => (
                                     <CommandItem
                                       value={member.user?.email}
+                                      keywords={[member.user?.name ?? ""]}
                                       key={member.id}
                                       onSelect={() => {
                                         form.setValue(field.name, member.id, {

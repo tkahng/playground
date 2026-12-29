@@ -25,6 +25,13 @@ vi.mock("@/lib/api", () => ({
   resetPassword: vi.fn(),
   updateMe: vi.fn(),
 }));
+// Sends the request at once. session.test.ts tests what replaceSession does with the answer.
+vi.mock("@/lib/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/session")>()),
+  replaceSession: vi.fn((send) =>
+    send("test-access-token", new AbortController().signal),
+  ),
+}));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => navigate,
@@ -137,6 +144,7 @@ describe("Change password", () => {
         "test-access-token",
         "short",
         "12345678",
+        expect.any(AbortSignal),
       ),
     );
   });

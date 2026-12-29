@@ -12,8 +12,15 @@ permissions:
   contents: read
   packages: write
 
+# One deploy at a time. If several wait, only the newest one runs.
+concurrency:
+  group: production-${{ github.ref }}
+
 jobs:
   build:
+    # A run started by hand can be on any branch. "deploy" needs this job, so
+    # it is skipped too.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read

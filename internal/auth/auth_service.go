@@ -235,11 +235,23 @@ func (a *AuthServiceImpl) RefreshToken(ctx context.Context, refreshToken string)
 	if user == nil {
 		return nil, apierrors.Unauthorized("Invalid refresh token")
 	}
-	claims, err := a.GenerateAuthTokens(ctx, user.Email)
-	if err != nil {
-		return nil, err
+	var claims *models.UserInfoTokens
+	err = a.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// A new password locks the user too, and deletes this token. After waiting for that,
+		// ExpireTokenBy doesn't find the token, and the new one is rolled back.
+		if _, err := a.adapter.User().FindUserByIDForUpdate(txCtx, user.ID); err != nil {
+			return fmt.Errorf("lock user of refresh token: %w", err)
+		}
+		claims, err = a.GenerateAuthTokens(txCtx, user.Email)
+		if err != nil {
+			return err
+		}
+		return a.adapter.Token().ExpireTokenBy(txCtx, refreshToken, time.Now().Add(replacedTokenLifetime))
+	})
+	if errors.Is(err, shared.ErrTokenNotFound) {
+		return nil, apierrors.Unauthorized("Invalid refresh token")
 	}
-	if err := a.adapter.Token().ExpireTokenBy(ctx, refreshToken, time.Now().Add(replacedTokenLifetime)); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	return claims, nil

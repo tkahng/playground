@@ -117,6 +117,6 @@ func TestSignIn_ShortPasswordStillWorks(t *testing.T) {
 		res := testApi.TestApi.Post("/auth/password-reset",
 			core.CreateTokenHeader(t, testApi.App, user.User.Email),
 			apis.PasswordResetInput{PreviousPassword: "short", NewPassword: "Password456!"})
-		assert.Equal(t, http.StatusNoContent, res.Code, res.Body.String())
+		assert.Equal(t, http.StatusOK, res.Code, res.Body.String())
 	})
 }

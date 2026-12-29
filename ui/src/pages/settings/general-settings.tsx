@@ -30,6 +30,7 @@ import {
 } from "@/lib/api";
 import { GetError } from "@/lib/error";
 import { useMeQuery } from "@/lib/queries";
+import { replaceSession } from "@/lib/session";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -98,13 +99,13 @@ export default function AccountSettingsPage() {
   });
   const resetPasswordMutation = useMutation({
     mutationFn: async (formData: z.infer<typeof resetPasswordSchema>) => {
-      if (!user) {
-        throw new Error("User not found");
-      }
-      await resetPassword(
-        user.tokens.access_token,
-        formData.currentPassword,
-        formData.newPassword,
+      await replaceSession((token, signal) =>
+        resetPassword(
+          token,
+          formData.currentPassword,
+          formData.newPassword,
+          signal,
+        ),
       );
       toast.success("Password reset successfully");
     },

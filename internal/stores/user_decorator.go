@@ -103,6 +103,11 @@ func (u *UserStoreDecorator) DeleteUser(ctx context.Context, userId uuid.UUID) e
 	return u.Delegate.DeleteUser(ctx, userId)
 }
 
+// FindUserByIDForUpdate implements DbUserStoreInterface.
+func (u *UserStoreDecorator) FindUserByIDForUpdate(ctx context.Context, userId uuid.UUID) (*models.User, error) {
+	return u.Delegate.FindUserByIDForUpdate(ctx, userId)
+}
+
 // LockUserAndTeamMembers implements DbUserStoreInterface.
 func (u *UserStoreDecorator) LockUserAndTeamMembers(ctx context.Context, userId uuid.UUID) error {
 	if u.LockUserAndTeamMembersFunc != nil {
