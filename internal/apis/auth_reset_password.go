@@ -36,16 +36,8 @@ func (a *Api) bindRequestPasswordReset(api huma.API) {
 func (api *Api) RequestPasswordReset(ctx context.Context, input *struct {
 	Body *RequestPasswordResetInput `json:"body" required:"true"`
 }) (*RequestPasswordResetOutput, error) {
-	checker := api.App().Checker()
-	ok, err := checker.CannotBeSuperUserEmail(ctx, input.Body.Email)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, huma.Error400BadRequest("Cannot reset password for super user")
-	}
 	action := api.App().Auth()
-	err = action.RequestPasswordReset(ctx, input.Body.Email)
+	err := action.RequestPasswordReset(ctx, input.Body.Email)
 	if err != nil {
 		return nil, err
 	}

@@ -3,7 +3,7 @@ package auth
 import (
 	"context"
 	"fmt"
-	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/apierrors"
@@ -21,20 +21,21 @@ type PasswordManager interface {
 	ConfirmPasswordReset(ctx context.Context, token, password string) error
 	// CheckPasswordResetToken checks if the token is valid
 	CheckPasswordResetToken(ctx context.Context, token string) error
-	// RequestPasswordReset sends password reset email
+	// RequestPasswordReset sends a password reset email if the address has an account with a
+	// password, and isn't the super user's. Otherwise it does nothing and returns no error.
 	RequestPasswordReset(ctx context.Context, email string) error
 	// UpdatePassword updates user's password given that the current password is provided correctly.
 	// It ends the user's sessions, and returns the tokens of a new one for the current device.
 	UpdatePassword(ctx context.Context, userId uuid.UUID, oldPassword, newPassword string) (*models.UserInfoTokens, error)
-	// SetPassword replaces the user's password and ends all their sessions
+	// SetPassword replaces the user's password, ends all their sessions and cancels their reset links
 	SetPassword(ctx context.Context, userId uuid.UUID, password string) error
 }
 
 func (a *AuthServiceImpl) ConfirmPasswordReset(ctx context.Context, token1 string, password string) error {
-	email, err := a.token.ValidateToken(ctx, &token.ValidateTokenOptions{
-		Token: token1,
-		Type:  models.TokenTypesPasswordResetToken,
-	})
+	if token1 == "" {
+		return apierrors.BadRequest("token to validate is empty")
+	}
+	resetToken, err := a.adapter.Token().GetTokenByValueTypeExpires(ctx, token1, models.TokenTypesPasswordResetToken, time.Now())
 	if err != nil {
 		return fmt.Errorf("error getting token: %w", err)
 	}
@@ -42,7 +43,7 @@ func (a *AuthServiceImpl) ConfirmPasswordReset(ctx context.Context, token1 strin
 	user, err := a.adapter.User().FindUser(
 		ctx,
 		&stores.UserFilter{
-			Emails: []string{email},
+			Emails: []string{resetToken.Identifier},
 		},
 	)
 	if err != nil {
@@ -52,27 +53,39 @@ func (a *AuthServiceImpl) ConfirmPasswordReset(ctx context.Context, token1 strin
 		return fmt.Errorf("user not found")
 	}
 
-	account, err := a.adapter.UserAccount().FindUserAccount(ctx, &stores.UserAccountFilter{
-		UserIds:   []uuid.UUID{user.ID},
-		Providers: []models.Providers{models.ProvidersCredentials},
+	return a.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// Every password change locks the user before it deletes tokens. After waiting for one,
+		// ValidateToken doesn't find the token.
+		locked, err := a.adapter.User().FindUserByIDForUpdate(txCtx, user.ID)
+		if err != nil {
+			return fmt.Errorf("error locking user: %w", err)
+		}
+		// The user was deleted or got another email in the meantime.
+		if locked == nil || locked.Email != resetToken.Identifier {
+			return shared.ErrTokenNotFound
+		}
+		if _, err := a.token.ValidateToken(txCtx, &token.ValidateTokenOptions{
+			Token: token1,
+			Type:  models.TokenTypesPasswordResetToken,
+		}); err != nil {
+			return fmt.Errorf("error getting token: %w", err)
+		}
+
+		account, err := a.adapter.UserAccount().FindUserAccount(txCtx, &stores.UserAccountFilter{
+			UserIds:   []uuid.UUID{user.ID},
+			Providers: []models.Providers{models.ProvidersCredentials},
+		})
+		if err != nil {
+			return fmt.Errorf("error getting user account: %w", err)
+		}
+		if account == nil {
+			return fmt.Errorf("user account not found")
+		}
+		if account.Password == nil {
+			return fmt.Errorf("user account %s does not have password", account.ID)
+		}
+		return a.SetPassword(txCtx, user.ID, password)
 	})
-	if err != nil {
-		return fmt.Errorf("error getting user account: %w", err)
-	}
-	if account == nil {
-		return fmt.Errorf("user account not found")
-	}
-	if account.Password == nil {
-		a.logger.ErrorContext(
-			ctx,
-			"user account does not have password",
-			slog.String("user_id", user.ID.String()),
-			slog.String("account_id", account.ID.String()),
-			slog.String("provider", account.Provider.String()),
-		)
-		return fmt.Errorf("user account does not have password")
-	}
-	return a.SetPassword(ctx, user.ID, password)
 }
 
 func (a *AuthServiceImpl) CheckPasswordResetToken(ctx context.Context, token string) error {
@@ -89,8 +102,9 @@ func (a *AuthServiceImpl) RequestPasswordReset(ctx context.Context, email string
 	if err != nil {
 		return fmt.Errorf("error getting user by email: %w", err)
 	}
-	if user == nil {
-		return fmt.Errorf("user not found")
+	// The super user can't reset the password by email.
+	if user == nil || user.Email == shared.SuperUserEmail {
+		return nil
 	}
 	account, err := a.adapter.UserAccount().FindUserAccount(ctx, &stores.UserAccountFilter{
 		UserIds:   []uuid.UUID{user.ID},
@@ -99,8 +113,8 @@ func (a *AuthServiceImpl) RequestPasswordReset(ctx context.Context, email string
 	if err != nil {
 		return fmt.Errorf("error getting user account: %w", err)
 	}
-	if account == nil {
-		return fmt.Errorf("user account not found")
+	if account == nil || account.Password == nil {
+		return nil
 	}
 	err = a.job.EnqueueOtpMailJob(ctx, &workers.OtpEmailJobArgs{
 		UserID: user.ID,
@@ -155,7 +169,8 @@ func (a *AuthServiceImpl) UpdatePassword(ctx context.Context, userId uuid.UUID, 
 
 func (a *AuthServiceImpl) SetPassword(ctx context.Context, userId uuid.UUID, password string) error {
 	return a.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
-		// A renewal locks the user too. After waiting for it, its new token is deleted as well.
+		// A renewal or sign-in locks the user too. After waiting for it, its new token is deleted
+		// as well.
 		user, err := a.adapter.User().FindUserByIDForUpdate(txCtx, userId)
 		if err != nil {
 			return fmt.Errorf("error locking user: %w", err)
@@ -166,6 +181,9 @@ func (a *AuthServiceImpl) SetPassword(ctx context.Context, userId uuid.UUID, pas
 		if err := a.adapter.UserAccount().UpdateUserPassword(txCtx, userId, password); err != nil {
 			return err
 		}
-		return a.adapter.Token().DeleteRefreshTokens(txCtx, userId)
+		if err := a.adapter.Token().DeleteRefreshTokens(txCtx, userId); err != nil {
+			return err
+		}
+		return a.adapter.Token().DeletePasswordResetTokens(txCtx, user.Email)
 	})
 }

@@ -69,6 +69,11 @@ func (t *TokenStoreDecorator) DeleteRefreshTokens(ctx context.Context, userID uu
 	return t.Delegate.DeleteRefreshTokens(ctx, userID)
 }
 
+// DeletePasswordResetTokens implements DbTokenStoreInterface.
+func (t *TokenStoreDecorator) DeletePasswordResetTokens(ctx context.Context, email string) error {
+	return t.Delegate.DeletePasswordResetTokens(ctx, email)
+}
+
 // GetToken implements DbTokenStoreInterface.
 func (t *TokenStoreDecorator) GetToken(ctx context.Context, token string) (*models.Token, error) {
 	if t.GetTokenFunc != nil {
