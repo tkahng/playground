@@ -489,6 +489,13 @@ func (s *DbGamingStoreDecorator) FindRpsRematchRequest(ctx context.Context, filt
 	return s.Delegate.FindRpsRematchRequest(ctx, filter)
 }
 
+func (s *DbGamingStoreDecorator) FindRpsRematchRequestForUpdate(ctx context.Context, id uuid.UUID) (*models.RpsRematchRequest, error) {
+	if s.Delegate == nil {
+		return nil, fmt.Errorf("Gaming store decorator FindRpsRematchRequestForUpdate %w", ErrDelegateNil)
+	}
+	return s.Delegate.FindRpsRematchRequestForUpdate(ctx, id)
+}
+
 func (s *DbGamingStoreDecorator) UpdateRpsRematchRequest(ctx context.Context, req *models.RpsRematchRequest) (*models.RpsRematchRequest, error) {
 	if s.UpdateRpsRematchRequestFunc != nil {
 		return s.UpdateRpsRematchRequestFunc(ctx, req)

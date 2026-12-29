@@ -569,3 +569,49 @@ describe("an expired sign-in", () => {
     expect(network.requests).toHaveLength(sent);
   });
 });
+
+// The live connection gets a new ticket every 55 seconds, and the server can close it at any time.
+// The page must keep getting notifications through both.
+describe("live team notifications", () => {
+  const event = (name: string, data?: unknown) =>
+    new MessageEvent(name, { data: JSON.stringify(data) });
+  const emit = async (stream: FakeEventSource, e: Event) => {
+    act(() => void stream.dispatchEvent(e));
+    await wait(1);
+  };
+  const newMember = event("new_team_member", {
+    notification: { title: "Someone joined", body: "Say hello" },
+  });
+  const current = () => streams.find((s) => !s.closed)!;
+
+  it("keeps listening after the ticket is renewed", async () => {
+    joinTeam("acme", "member-1");
+    await open("/teams/acme/dashboard");
+    await emit(current(), new Event("open"));
+
+    // The next ticket opens a new connection.
+    const first = current();
+    routes[ticketRoute("member-1")] = () => ok({ ticket: "ticket-2" });
+    await wait(TICKET_MS);
+    expect(current()).not.toBe(first);
+    await emit(current(), new Event("open"));
+
+    await emit(current(), newMember);
+    expect(screen.getByText("Someone joined")).toBeInTheDocument();
+  });
+
+  it("loads missed notifications when the browser connects again", async () => {
+    const list = "GET /api/team-members/member-1/notifications";
+    joinTeam("acme", "member-1");
+    await open("/teams/acme/dashboard");
+    await emit(current(), new Event("open"));
+    const before = network.requests.filter((r) => r.startsWith(list)).length;
+
+    // The server closed the connection. The browser opens it again with the same ticket.
+    await emit(current(), new Event("error"));
+    await emit(current(), new Event("open"));
+    expect(
+      network.requests.filter((r) => r.startsWith(list)).length,
+    ).toBeGreaterThan(before);
+  });
+});

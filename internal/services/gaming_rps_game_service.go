@@ -1,18 +1,21 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/notification"
 	"github.com/tkahng/playground/internal/stores"
 )
 
@@ -58,23 +61,31 @@ type RpsGameService interface {
 	// The house picks a random move; the result is returned synchronously.
 	ChallengeHouse(ctx context.Context, input *ChallengeHouseInput) (*ChallengeHouseResult, error)
 	// ExpireGamesAndRefundBets finds all pending bet games whose expiry has passed,
-	// marks each cancelled, and voids the host's pending escrow transfer.
+	// marks each cancelled, voids the host's pending escrow transfer, and tells both players.
 	ExpireGamesAndRefundBets(ctx context.Context) (int, error)
 	// rematch
 	RequestRematch(ctx context.Context, input *RematchRequestInput) (*models.RpsRematchRequest, error)
 	AcceptRematch(ctx context.Context, input *RematchAcceptInput) (*models.RpsRematchRequest, error)
 	DeclineRematch(ctx context.Context, rematchID uuid.UUID, invitedPlayerID uuid.UUID) (*models.RpsRematchRequest, error)
+	// ExpireRematches marks old rematch requests as expired and tells both players.
 	ExpireRematches(ctx context.Context) (int, error)
 }
 
 type DbRpsGameService struct {
 	adapter         stores.StorageAdapterInterface
 	betting         BettingService
+	notifier        PlayerNotifier
 	houseThinkDelay time.Duration
 }
 
 func (d *DbRpsGameService) WithHouseThinkDelay(delay time.Duration) *DbRpsGameService {
 	d.houseThinkDelay = delay
+	return d
+}
+
+// WithPlayerNotifier sets who tells the players about games and rematches that expire.
+func (d *DbRpsGameService) WithPlayerNotifier(notifier PlayerNotifier) *DbRpsGameService {
+	d.notifier = notifier
 	return d
 }
 
@@ -138,6 +149,33 @@ func (d *DbRpsGameService) playerHasActiveGame(ctx context.Context, playerID uui
 	return count > 0, nil
 }
 
+// reservePlayers locks both players for a new game, and refuses if one of them already has a
+// pending one. Two requests for the same player wait for each other here, so the second sees the
+// first one's game. The rows are always locked in the same order, so that they can't deadlock.
+//
+// Lock a rematch request before its players, and never lock a player while holding a game.
+func (d *DbRpsGameService) reservePlayers(txCtx context.Context, hostID, guestID uuid.UUID) error {
+	ids := []uuid.UUID{hostID, guestID}
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	for _, id := range ids {
+		if _, err := d.adapter.Gaming().FindPlayerForUpdate(txCtx, id); err != nil {
+			return fmt.Errorf("lock player %s: %w", id, err)
+		}
+	}
+
+	if active, err := d.playerHasActiveGame(txCtx, hostID); err != nil {
+		return err
+	} else if active {
+		return apierrors.Conflict("you already have an active game in progress")
+	}
+	if active, err := d.playerHasActiveGame(txCtx, guestID); err != nil {
+		return err
+	} else if active {
+		return apierrors.Conflict("the other player already has an active game in progress")
+	}
+	return nil
+}
+
 func (d *DbRpsGameService) RequestGame(ctx context.Context, input *RpsGameRequestInput) (*RpsGameWithParticipants, error) {
 	if input.RequestingPlayerID == input.InvitedPlayerID {
 		return nil, apierrors.BadRequest("cannot challenge yourself")
@@ -156,29 +194,12 @@ func (d *DbRpsGameService) RequestGame(ctx context.Context, input *RpsGameReques
 	}
 
 	// All DB checks and writes run inside a single transaction.
-	// Lock both player rows first with FOR UPDATE so two concurrent RequestGame
-	// calls for the same players are serialized — the second call blocks until
-	// the first commits, then sees the new pending game and returns Conflict.
 	// The partial unique index on (player_id) WHERE status='pending' is a
 	// DB-level backstop for the guest slot that survives any future refactors.
 	var gameWithParticipants *RpsGameWithParticipants
 	txErr := d.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
-		if _, err := d.adapter.Gaming().FindPlayerForUpdate(txCtx, input.RequestingPlayerID); err != nil {
-			return fmt.Errorf("lock requesting player: %w", err)
-		}
-		if _, err := d.adapter.Gaming().FindPlayerForUpdate(txCtx, input.InvitedPlayerID); err != nil {
-			return fmt.Errorf("lock invited player: %w", err)
-		}
-
-		if active, err := d.playerHasActiveGame(txCtx, input.RequestingPlayerID); err != nil {
+		if err := d.reservePlayers(txCtx, input.RequestingPlayerID, input.InvitedPlayerID); err != nil {
 			return err
-		} else if active {
-			return apierrors.Conflict("you already have an active game in progress")
-		}
-		if active, err := d.playerHasActiveGame(txCtx, input.InvitedPlayerID); err != nil {
-			return err
-		} else if active {
-			return apierrors.Conflict("invited player already has an active game in progress")
 		}
 
 		if input.BetAmount != nil {
@@ -440,6 +461,7 @@ type RpsGameWithParticipants struct {
 // ExpireGamesAndRefundBets finds all pending games whose expiry has passed, marks each
 // cancelled, and voids the host's pending escrow transfer if the game has a bet. Guests who
 // didn't answer are marked declined, because a player can have only one pending invitation.
+// Once a game is saved, both of its players are told.
 // Errors from individual games are logged and collected; the sweep continues
 // for all remaining games and returns a joined error at the end.
 func (d *DbRpsGameService) ExpireGamesAndRefundBets(ctx context.Context) (int, error) {
@@ -451,6 +473,8 @@ func (d *DbRpsGameService) ExpireGamesAndRefundBets(ctx context.Context) (int, e
 	processed := 0
 	var errs []error
 	for _, game := range expiredGames {
+		// The players of the game, if this run expired it.
+		var players []uuid.UUID
 		txErr := d.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
 			// Re-fetch with lock inside the transaction.
 			locked, err := d.adapter.Gaming().FindRpsGameForUpdate(txCtx, game.ID)
@@ -464,16 +488,19 @@ func (d *DbRpsGameService) ExpireGamesAndRefundBets(ctx context.Context) (int, e
 			if _, err := d.adapter.Gaming().UpdateRpsGame(txCtx, locked); err != nil {
 				return fmt.Errorf("cancel expired game %s: %w", game.ID, err)
 			}
-			unanswered, err := d.adapter.Gaming().FindRpsParticipants(txCtx, &stores.RpsParticipantFilter{
+			participants, err := d.adapter.Gaming().FindRpsParticipants(txCtx, &stores.RpsParticipantFilter{
 				RpsGameIds: []uuid.UUID{game.ID},
-				Statuses:   []models.RpsParticipantStatus{models.RpsParticipantStatusPending},
 			})
 			if err != nil {
-				return fmt.Errorf("find guest of expired game %s: %w", game.ID, err)
+				return fmt.Errorf("find players of expired game %s: %w", game.ID, err)
 			}
-			for _, guest := range unanswered {
-				guest.Status = models.RpsParticipantStatusDeclined
-				if _, err := d.adapter.Gaming().UpdateRpsParticipant(txCtx, guest); err != nil {
+			for _, participant := range participants {
+				players = append(players, participant.PlayerID)
+				if participant.Status != models.RpsParticipantStatusPending {
+					continue
+				}
+				participant.Status = models.RpsParticipantStatusDeclined
+				if _, err := d.adapter.Gaming().UpdateRpsParticipant(txCtx, participant); err != nil {
 					return fmt.Errorf("release guest of expired game %s: %w", game.ID, err)
 				}
 			}
@@ -498,9 +525,32 @@ func (d *DbRpsGameService) ExpireGamesAndRefundBets(ctx context.Context) (int, e
 			errs = append(errs, txErr)
 			continue
 		}
+		if len(players) == 0 {
+			continue
+		}
 		processed++
+		payload := notification.NewNotificationPayload(
+			"Game expired",
+			"A game ended because it wasn't answered in time",
+			notification.RpsGameExpiredData{GameID: game.ID},
+		)
+		d.notifyPlayers(ctx, payload.Data.Kind(), payload, players...)
 	}
 	return processed, errors.Join(errs...)
+}
+
+// notifyPlayers tells each player about a change. Call it after the change is saved: the players'
+// pages load it right away. A message that can't be sent is logged and changes nothing else.
+func (d *DbRpsGameService) notifyPlayers(ctx context.Context, kind string, payload any, playerIDs ...uuid.UUID) {
+	if d.notifier == nil {
+		return
+	}
+	for _, playerID := range playerIDs {
+		if err := d.notifier.Notify(ctx, playerID, kind, payload); err != nil {
+			slog.WarnContext(ctx, "player notify failed",
+				slog.String("type", kind), slog.String("player_id", playerID.String()), slog.Any("error", err))
+		}
+	}
 }
 
 var houseMoves = []models.RpsParticipantMove{

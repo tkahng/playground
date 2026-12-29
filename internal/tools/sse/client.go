@@ -2,12 +2,16 @@ package sse
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"runtime"
 	"sync"
 	"time"
 )
+
+// ErrClientFull means that a client reads too slowly to take another message.
+var ErrClientFull = errors.New("sse client is full")
 
 type Message struct {
 	Data any `json:"data"`
@@ -24,7 +28,8 @@ type Client interface {
 	// Client Key is the unique client identifier. usually some kind of keyName:keyValue
 	Channel() string
 
-	// write is a low level function to send messages to the client
+	// Write queues a message for the client. It never waits, and returns ErrClientFull if there is
+	// no room.
 	Write(Message) error
 
 	// Close implements the Closer interface. Note the behavior of calling Close()
@@ -63,8 +68,12 @@ func (c *client) Channel() string {
 
 // Write implements the Writer interface.
 func (c *client) Write(p Message) error {
-	c.egress <- p
-	return nil
+	select {
+	case c.egress <- p:
+		return nil
+	default:
+		return ErrClientFull
+	}
 }
 
 // Close implements the Closer interface. Note the behavior of calling Close()
