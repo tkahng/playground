@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 )
@@ -64,8 +65,8 @@ func (t *TokenStoreDecorator) ExpireTokenBy(ctx context.Context, token string, a
 }
 
 // DeleteRefreshTokens implements DbTokenStoreInterface.
-func (t *TokenStoreDecorator) DeleteRefreshTokens(ctx context.Context, email string) error {
-	return t.Delegate.DeleteRefreshTokens(ctx, email)
+func (t *TokenStoreDecorator) DeleteRefreshTokens(ctx context.Context, userID uuid.UUID) error {
+	return t.Delegate.DeleteRefreshTokens(ctx, userID)
 }
 
 // GetToken implements DbTokenStoreInterface.

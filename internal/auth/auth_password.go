@@ -166,6 +166,6 @@ func (a *AuthServiceImpl) SetPassword(ctx context.Context, userId uuid.UUID, pas
 		if err := a.adapter.UserAccount().UpdateUserPassword(txCtx, userId, password); err != nil {
 			return err
 		}
-		return a.adapter.Token().DeleteRefreshTokens(txCtx, user.Email)
+		return a.adapter.Token().DeleteRefreshTokens(txCtx, userId)
 	})
 }

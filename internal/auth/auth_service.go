@@ -186,8 +186,9 @@ func (a *AuthServiceImpl) GenerateAuthTokens(ctx context.Context, email string) 
 	}
 
 	refreshToken, err := a.token.GenerateToken(ctx, &token.GenerateTokenOptions{
-		Email: userInfo.User.Email,
-		Type:  models.TokenTypesRefreshToken,
+		Email:  userInfo.User.Email,
+		UserID: &userInfo.User.ID,
+		Type:   models.TokenTypesRefreshToken,
 	})
 	if err != nil {
 		return nil, err
@@ -211,7 +212,15 @@ func (a *AuthServiceImpl) VerifyAccessToken(ctx context.Context, token string) (
 	if err != nil {
 		return nil, fmt.Errorf("error verifying access token: %w", err)
 	}
-	return a.adapter.User().GetUserInfo(ctx, claims.Email)
+	userInfo, err := a.adapter.User().GetUserInfo(ctx, claims.Email)
+	if err != nil {
+		return nil, err
+	}
+	// The email can belong to another user by now.
+	if userInfo.User.ID != claims.UserId {
+		return nil, apierrors.NotFound("user not found")
+	}
+	return userInfo, nil
 }
 
 // replacedTokenLifetime is how long a refresh token still works after it was replaced. A page
@@ -228,19 +237,20 @@ func (a *AuthServiceImpl) RefreshToken(ctx context.Context, refreshToken string)
 	if err != nil {
 		return nil, fmt.Errorf("load refresh token: %w", err)
 	}
-	user, err := a.adapter.User().FindUser(ctx, &stores.UserFilter{Emails: []string{current.Identifier}})
-	if err != nil {
-		return nil, fmt.Errorf("load user of refresh token: %w", err)
-	}
-	if user == nil {
+	if current.UserID == nil {
 		return nil, apierrors.Unauthorized("Invalid refresh token")
 	}
 	var claims *models.UserInfoTokens
 	err = a.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
-		// A new password locks the user too, and deletes this token. After waiting for that,
-		// ExpireTokenBy doesn't find the token, and the new one is rolled back.
-		if _, err := a.adapter.User().FindUserByIDForUpdate(txCtx, user.ID); err != nil {
+		// A new password or email locks the user too, and deletes this token. After waiting for
+		// that, ExpireTokenBy doesn't find the token, and the new one is rolled back.
+		user, err := a.adapter.User().FindUserByIDForUpdate(txCtx, *current.UserID)
+		if err != nil {
 			return fmt.Errorf("lock user of refresh token: %w", err)
+		}
+		// The user was deleted in the meantime, and the token with them.
+		if user == nil {
+			return shared.ErrTokenNotFound
 		}
 		claims, err = a.GenerateAuthTokens(txCtx, user.Email)
 		if err != nil {
