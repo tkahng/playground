@@ -214,18 +214,11 @@ func (api *Api) TeamTaskUpdateBind(humaApi huma.API) {
 				return nil, huma.Error400BadRequest("Invalid task ID")
 			}
 
-			// previousState is captured inside the transaction from the locked read,
-			// ensuring the notification decisions below reflect the actual DB state at
-			// the time of the update (not a stale snapshot from a concurrent request).
-			var (
-				previousDueDate  *time.Time
-				previousAssignee *uuid.UUID
-				previousState    workflowTransitionState
-				newState         workflowTransitionState
-			)
-
-			txErr := api.App().Adapter().RunInTx(ctx, func(tx stores.StorageAdapterInterface) error {
-				task, err := tx.Task().FindTaskByIDForUpdate(ctx, id)
+			// The task and its jobs are saved together, so that a change is never saved without
+			// its notifications.
+			txErr := api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+				taskStore := api.App().Adapter().Task()
+				task, err := taskStore.FindTaskByIDForUpdate(txCtx, id)
 				if err != nil {
 					return err
 				}
@@ -233,90 +226,89 @@ func (api *Api) TeamTaskUpdateBind(humaApi huma.API) {
 					return huma.Error404NotFound("Task not found")
 				}
 
-				previousState, err = getWorkflowTransitionState(ctx, tx.Task(), string(task.Status), task.WorkflowStatusID, task.Status == models.TaskStatusDone)
+				// The task is locked, so the decisions below use its state at the time of the
+				// update, not an older one from before another request.
+				previousState, err := getWorkflowTransitionState(txCtx, taskStore, string(task.Status), task.WorkflowStatusID, task.Status == models.TaskStatusDone)
 				if err != nil {
 					return err
 				}
-				previousDueDate = task.EndAt
-				previousAssignee = task.AssigneeID
+				previousDueDate := task.EndAt
+				previousAssignee := task.AssigneeID
 
-				if err := api.App().Task().ValidateTaskReferences(ctx, task.TeamID, task.ProjectID, &task.ID, input.Body.AssigneeID, input.Body.ReporterID, input.Body.ParentID); err != nil {
+				if err := api.App().Task().ValidateTaskReferences(txCtx, task.TeamID, task.ProjectID, &task.ID, input.Body.AssigneeID, input.Body.ReporterID, input.Body.ParentID); err != nil {
 					return err
 				}
 
 				input.Body.ApplyTo(task)
 
-				if err := tx.Task().UpdateTask(ctx, task); err != nil {
+				if err := taskStore.UpdateTask(txCtx, task); err != nil {
 					return err
 				}
-				newState, err = getWorkflowTransitionState(ctx, tx.Task(), string(task.Status), task.WorkflowStatusID, task.Status == models.TaskStatusDone)
+				newState, err := getWorkflowTransitionState(txCtx, taskStore, string(task.Status), task.WorkflowStatusID, task.Status == models.TaskStatusDone)
 				if err != nil {
 					return err
 				}
+
+				newAssignee := previousAssignee == nil && input.Body.AssigneeID != nil
+				differentAssignee := previousAssignee != nil && input.Body.AssigneeID != nil && *previousAssignee != *input.Body.AssigneeID
+				if newAssignee || differentAssignee {
+					err = api.App().JobService().EnqueueAssignedToTaskJob(txCtx, &workers.AssignedToTaskJobArgs{
+						TaskID:             id,
+						AssignedByMemberID: teamInfo.Member.ID,
+						AssigneeMemberID:   *input.Body.AssigneeID,
+					})
+					if err != nil {
+						return err
+					}
+				}
+
+				if dueDateChanged(previousDueDate, input.Body.EndAt) {
+					dueDate := *input.Body.EndAt
+					if dueDate.Before(time.Now()) {
+						dueDate = time.Now().Add(10 * time.Second)
+					}
+					err = api.App().JobService().EnqueTaskDueJob(txCtx, &workers.TaskDueTodayJobArgs{
+						TaskID:  id,
+						DueDate: dueDate,
+					})
+					if err != nil {
+						return err
+					}
+					err = api.App().JobService().EnqueueTaskOverdueJob(txCtx, &workers.TaskOverdueJobArgs{
+						TaskID:  id,
+						DueDate: dueDate,
+					})
+					if err != nil {
+						return err
+					}
+				}
+
+				if !previousState.Completed && newState.Completed {
+					err = api.App().JobService().EnqueueTaskCompletedJob(txCtx, &workers.TaskCompletedJobArgs{
+						TaskID:              id,
+						CompletedByMemberID: teamInfo.Member.ID,
+						CompletedAt:         time.Now(),
+					})
+					if err != nil {
+						return err
+					}
+				}
+
+				if previousState.Status != newState.Status && !newState.Completed {
+					err = api.App().JobService().EnqueueTaskStatusChangedJob(txCtx, &workers.TaskStatusChangedJobArgs{
+						TaskID:            id,
+						OldStatus:         previousState.Status,
+						NewStatus:         newState.Status,
+						ChangedByMemberID: teamInfo.Member.ID,
+					})
+					if err != nil {
+						return err
+					}
+				}
+
 				return nil
 			})
-			if txErr != nil {
-				return nil, txErr
-			}
-
-			newAssignee := previousAssignee == nil && input.Body.AssigneeID != nil
-			differentAssignee := previousAssignee != nil && input.Body.AssigneeID != nil && *previousAssignee != *input.Body.AssigneeID
-			if newAssignee || differentAssignee {
-				err = api.App().JobService().EnqueueAssignedToTaskJob(ctx, &workers.AssignedToTaskJobArgs{
-					TaskID:             id,
-					AssignedByMemberID: teamInfo.Member.ID,
-					AssigneeMemberID:   *input.Body.AssigneeID,
-				})
-				if err != nil {
-					return nil, err
-				}
-			}
-
-			if dueDateChanged(previousDueDate, input.Body.EndAt) {
-				dueDate := *input.Body.EndAt
-				if dueDate.Before(time.Now()) {
-					dueDate = time.Now().Add(10 * time.Second)
-				}
-				err = api.App().JobService().EnqueTaskDueJob(ctx, &workers.TaskDueTodayJobArgs{
-					TaskID:  id,
-					DueDate: dueDate,
-				})
-				if err != nil {
-					return nil, err
-				}
-				err = api.App().JobService().EnqueueTaskOverdueJob(ctx, &workers.TaskOverdueJobArgs{
-					TaskID:  id,
-					DueDate: dueDate,
-				})
-				if err != nil {
-					return nil, err
-				}
-			}
-
-			if !previousState.Completed && newState.Completed {
-				err = api.App().JobService().EnqueueTaskCompletedJob(ctx, &workers.TaskCompletedJobArgs{
-					TaskID:              id,
-					CompletedByMemberID: teamInfo.Member.ID,
-					CompletedAt:         time.Now(),
-				})
-				if err != nil {
-					return nil, err
-				}
-			}
-
-			if previousState.Status != newState.Status && !newState.Completed {
-				err = api.App().JobService().EnqueueTaskStatusChangedJob(ctx, &workers.TaskStatusChangedJobArgs{
-					TaskID:            id,
-					OldStatus:         previousState.Status,
-					NewStatus:         newState.Status,
-					ChangedByMemberID: teamInfo.Member.ID,
-				})
-				if err != nil {
-					return nil, err
-				}
-			}
-
-			return nil, nil
+			return nil, txErr
 		},
 	)
 }
@@ -347,54 +339,60 @@ func (api *Api) UpdateTaskPositionStatus(ctx context.Context, input *TaskPositio
 	if teamInfo == nil {
 		return nil, huma.Error401Unauthorized("team info not found")
 	}
-	task, err := api.App().Adapter().Task().FindTaskByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if task == nil {
-		return nil, huma.Error404NotFound("Task not found")
-	}
-	previousState, err := getWorkflowTransitionState(ctx, api.App().Adapter().Task(), string(task.Status), task.WorkflowStatusID, task.Status == models.TaskStatusDone)
-	if err != nil {
-		return nil, err
-	}
-	err = api.App().Task().UpdateTaskRankStatus(ctx, id, input.Body.Position, models.TaskStatus(input.Body.Status), input.Body.WorkflowStatusID)
-	if err != nil {
-		return nil, err
-	}
+	// The move and its jobs are saved together, so that a change is never saved without its
+	// notifications.
+	txErr := api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+		taskStore := api.App().Adapter().Task()
+		task, err := taskStore.FindTaskByID(txCtx, id)
+		if err != nil {
+			return err
+		}
+		if task == nil {
+			return huma.Error404NotFound("Task not found")
+		}
+		previousState, err := getWorkflowTransitionState(txCtx, taskStore, string(task.Status), task.WorkflowStatusID, task.Status == models.TaskStatusDone)
+		if err != nil {
+			return err
+		}
+		err = api.App().Task().UpdateTaskRankStatus(txCtx, id, input.Body.Position, input.Body.Status, input.Body.WorkflowStatusID)
+		if err != nil {
+			return err
+		}
 
-	updatedTask, err := api.App().Adapter().Task().FindTaskByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if updatedTask == nil {
-		return nil, huma.Error404NotFound("Task not found")
-	}
-	newState, err := getWorkflowTransitionState(ctx, api.App().Adapter().Task(), string(updatedTask.Status), updatedTask.WorkflowStatusID, updatedTask.Status == models.TaskStatusDone)
-	if err != nil {
-		return nil, err
-	}
-	if !previousState.Completed && newState.Completed {
-		err = api.App().JobService().EnqueueTaskCompletedJob(ctx, &workers.TaskCompletedJobArgs{
-			TaskID:              id,
-			CompletedByMemberID: teamInfo.Member.ID,
-			CompletedAt:         time.Now(),
-		})
+		updatedTask, err := taskStore.FindTaskByID(txCtx, id)
 		if err != nil {
-			return nil, err
+			return err
 		}
-	} else if previousState.Status != newState.Status {
-		err = api.App().JobService().EnqueueTaskStatusChangedJob(ctx, &workers.TaskStatusChangedJobArgs{
-			TaskID:            id,
-			OldStatus:         previousState.Status,
-			NewStatus:         newState.Status,
-			ChangedByMemberID: teamInfo.Member.ID,
-		})
+		if updatedTask == nil {
+			return huma.Error404NotFound("Task not found")
+		}
+		newState, err := getWorkflowTransitionState(txCtx, taskStore, string(updatedTask.Status), updatedTask.WorkflowStatusID, updatedTask.Status == models.TaskStatusDone)
 		if err != nil {
-			return nil, err
+			return err
 		}
-	}
-	return nil, nil
+		if !previousState.Completed && newState.Completed {
+			err = api.App().JobService().EnqueueTaskCompletedJob(txCtx, &workers.TaskCompletedJobArgs{
+				TaskID:              id,
+				CompletedByMemberID: teamInfo.Member.ID,
+				CompletedAt:         time.Now(),
+			})
+			if err != nil {
+				return err
+			}
+		} else if previousState.Status != newState.Status {
+			err = api.App().JobService().EnqueueTaskStatusChangedJob(txCtx, &workers.TaskStatusChangedJobArgs{
+				TaskID:            id,
+				OldStatus:         previousState.Status,
+				NewStatus:         newState.Status,
+				ChangedByMemberID: teamInfo.Member.ID,
+			})
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return nil, txErr
 }
 
 type workflowTransitionState struct {

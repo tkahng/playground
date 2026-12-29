@@ -10,6 +10,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/types"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 type TaskFields struct {
@@ -30,6 +31,8 @@ type TaskFields struct {
 }
 type TaskService interface {
 	CreateTask(ctx context.Context, teamID uuid.UUID, projectID uuid.UUID, createdByMemberID uuid.UUID, input *TaskFields) (*models.Task, error)
+	// CreateProjectWithTasks saves a project and all its tasks together, or nothing.
+	CreateProjectWithTasks(ctx context.Context, input *stores.CreateTaskProjectWithTasksDTO) (*models.TaskProject, error)
 
 	// CreateTaskWithChildren(ctx context.Context, teamID uuid.UUID, projectID uuid.UUID, memberID uuid.UUID, input *shared.CreateTaskWithChildrenDTO) (*models.Task, error)
 	UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error
@@ -63,11 +66,62 @@ func (s *taskService) CreateTask(ctx context.Context, teamID uuid.UUID, projectI
 		EndAt:             input.EndAt,
 		ParentID:          input.ParentID,
 	}
-	task, err := s.adapter.Task().CreateTask(ctx, &setter)
+	// The task and its jobs are saved together, so that a new task is never saved without its
+	// notifications, and trying again after an error doesn't create it twice.
+	var task *models.Task
+	err := s.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		var err error
+		task, err = s.adapter.Task().CreateTask(txCtx, &setter)
+		if err != nil {
+			return err
+		}
+		if task.AssigneeID != nil {
+			if err := s.jobService.EnqueueAssignedToTaskJob(txCtx, &workers.AssignedToTaskJobArgs{
+				TaskID:             task.ID,
+				AssignedByMemberID: createdByMemberID,
+				AssigneeMemberID:   *task.AssigneeID,
+			}); err != nil {
+				return err
+			}
+		}
+		if task.EndAt != nil {
+			dueDate := *task.EndAt
+			if dueDate.Before(time.Now()) {
+				dueDate = time.Now().Add(10 * time.Second)
+			}
+			if err := s.jobService.EnqueTaskDueJob(txCtx, &workers.TaskDueTodayJobArgs{
+				TaskID:  task.ID,
+				DueDate: dueDate,
+			}); err != nil {
+				return err
+			}
+			if err := s.jobService.EnqueueTaskOverdueJob(txCtx, &workers.TaskOverdueJobArgs{
+				TaskID:  task.ID,
+				DueDate: dueDate,
+			}); err != nil {
+				return err
+			}
+		}
+		return s.adapter.Task().UpdateTaskProjectUpdateDate(txCtx, projectID)
+	})
 	if err != nil {
 		return nil, err
 	}
 	return task, nil
+}
+
+// CreateProjectWithTasks implements TaskService.
+func (s *taskService) CreateProjectWithTasks(ctx context.Context, input *stores.CreateTaskProjectWithTasksDTO) (*models.TaskProject, error) {
+	var project *models.TaskProject
+	err := s.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		var err error
+		project, err = s.adapter.Task().CreateTaskProjectWithTasks(txCtx, input)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return project, nil
 }
 
 func (s *taskService) ValidateTaskReferences(ctx context.Context, teamID uuid.UUID, projectID uuid.UUID, currentTaskID *uuid.UUID, assigneeID *uuid.UUID, reporterID *uuid.UUID, parentID *uuid.UUID) error {

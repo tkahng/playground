@@ -155,3 +155,109 @@ func TestTaskNotifications_DatabaseErrorFailsTheJob(t *testing.T) {
 		assert.Error(t, notifier.NotifyProjectStatusChanged(ctx, task.ProjectID, "todo", "in_progress", assigner.ID))
 	})
 }
+
+// Someone can assign a task and then leave the team before the job runs. The assignee still has
+// to hear about the task.
+func TestNotifyAssignedToTask_AssignerHasLeft(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+
+		// Leaving keeps the member's row, but without its user, so their email is unknown.
+		assigner.Active = false
+		assigner.UserID = nil
+		_, err := adapter.TeamMember().UpdateTeamMember(ctx, assigner)
+		require.NoError(t, err)
+
+		require.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, assignee.ID))
+
+		// The assignee is told, with a text that doesn't need the email.
+		saved := notificationsOf(t, ctx, adapter, assignee.ID)
+		require.Len(t, saved, 1)
+		assert.Contains(t, string(saved[0].Payload), "A former member has assigned you to a task.")
+	})
+}
+
+// A task can be reopened before the job runs. Then it is not completed any more, so nobody is
+// told that it is, and the job ends without an error.
+func TestNotifyTaskCompleted_ReopenedTaskSendsNothing(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		saveTask := func(status models.TaskStatus) {
+			task.Status = status
+			task.WorkflowStatusID = nil // the first column of the status
+			require.NoError(t, adapter.Task().UpdateTask(ctx, task))
+		}
+
+		// The task is back in the first column when the job runs.
+		task.AssigneeID = &assignee.ID
+		saveTask(models.TaskStatusTodo)
+		require.NoError(t, notifier.NotifyTaskCompleted(ctx, task.ID, assigner.ID, time.Now()))
+		assert.Empty(t, notificationsOf(t, ctx, adapter, assignee.ID))
+
+		// If it is completed, the same job does tell the assignee.
+		saveTask(models.TaskStatusDone)
+		require.NoError(t, notifier.NotifyTaskCompleted(ctx, task.ID, assigner.ID, time.Now()))
+		assert.Len(t, notificationsOf(t, ctx, adapter, assignee.ID), 1)
+	})
+}
+
+// A team can mark any column as completed, also one of the status "in progress". Moving a task
+// there queues the job, so the job must not take the task for a reopened one.
+func TestNotifyTaskCompleted_CompletedColumnOfAnotherStatus(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+
+		// The task is in a column that is completed, although its status is not "done".
+		project, err := adapter.Task().FindTaskProjectByID(ctx, task.ProjectID)
+		require.NoError(t, err)
+		completed := true
+		column, err := adapter.Task().CreateWorkflowStatus(ctx, *project.WorkflowID, &stores.CreateWorkflowStatusDTO{
+			Name: "Ready for release", Category: string(models.TaskStatusInProgress), IsCompleted: &completed,
+		})
+		require.NoError(t, err)
+		task.AssigneeID = &assignee.ID
+		task.WorkflowStatusID = &column.ID
+		require.NoError(t, adapter.Task().UpdateTask(ctx, task))
+
+		require.NoError(t, notifier.NotifyTaskCompleted(ctx, task.ID, assigner.ID, time.Now()))
+		assert.Len(t, notificationsOf(t, ctx, adapter, assignee.ID), 1)
+	})
+}
+
+// Not finding out who assigned a task, or whether it is completed, is different from the
+// assigner having left or the task being reopened. The job must fail, so that it is tried again.
+func TestTaskNotifications_LaterDatabaseErrorFailsTheJob(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		table  string // the task is still found, but this can't be read
+		notify func(ctx context.Context, n services.Notifier, taskID, assignerID, assigneeID uuid.UUID) error
+	}{
+		{"assigned", "org.team_members", func(ctx context.Context, n services.Notifier, taskID, assignerID, assigneeID uuid.UUID) error {
+			return n.NotifyAssignedToTask(ctx, taskID, assignerID, assigneeID)
+		}},
+		{"completed", "task.workflow_statuses", func(ctx context.Context, n services.Notifier, taskID, assignerID, _ uuid.UUID) error {
+			return n.NotifyTaskCompleted(ctx, taskID, assignerID, time.Now())
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+				adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
+				notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+
+				_, err := db.Exec(ctx, "alter table "+tt.table+" rename to unavailable")
+				require.NoError(t, err)
+
+				assert.ErrorContains(t, tt.notify(ctx, notifier, task.ID, assigner.ID, assignee.ID), "does not exist")
+			})
+		})
+	}
+}
