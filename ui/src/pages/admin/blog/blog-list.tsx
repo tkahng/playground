@@ -10,6 +10,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
+import { ListPagination } from "@/components/list-pagination";
 import { Button } from "@/components/ui/button";
 import { CenteredSpinner } from "@/components/centered-spinner";
 import {
@@ -246,35 +247,14 @@ export default function AdminBlogListPage() {
         </TableBody>
       </Table>
 
-      {total > pageSize && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">
-            Page {pageIndex + 1} of {Math.ceil(total / pageSize)}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={pageIndex === 0}
-              onClick={() =>
-                setSearchParams({ page: String(pageIndex - 1), per_page: String(pageSize) })
-              }
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={(pageIndex + 1) * pageSize >= total}
-              onClick={() =>
-                setSearchParams({ page: String(pageIndex + 1), per_page: String(pageSize) })
-              }
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
+      <ListPagination
+        pageIndex={pageIndex}
+        pageSize={pageSize}
+        total={total}
+        onPageChange={(next) =>
+          setSearchParams({ page: String(next), per_page: String(pageSize) })
+        }
+      />
     </div>
   );
 }

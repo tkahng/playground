@@ -1,5 +1,4 @@
-import { Button } from "@/components/ui/button";
-
+import { ListPagination } from "@/components/list-pagination";
 import {
   Table,
   TableBody,
@@ -56,39 +55,19 @@ export function DataTable<TData, TValue>({
   return (
     <div>
       <DataTableBody table={table} onClick={onClick} columns={columns} />
-      <div className="flex items-center justify-end space-x-2 py-4">
-        {paginationEnabled && <DataTableFooter table={table} />}
+      <div className="py-4">
+        {paginationEnabled && (
+          <ListPagination
+            {...table.getState().pagination}
+            total={rowCount ?? 0}
+            onPageChange={table.setPageIndex}
+          />
+        )}
       </div>
     </div>
   );
 }
 
-export function DataTableFooter<TData>({
-  table,
-}: {
-  table: ReactTable<TData>;
-}) {
-  return (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => table.previousPage()}
-        disabled={!table.getCanPreviousPage()}
-      >
-        Previous
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => table.nextPage()}
-        disabled={!table.getCanNextPage()}
-      >
-        Next
-      </Button>
-    </>
-  );
-}
 export function DataTableBody<TData, TValue>({
   table,
   onClick,

@@ -9,6 +9,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { ListPagination } from "@/components/list-pagination";
 import { Button } from "@/components/ui/button";
 import { CenteredSpinner } from "@/components/centered-spinner";
 import { Input } from "@/components/ui/input";
@@ -242,31 +243,12 @@ export default function AdminMediaListPage() {
         </div>
       )}
 
-      {total > perPage && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">
-            Page {page + 1} of {Math.ceil(total / perPage)}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 0}
-              onClick={() => setSearchParams({ page: String(page - 1) })}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={(page + 1) * perPage >= total}
-              onClick={() => setSearchParams({ page: String(page + 1) })}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
+      <ListPagination
+        pageIndex={page}
+        pageSize={perPage}
+        total={total}
+        onPageChange={(next) => setSearchParams({ page: String(next) })}
+      />
     </div>
   );
 }
