@@ -196,7 +196,7 @@ func bindAcceptRematchApi(api huma.API, app core.App) {
 			Path:        "/games/rps/rematches/{rematch-id}/accept",
 			Summary:     "Accept a rematch request",
 			Tags:        []string{"Games", "Player"},
-			Errors:      []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusBadRequest},
+			Errors:      []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusBadRequest, http.StatusConflict, http.StatusGone},
 			Security: []map[string][]string{{
 				shared.BearerAuthSecurityKey: {},
 			}},

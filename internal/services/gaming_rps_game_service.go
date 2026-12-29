@@ -1,12 +1,14 @@
 package services
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
 	"math/big"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -138,6 +140,33 @@ func (d *DbRpsGameService) playerHasActiveGame(ctx context.Context, playerID uui
 	return count > 0, nil
 }
 
+// reservePlayers locks both players for a new game, and refuses if one of them already has a
+// pending one. Two requests for the same player wait for each other here, so the second sees the
+// first one's game. The rows are always locked in the same order, so that they can't deadlock.
+//
+// Lock a rematch request before its players, and never lock a player while holding a game.
+func (d *DbRpsGameService) reservePlayers(txCtx context.Context, hostID, guestID uuid.UUID) error {
+	ids := []uuid.UUID{hostID, guestID}
+	slices.SortFunc(ids, func(a, b uuid.UUID) int { return bytes.Compare(a[:], b[:]) })
+	for _, id := range ids {
+		if _, err := d.adapter.Gaming().FindPlayerForUpdate(txCtx, id); err != nil {
+			return fmt.Errorf("lock player %s: %w", id, err)
+		}
+	}
+
+	if active, err := d.playerHasActiveGame(txCtx, hostID); err != nil {
+		return err
+	} else if active {
+		return apierrors.Conflict("you already have an active game in progress")
+	}
+	if active, err := d.playerHasActiveGame(txCtx, guestID); err != nil {
+		return err
+	} else if active {
+		return apierrors.Conflict("the other player already has an active game in progress")
+	}
+	return nil
+}
+
 func (d *DbRpsGameService) RequestGame(ctx context.Context, input *RpsGameRequestInput) (*RpsGameWithParticipants, error) {
 	if input.RequestingPlayerID == input.InvitedPlayerID {
 		return nil, apierrors.BadRequest("cannot challenge yourself")
@@ -156,29 +185,12 @@ func (d *DbRpsGameService) RequestGame(ctx context.Context, input *RpsGameReques
 	}
 
 	// All DB checks and writes run inside a single transaction.
-	// Lock both player rows first with FOR UPDATE so two concurrent RequestGame
-	// calls for the same players are serialized — the second call blocks until
-	// the first commits, then sees the new pending game and returns Conflict.
 	// The partial unique index on (player_id) WHERE status='pending' is a
 	// DB-level backstop for the guest slot that survives any future refactors.
 	var gameWithParticipants *RpsGameWithParticipants
 	txErr := d.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
-		if _, err := d.adapter.Gaming().FindPlayerForUpdate(txCtx, input.RequestingPlayerID); err != nil {
-			return fmt.Errorf("lock requesting player: %w", err)
-		}
-		if _, err := d.adapter.Gaming().FindPlayerForUpdate(txCtx, input.InvitedPlayerID); err != nil {
-			return fmt.Errorf("lock invited player: %w", err)
-		}
-
-		if active, err := d.playerHasActiveGame(txCtx, input.RequestingPlayerID); err != nil {
+		if err := d.reservePlayers(txCtx, input.RequestingPlayerID, input.InvitedPlayerID); err != nil {
 			return err
-		} else if active {
-			return apierrors.Conflict("you already have an active game in progress")
-		}
-		if active, err := d.playerHasActiveGame(txCtx, input.InvitedPlayerID); err != nil {
-			return err
-		} else if active {
-			return apierrors.Conflict("invited player already has an active game in progress")
 		}
 
 		if input.BetAmount != nil {
