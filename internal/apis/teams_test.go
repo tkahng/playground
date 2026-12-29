@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
@@ -457,6 +458,31 @@ func TestUpdateTeam_successOwner(t *testing.T) {
 		}.Body)
 		if resp.Code != 200 {
 			t.Fatalf("Unexpected response: %s", resp.Body.String())
+		}
+	})
+}
+
+// Renaming a team needs only its name, and never changes its slug, which is part of its links.
+// Pages opened before slug became optional still send it, so it must be accepted.
+func TestUpdateTeam_ChangesOnlyTheName(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		team := CreateTeamAndOwner(t, testApi.App)
+		tokenHeader := core.CreateTokenHeader(t, testApi.App, team.User.Email)
+
+		for name, body := range map[string]map[string]any{
+			"Without slug": {"name": "Without slug"},
+			"With slug":    {"name": "With slug", "slug": "another-slug"},
+		} {
+			resp := testApi.TestApi.Put("/teams/"+team.Team.ID.String(), tokenHeader, body)
+			require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+
+			// The name is saved, and the slug is still the one from before.
+			saved, err := testApi.App.Adapter().TeamGroup().FindTeamByID(ctx, team.Team.ID)
+			require.NoError(t, err)
+			assert.Equal(t, name, saved.Name)
+			assert.Equal(t, team.Team.Slug, saved.Slug)
 		}
 	})
 }

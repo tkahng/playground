@@ -159,6 +159,13 @@ func (d *DbNotifier) sendToMembers(ctx context.Context, memberIDs []uuid.UUID, n
 
 // NotifyAssignedToTask notifies the assignee that they have been assigned to a task.
 func (d *DbNotifier) NotifyAssignedToTask(ctx context.Context, taskID uuid.UUID, assignedByMemberID uuid.UUID, assigneeMemberID uuid.UUID) error {
+	task, err := d.adapter.Task().FindTask(ctx, &stores.TaskFilter{Ids: []uuid.UUID{taskID}})
+	if err != nil {
+		return err
+	}
+	if task == nil {
+		return nil // deleted before this job ran
+	}
 	assigner, err := d.adapter.TeamMember().FindTeamMember(ctx, &stores.TeamMemberFilter{Ids: []uuid.UUID{assignedByMemberID}})
 	if err != nil {
 		return err
@@ -175,13 +182,6 @@ func (d *DbNotifier) NotifyAssignedToTask(ctx context.Context, taskID uuid.UUID,
 	}
 	if assignerUser == nil {
 		return errors.New("assigner user not found")
-	}
-	task, err := d.adapter.Task().FindTask(ctx, &stores.TaskFilter{Ids: []uuid.UUID{taskID}})
-	if err != nil {
-		return err
-	}
-	if task == nil {
-		return errors.New("task not found")
 	}
 	payload := notification.AssignedToTaskNotificationData{
 		AssignedByMemberID: assigner.ID,
@@ -215,7 +215,7 @@ func (d *DbNotifier) NotifyMembersOfNewMember(ctx context.Context, teamMemberID 
 	if !newMember.Active || newMember.User == nil {
 		return nil
 	}
-	members, err := d.adapter.TeamMember().FindTeamMembers(ctx, &stores.TeamMemberFilter{TeamIds: []uuid.UUID{newMember.TeamID}})
+	memberIDs, err := d.adapter.TeamMember().FindActiveTeamMemberIDs(ctx, newMember.TeamID)
 	if err != nil {
 		return err
 	}
@@ -233,10 +233,10 @@ func (d *DbNotifier) NotifyMembersOfNewMember(ctx context.Context, teamMemberID 
 	if err != nil {
 		return err
 	}
-	recipientIDs := make([]uuid.UUID, 0, len(members))
-	for _, m := range members {
-		if m.ID != teamMemberID {
-			recipientIDs = append(recipientIDs, m.ID)
+	recipientIDs := make([]uuid.UUID, 0, len(memberIDs))
+	for _, id := range memberIDs {
+		if id != teamMemberID {
+			recipientIDs = append(recipientIDs, id)
 		}
 	}
 	return d.sendToMembers(ctx, recipientIDs, payload.Kind(), payloadBytes, notificationPayload)
@@ -249,7 +249,7 @@ func (d *DbNotifier) NotifyTaskDueToday(ctx context.Context, taskID uuid.UUID) e
 		return err
 	}
 	if task == nil {
-		return errors.New("task not found")
+		return nil // deleted before this job ran
 	}
 	if !isWithinPastHours(task.EndAt, 24*time.Hour) {
 		slog.DebugContext(ctx, "task is not due today", slog.String("task_id", taskID.String()))
@@ -283,7 +283,7 @@ func (d *DbNotifier) NotifyTaskCompleted(ctx context.Context, taskID uuid.UUID, 
 		return err
 	}
 	if task == nil {
-		return errors.New("task not found")
+		return nil // deleted before this job ran
 	}
 	if task.Status != models.TaskStatusDone {
 		return errors.New("task is not completed")
@@ -323,7 +323,7 @@ func (d *DbNotifier) NotifyTaskOverdue(ctx context.Context, taskID uuid.UUID) er
 		return err
 	}
 	if task == nil {
-		return errors.New("task not found")
+		return nil // deleted before this job ran
 	}
 	if task.Status == models.TaskStatusDone {
 		slog.DebugContext(ctx, "task already done, skipping overdue notification", slog.String("task_id", taskID.String()))
@@ -361,7 +361,7 @@ func (d *DbNotifier) NotifyTaskStatusChanged(ctx context.Context, taskID uuid.UU
 		return err
 	}
 	if task == nil {
-		return errors.New("task not found")
+		return nil // deleted before this job ran
 	}
 	payload := notification.TaskStatusChangedNotificationData{
 		TaskID:            task.ID,
@@ -399,7 +399,7 @@ func (d *DbNotifier) NotifyProjectStatusChanged(ctx context.Context, projectID u
 		return err
 	}
 	if project == nil {
-		return errors.New("project not found")
+		return nil // deleted before this job ran
 	}
 	payload := notification.ProjectStatusChangedNotificationData{
 		ProjectID:         project.ID,

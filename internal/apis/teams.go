@@ -286,7 +286,8 @@ type UpdateTeamInput struct {
 
 type UpdateTeamDto struct {
 	Name string `json:"name" required:"true" minLength:"3"`
-	Slug string `json:"slug" required:"true" minLength:"3"`
+	// Pages opened before this became optional still send it, and huma refuses unknown fields.
+	Slug string `json:"slug,omitempty" required:"false" deprecated:"true" doc:"Ignored. A team keeps its slug."`
 }
 
 func (api *Api) UpdateTeam(
