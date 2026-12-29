@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"time"
@@ -174,27 +173,25 @@ func (d *DbNotifier) NotifyAssignedToTask(ctx context.Context, taskID uuid.UUID,
 	if err != nil {
 		return err
 	}
-	if assigner == nil {
-		return errors.New("assigner not found")
-	}
-	if assigner.UserID == nil {
-		return errors.New("assigner has no user")
-	}
-	assignerUser, err := d.adapter.User().FindUser(ctx, &stores.UserFilter{Ids: []uuid.UUID{*assigner.UserID}})
-	if err != nil {
-		return err
-	}
-	if assignerUser == nil {
-		return errors.New("assigner user not found")
+	// A member who leaves the team keeps their row, but it loses its user.
+	assignerName := "A former member"
+	if assigner != nil && assigner.UserID != nil {
+		assignerUser, err := d.adapter.User().FindUser(ctx, &stores.UserFilter{Ids: []uuid.UUID{*assigner.UserID}})
+		if err != nil {
+			return err
+		}
+		if assignerUser != nil {
+			assignerName = assignerUser.Email
+		}
 	}
 	payload := notification.AssignedToTaskNotificationData{
-		AssignedByMemberID: assigner.ID,
+		AssignedByMemberID: assignedByMemberID,
 		AssigneeMemberID:   assigneeMemberID,
 		TaskID:             task.ID,
 	}
 	notificationPayload := notification.NewNotificationPayload(
 		"You have been assigned to a task.",
-		assignerUser.Email+" has assigned you to a task.",
+		assignerName+" has assigned you to a task.",
 		payload,
 	)
 	payloadBytes, err := json.Marshal(notificationPayload)
@@ -289,8 +286,19 @@ func (d *DbNotifier) NotifyTaskCompleted(ctx context.Context, taskID uuid.UUID, 
 	if task == nil {
 		return nil // deleted before this job ran
 	}
-	if task.Status != models.TaskStatusDone {
-		return errors.New("task is not completed")
+	// The column says whether the task is completed, because a team can choose that for each one.
+	completed := task.Status == models.TaskStatusDone
+	if task.WorkflowStatusID != nil {
+		column, err := d.adapter.Task().FindWorkflowStatusByID(ctx, *task.WorkflowStatusID)
+		if err != nil {
+			return err
+		}
+		if column != nil {
+			completed = column.IsCompleted
+		}
+	}
+	if !completed {
+		return nil // reopened before this job ran
 	}
 	payload := notification.TaskCompletedNotificationData{
 		TaskID:              taskID,
