@@ -909,7 +909,7 @@ func TestDbRpsGameService_RequestGame_BlockedWhenInvitedHasActiveGame(t *testing
 		if err == nil {
 			t.Fatal("expected error when invited player already has active game, got nil")
 		}
-		if err.Error() != "invited player already has an active game in progress" {
+		if err.Error() != "the other player already has an active game in progress" {
 			t.Errorf("unexpected error message: %q", err.Error())
 		}
 	})

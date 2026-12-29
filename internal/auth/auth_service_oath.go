@@ -224,8 +224,12 @@ func (a *AuthServiceImpl) randomizeAccountPassword(txCtx context.Context, newUse
 	if err != nil {
 		return err
 	}
-	// Like any new password, it ends the sessions that were open.
+	// Like any new password, it ends the sessions that were open and cancels earlier reset links.
 	err = a.adapter.Token().DeleteRefreshTokens(txCtx, newUser.ID)
+	if err != nil {
+		return err
+	}
+	err = a.adapter.Token().DeletePasswordResetTokens(txCtx, newUser.Email)
 	if err != nil {
 		return err
 	}

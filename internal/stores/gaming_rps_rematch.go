@@ -23,6 +23,9 @@ type RpsRematchFilter struct {
 type RpsRematchStore interface {
 	CreateRpsRematchRequest(ctx context.Context, req *models.RpsRematchRequest) (*models.RpsRematchRequest, error)
 	FindRpsRematchRequest(ctx context.Context, filter *RpsRematchFilter) (*models.RpsRematchRequest, error)
+	// FindRpsRematchRequestForUpdate locks the request until the surrounding transaction ends. It
+	// returns nil if there is none.
+	FindRpsRematchRequestForUpdate(ctx context.Context, id uuid.UUID) (*models.RpsRematchRequest, error)
 	UpdateRpsRematchRequest(ctx context.Context, req *models.RpsRematchRequest) (*models.RpsRematchRequest, error)
 	FindExpiredPendingRpsRematches(ctx context.Context) ([]*models.RpsRematchRequest, error)
 }
@@ -62,6 +65,19 @@ func (s *DBGamingStore) FindRpsRematchRequest(ctx context.Context, filter *RpsRe
 	qs = s.rematchFilterSelect(qs, filter)
 	qs = qs.Limit(1).PlaceholderFormat(squirrel.Dollar)
 	rows, err := database.QueryWithBuilder[*models.RpsRematchRequest](ctx, s.db, qs)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return rows[0], nil
+}
+
+func (s *DBGamingStore) FindRpsRematchRequestForUpdate(ctx context.Context, id uuid.UUID) (*models.RpsRematchRequest, error) {
+	cols := strings.Join(repository.RpsRematchRequestBuilder.ColumnNames(), ", ")
+	query := fmt.Sprintf("SELECT %s FROM gaming.rps_rematch_requests WHERE id = $1 FOR UPDATE", cols)
+	rows, err := database.QueryAll[*models.RpsRematchRequest](ctx, s.db, query, id)
 	if err != nil {
 		return nil, err
 	}
