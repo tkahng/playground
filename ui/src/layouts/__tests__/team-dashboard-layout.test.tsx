@@ -5,7 +5,11 @@ import { TeamProvider } from "@/context/team-context";
 import TeamDashboardLayout from "@/layouts/team-dashboard-layout";
 import type { TeamMember, UserInfoTokens } from "@/schema.types";
 import { mockAuthContext, mockUserTokens } from "@/test/test-utils";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -279,6 +283,48 @@ describe("leaving a team while its page is open", () => {
     const sent = count(ticketRoute("member-1"));
     await wait(TICKET_MS);
     expect(count(ticketRoute("member-1"))).toBe(sent + 1);
+  });
+});
+
+// The page keeps the user's role, and shows only what that role may do. An owner can change the
+// role at any time, so the page asks again when the user comes back to it.
+describe("coming back to an open team page", () => {
+  /** Leaves the browser tab and comes back to it. */
+  async function comeBack() {
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await wait(100);
+  }
+  afterEach(() => focusManager.setFocused(undefined));
+
+  const savedRole = () =>
+    JSON.parse(localStorage.getItem("currentTeamMember") ?? "null")?.role;
+
+  it("takes over a role that was changed meanwhile", async () => {
+    joinTeam("acme", "member-1");
+    await open("/teams/acme/dashboard");
+    expect(savedRole()).toBe("member");
+
+    // An owner makes the user a guest.
+    const { team, member, user } = teamInfo("acme", "member-1");
+    routes[teamRoute("acme")] = () =>
+      ok({ team, member: { ...member, role: "guest" }, user });
+    await comeBack();
+
+    expect(savedRole()).toBe("guest");
+    expect(screen.getByText("Team page")).toBeInTheDocument();
+  });
+
+  it("keeps the page open if the team can't be loaded", async () => {
+    joinTeam("acme", "member-1");
+    const page = await open("/teams/acme/dashboard");
+    routes[teamRoute("acme")] = serverError;
+    await comeBack();
+    // Long enough for every retry.
+    await wait(10_000);
+
+    expect(page.path()).toBe("/teams/acme/dashboard");
+    expect(savedRole()).toBe("member");
   });
 });
 

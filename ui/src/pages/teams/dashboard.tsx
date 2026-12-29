@@ -53,6 +53,7 @@ export default function TeamDashboard() {
     queryKey: [
       {
         ...taskQueryKeys.projectList()[0],
+        team_id: teamId,
         page: pageIndex,
         per_page: pageSize,
       },
@@ -105,10 +106,11 @@ export default function TeamDashboard() {
       });
     },
     onSuccess: async () => {
-      queryClient.invalidateQueries({
+      toast.success("Project deleted");
+      // Stay pending until the card is gone, so that Delete can't be used again.
+      await queryClient.invalidateQueries({
         queryKey: taskQueryKeys.projectList(),
       });
-      toast.success("Project deleted");
     },
     onError: (error: ApiError) => {
       queryClient.invalidateQueries({
@@ -193,6 +195,7 @@ export default function TeamDashboard() {
                   key={project.id}
                   project={project}
                   onDelete={(projectId) => mutation.mutate({ projectId })}
+                  isDeleting={mutation.isPending}
                 />
               ))}
             </div>

@@ -9,7 +9,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
-import { ApiError, GetError, isErrorModel } from "@/lib/error";
+import { ApiError, GetError } from "@/lib/error";
 import {
   acceptInvitation,
   declineInvitation,
@@ -18,17 +18,25 @@ import {
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowRight, Check, Home } from "lucide-react";
-import { useState } from "react";
 import { toast } from "sonner";
 
+/**
+ * Whether asking again can't change the answer, as for an unknown or expired invitation. A timeout
+ * (408) and too many requests (429) can pass.
+ */
+function isFinal(error: unknown) {
+  if (!ApiError.isApiError(error) || !error.status) return false;
+  const { status } = error;
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
 export default function UserTeamInvitationRedirectPage() {
-  const [disabled, setDisabled] = useState(false);
   const location = useRouterState({ select: (s) => s.location });
   const params = new URLSearchParams(location.search);
   const navigate = useNavigate();
   const { user } = useAuthProvider();
   const token = params.get("token");
-  const { data, isLoading, error } = useQuery({
+  const { data, isPending, error } = useQuery({
     queryKey: [{ key: "team-invitation-by-token", token }],
     queryFn: async () => {
       if (!token) {
@@ -36,6 +44,8 @@ export default function UserTeamInvitationRedirectPage() {
       }
       return getTeamInvitationByToken(token);
     },
+    enabled: !!token,
+    retry: (failures, error) => !isFinal(error) && failures < 3,
   });
 
   const acceptMutation = useMutation({
@@ -83,22 +93,26 @@ export default function UserTeamInvitationRedirectPage() {
       toast.error(`Failed to decline role: ${err.message}`);
     },
   });
+  const disabled = acceptMutation.isPending || declineMutation.isPending;
   function onAccept() {
-    setDisabled(true);
-    acceptMutation.mutateAsync(token!);
-    setDisabled(false);
+    acceptMutation.mutate(token!);
   }
   function onDecline() {
-    setDisabled(true);
-    declineMutation.mutateAsync(token!);
-    setDisabled(false);
+    declineMutation.mutate(token!);
   }
-  // This page stays mounted until the sign-up page has loaded. Redirecting
-  // again from there would never end.
-  if (location.pathname === RouteMap.SIGNUP) {
+  // This page stays mounted until the next page has loaded, and the token is
+  // already gone then. Redirecting to sign-up again from there would never end.
+  if (!location.pathname.startsWith("/team-invitation")) {
     return null;
   }
-  if (isLoading) {
+  if (!token) {
+    return (
+      <div>
+        <p>Error: Missing token</p>
+      </div>
+    );
+  }
+  if (isPending) {
     return (
       <div>
         <p>Loading...</p>
@@ -107,16 +121,9 @@ export default function UserTeamInvitationRedirectPage() {
   }
 
   if (error) {
-    if (isErrorModel(error)) {
-      return (
-        <div>
-          <p>Error: {error.detail}</p>
-        </div>
-      );
-    }
     return (
       <div>
-        <p>Error: {error?.message}</p>
+        <p>Error: {error.message}</p>
       </div>
     );
   }

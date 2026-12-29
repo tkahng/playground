@@ -1,10 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "@/test/test-utils";
 import { ApiError } from "@/lib/error";
 
-// Stable objects: the page resets its form whenever the team object changes.
+// Stable objects, as the real providers return.
 const { setTeam, teamContext, auth } = vi.hoisted(() => {
   const setTeam = vi.fn();
   return {
@@ -63,6 +63,36 @@ describe("Team settings per role", () => {
       expect(screen.queryByText("Danger Zone")).not.toBeInTheDocument();
     },
   );
+});
+
+// The team is loaded again when the user comes back to the browser tab. That gives the page a new
+// team object, also when only something else about the membership changed.
+describe("a team that is loaded again", () => {
+  afterEach(() => {
+    teamContext.team = { id: "team-1", name: "Acme", slug: "acme" };
+  });
+
+  it("keeps a new name that isn't saved yet", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<TeamSettingsPage />);
+    const name = await screen.findByLabelText("Name");
+    await user.type(name, " Labs");
+
+    teamContext.team = { ...teamContext.team };
+    rerender(<TeamSettingsPage />);
+
+    expect(name).toHaveValue("Acme Labs");
+  });
+
+  it("shows a name that was changed somewhere else", async () => {
+    const { rerender } = render(<TeamSettingsPage />);
+    const name = await screen.findByLabelText("Name");
+
+    teamContext.team = { ...teamContext.team, name: "Globex" };
+    rerender(<TeamSettingsPage />);
+
+    expect(name).toHaveValue("Globex");
+  });
 });
 
 describe("Delete Team", () => {

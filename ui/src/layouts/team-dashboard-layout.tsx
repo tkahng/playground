@@ -19,9 +19,6 @@ export default function TeamDashboardLayout() {
   const { data, error, isFetching } = useQuery({
     ...teamAccessQuery(user, teamSlug),
     enabled: !!user && !!teamSlug,
-    // Loading the team replaces the saved one, which resets open forms.
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
   });
 
   // The saved team can belong to another page or another account.
