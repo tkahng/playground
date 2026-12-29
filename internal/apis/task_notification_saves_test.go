@@ -57,6 +57,7 @@ func TestApi_TaskChanges_SaveNothingWhenNotificationsCannotBeQueued(t *testing.T
 			refusedJob string
 		}{
 			{"new task with a due date", http.MethodPost, projectURL, services.TaskFields{Name: "new", Status: models.TaskStatusTodo, EndAt: tomorrow}, "task_overdue"},
+			{"new task with an assignee", http.MethodPost, projectURL, services.TaskFields{Name: "new", Status: models.TaskStatusTodo, AssigneeID: &other.Member.ID}, "assigned_to_task"},
 			{"assign a task", http.MethodPut, taskURL, stores.UpdateTaskDto{Name: "changed", AssigneeID: &other.Member.ID}, "assigned_to_task"},
 			{"change a due date", http.MethodPut, taskURL, stores.UpdateTaskDto{Name: "changed", EndAt: tomorrow}, "task_overdue"},
 			{"complete a task", http.MethodPut, taskURL, stores.UpdateTaskDto{Name: "changed", Status: models.TaskStatusDone}, "task_completed"},

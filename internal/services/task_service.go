@@ -67,13 +67,22 @@ func (s *taskService) CreateTask(ctx context.Context, teamID uuid.UUID, projectI
 		ParentID:          input.ParentID,
 	}
 	// The task and its jobs are saved together, so that a new task is never saved without its
-	// reminders, and trying again after an error doesn't create it twice.
+	// notifications, and trying again after an error doesn't create it twice.
 	var task *models.Task
 	err := s.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
 		var err error
 		task, err = s.adapter.Task().CreateTask(txCtx, &setter)
 		if err != nil {
 			return err
+		}
+		if task.AssigneeID != nil {
+			if err := s.jobService.EnqueueAssignedToTaskJob(txCtx, &workers.AssignedToTaskJobArgs{
+				TaskID:             task.ID,
+				AssignedByMemberID: createdByMemberID,
+				AssigneeMemberID:   *task.AssigneeID,
+			}); err != nil {
+				return err
+			}
 		}
 		if task.EndAt != nil {
 			dueDate := *task.EndAt

@@ -157,8 +157,12 @@ func (d *DbNotifier) sendToMembers(ctx context.Context, memberIDs []uuid.UUID, n
 	return nil
 }
 
-// NotifyAssignedToTask notifies the assignee that they have been assigned to a task.
+// NotifyAssignedToTask notifies the assignee that they have been assigned to a task, unless
+// they did it themselves.
 func (d *DbNotifier) NotifyAssignedToTask(ctx context.Context, taskID uuid.UUID, assignedByMemberID uuid.UUID, assigneeMemberID uuid.UUID) error {
+	if assigneeMemberID == assignedByMemberID {
+		return nil
+	}
 	task, err := d.adapter.Task().FindTask(ctx, &stores.TaskFilter{Ids: []uuid.UUID{taskID}})
 	if err != nil {
 		return err
@@ -416,7 +420,13 @@ func (d *DbNotifier) NotifyProjectStatusChanged(ctx context.Context, projectID u
 	if err != nil {
 		return err
 	}
-	memberIDs := collectMemberIDs(project.AssigneeID, project.ReporterID, project.CreatedByMemberID)
+	raw := collectMemberIDs(project.AssigneeID, project.ReporterID, project.CreatedByMemberID)
+	memberIDs := make([]uuid.UUID, 0, len(raw))
+	for _, id := range raw {
+		if id != changedByMemberID {
+			memberIDs = append(memberIDs, id)
+		}
+	}
 	if len(memberIDs) == 0 {
 		slog.DebugContext(ctx, "no members to notify for project status change", slog.String("project_id", projectID.String()))
 		return nil
