@@ -52,6 +52,7 @@ type DbTaskStoreInterface interface { // size=16 (0x10)
 	UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error
 	WithTx(dbx database.Dbx) *DbTaskStore
 	GetTeamTaskStats(ctx context.Context, teamId uuid.UUID) (*models.TaskStats, error)
+	GetTaskStats(ctx context.Context) (*models.TaskStats, error)
 	FindAndUpdateTask(ctx context.Context, taskID uuid.UUID, input *UpdateTaskDto) error
 	FindTasksDueToday(ctx context.Context) ([]*models.Task, error)
 	FindTasksOverdue(ctx context.Context) ([]*models.Task, error)
@@ -1695,6 +1696,22 @@ func (s *DbTaskStore) GetTeamTaskStats(ctx context.Context, teamId uuid.UUID) (*
 	}
 	if len(res) == 0 {
 		return nil, nil
+	}
+	return &res[0], nil
+}
+
+const taskStatsQuery = `
+SELECT
+    (SELECT COUNT(*) FROM task.task_projects) AS total_projects,
+    (SELECT COUNT(*) FROM task.task_projects WHERE status = 'done') AS completed_projects,
+    (SELECT COUNT(*) FROM task.tasks) AS total_tasks,
+    (SELECT COUNT(*) FROM task.tasks WHERE status = 'done') AS completed_tasks`
+
+// GetTaskStats counts the projects and tasks of all teams.
+func (s *DbTaskStore) GetTaskStats(ctx context.Context) (*models.TaskStats, error) {
+	res, err := database.QueryAll[models.TaskStats](ctx, s.db, taskStatsQuery)
+	if err != nil {
+		return nil, err
 	}
 	return &res[0], nil
 }

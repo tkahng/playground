@@ -491,6 +491,22 @@ export const updateUser = async (
   return data;
 };
 
+export const adminDeleteUser = async (token: string, id: string) => {
+  const { error } = await client.DELETE("/api/admin/users/{user-id}", {
+    params: {
+      path: {
+        "user-id": id,
+      },
+    },
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  if (error) {
+    throw ApiError.fromErrorModel(error);
+  }
+};
+
 export const getUser = async (token: string, id: string) => {
   const { data, error } = await client.GET("/api/admin/users/{user-id}", {
     params: {

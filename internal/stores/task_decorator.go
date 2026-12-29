@@ -41,6 +41,7 @@ type TaskDecorator struct {
 	UpdateTaskRankStatusFunc        func(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error
 	WithTxFunc                      func(dbx database.Dbx) *DbTaskStore
 	GetTeamTaskStatsFunc            func(ctx context.Context, teamId uuid.UUID) (*models.TaskStats, error)
+	GetTaskStatsFunc                func(ctx context.Context) (*models.TaskStats, error)
 	FindAndUpdateTaskFunc           func(ctx context.Context, taskID uuid.UUID, input *UpdateTaskDto) error
 	FindTasksDueTodayFunc           func(ctx context.Context) ([]*models.Task, error)
 	FindTasksOverdueFunc            func(ctx context.Context) ([]*models.Task, error)
@@ -71,6 +72,17 @@ func (t *TaskDecorator) GetTeamTaskStats(ctx context.Context, teamId uuid.UUID) 
 		return nil, ErrDelegateNil
 	}
 	return t.Delegate.GetTeamTaskStats(ctx, teamId)
+}
+
+// GetTaskStats implements DbTaskStoreInterface.
+func (t *TaskDecorator) GetTaskStats(ctx context.Context) (*models.TaskStats, error) {
+	if t.GetTaskStatsFunc != nil {
+		return t.GetTaskStatsFunc(ctx)
+	}
+	if t.Delegate == nil {
+		return nil, ErrDelegateNil
+	}
+	return t.Delegate.GetTaskStats(ctx)
 }
 
 // CreateTaskProject implements DbTaskStoreInterface.

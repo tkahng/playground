@@ -1767,7 +1767,7 @@ export interface paths {
         };
         /**
          * Get stats
-         * @description Get stats
+         * @description Numbers of projects and tasks of all teams
          */
         get: operations["stats-get"];
         put?: never;
