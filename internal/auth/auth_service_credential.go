@@ -143,7 +143,30 @@ func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*mod
 	if !match {
 		return nil, shared.ErrCredentialsIncorrect
 	}
-	tokens, err := a.GenerateAuthTokens(ctx, params.Email)
+	var tokens *models.UserInfoTokens
+	err = a.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// A new password or email locks the user too. Checking a password is slow, so that is
+		// done before the lock, and here only that nothing changed since.
+		locked, err := a.adapter.User().FindUserByIDForUpdate(txCtx, user.ID)
+		if err != nil {
+			return fmt.Errorf("error locking user: %w", err)
+		}
+		if locked == nil || locked.Email != user.Email {
+			return shared.ErrCredentialsIncorrect
+		}
+		current, err := a.adapter.UserAccount().FindUserAccount(txCtx, &stores.UserAccountFilter{
+			UserIds:   []uuid.UUID{user.ID},
+			Providers: []models.Providers{models.ProvidersCredentials},
+		})
+		if err != nil {
+			return err
+		}
+		if current == nil || current.Password == nil || *current.Password != *account.Password {
+			return shared.ErrCredentialsIncorrect
+		}
+		tokens, err = a.GenerateAuthTokens(txCtx, locked.Email)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}

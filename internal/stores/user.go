@@ -31,8 +31,9 @@ type UserFilter struct {
 type DbUserStoreInterface interface {
 	FindUser(ctx context.Context, user *UserFilter) (*models.User, error)
 	FindUserByID(ctx context.Context, userId uuid.UUID) (*models.User, error)
-	// FindUserByIDForUpdate locks the user until the transaction ends. A change of a password and
-	// a renewal of a session lock the user first, so that they run one after the other.
+	// FindUserByIDForUpdate locks the user until the transaction ends. A change of a password,
+	// a sign-in with one and a renewal of a session lock the user first, so that they run one
+	// after the other.
 	FindUserByIDForUpdate(ctx context.Context, userId uuid.UUID) (*models.User, error)
 	AssignUserRoles(ctx context.Context, userId uuid.UUID, roleNames ...string) error
 	DeleteUser(ctx context.Context, userId uuid.UUID) error

@@ -31,7 +31,6 @@ const formSchema = z.object({
 
 export default function ResetPasswordRequestPage() {
   const [email, setEmail] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
   const [formState, setFormState] = useState<{
     status: "idle" | "success" | "error";
     message: string;
@@ -47,10 +46,10 @@ export default function ResetPasswordRequestPage() {
     mutationFn: async (email: string) => {
       await requestPasswordReset(email);
     },
-    onSuccess: () => {
+    onSuccess: (_, email) => {
       setFormState({
         status: "success",
-        message: "Password reset link sent! Please check your email inbox.",
+        message: `If ${email} has an account with a password, we sent it a link to reset the password.`,
       });
     },
     onError: () => {
@@ -60,6 +59,7 @@ export default function ResetPasswordRequestPage() {
       });
     },
   });
+  const isLoading = mutation.isPending;
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -77,13 +77,7 @@ export default function ResetPasswordRequestPage() {
       }
     }
 
-    setIsLoading(true);
-
-    try {
-      mutation.mutate(email);
-    } catch {
-      setIsLoading(false);
-    }
+    mutation.mutate(email);
   };
 
   return (
@@ -103,7 +97,7 @@ export default function ResetPasswordRequestPage() {
             {formState.status === "success" ? (
               <Alert className="bg-green-50 border-green-200 dark:bg-green-900/20 dark:border-green-900">
                 <CheckCircle className="h-4 w-4 text-green-600 dark:text-green-400" />
-                <AlertTitle>Email sent</AlertTitle>
+                <AlertTitle>Check your email</AlertTitle>
                 <AlertDescription>{formState.message}</AlertDescription>
               </Alert>
             ) : formState.status === "error" ? (

@@ -2,11 +2,11 @@ package apis
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/tkahng/playground/internal/contextstore"
+	"github.com/tkahng/playground/internal/middleware"
+	"github.com/tkahng/playground/internal/middleware/humamiddleware"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 )
@@ -22,6 +22,7 @@ type StatsResponse struct {
 func bindStatsApi(appApi *Api) {
 	api := appApi.Api()
 	statsGroup := huma.NewGroup(api)
+	statsGroup.UseMiddleware(humamiddleware.HumaChiMiddlewares(middleware.CheckPermissionsMiddleware(shared.PermissionNameAdmin))...)
 	huma.Register(
 		statsGroup,
 		huma.Operation{
@@ -29,7 +30,7 @@ func bindStatsApi(appApi *Api) {
 			Method:      http.MethodGet,
 			Path:        "/stats",
 			Summary:     "Get stats",
-			Description: "Get stats",
+			Description: "Numbers of projects and tasks of all teams",
 			Tags:        []string{"Stats"},
 			Errors:      []int{http.StatusNotFound},
 			Security: []map[string][]string{{
@@ -40,11 +41,7 @@ func bindStatsApi(appApi *Api) {
 	)
 }
 func (api *Api) Stats(ctx context.Context, input *struct{}) (*StatsResponse, error) {
-	user := contextstore.GetContextUserInfo(ctx)
-	if user == nil {
-		return nil, errors.New("user not found")
-	}
-	stats, err := api.App().Adapter().Task().GetTeamTaskStats(ctx, user.User.ID)
+	stats, err := api.App().Adapter().Task().GetTaskStats(ctx)
 	if err != nil {
 		return nil, err
 	}
