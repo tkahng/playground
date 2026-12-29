@@ -232,7 +232,7 @@ func (api *Api) TeamTaskProjectCreateBind(humaApi huma.API) {
 				return nil, huma.Error401Unauthorized("Unauthorized")
 			}
 
-			taskProject, err := api.App().Adapter().Task().CreateTaskProjectWithTasks(ctx, &stores.CreateTaskProjectWithTasksDTO{
+			taskProject, err := api.App().Task().CreateProjectWithTasks(ctx, &stores.CreateTaskProjectWithTasksDTO{
 				CreateTaskProjectDTO: stores.CreateTaskProjectDTO{
 					TeamID:           parsedTeamID,
 					MemberID:         teamInfo.Member.ID,
@@ -325,7 +325,7 @@ func (api *Api) TeamTaskProjectCreateWithAiBind(humaApi huma.API) {
 					}
 				}),
 			}
-			taskProject, err := api.App().Adapter().Task().CreateTaskProjectWithTasks(ctx, &args)
+			taskProject, err := api.App().Task().CreateProjectWithTasks(ctx, &args)
 			if err != nil {
 				return nil, err
 			}
@@ -374,7 +374,9 @@ func (api *Api) TeamTaskProjectUpdate(ctx context.Context, input *UpdateTaskProj
 	}
 
 	payload := input.Body
-	err = api.App().Adapter().Task().UpdateTaskProject(ctx, id, &payload)
+	err = api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+		return api.App().Adapter().Task().UpdateTaskProject(txCtx, id, &payload)
+	})
 	if err != nil {
 		return nil, err
 	}

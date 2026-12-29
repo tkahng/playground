@@ -30,6 +30,8 @@ type TaskFields struct {
 }
 type TaskService interface {
 	CreateTask(ctx context.Context, teamID uuid.UUID, projectID uuid.UUID, createdByMemberID uuid.UUID, input *TaskFields) (*models.Task, error)
+	// CreateProjectWithTasks saves a project and all its tasks together, or nothing.
+	CreateProjectWithTasks(ctx context.Context, input *stores.CreateTaskProjectWithTasksDTO) (*models.TaskProject, error)
 
 	// CreateTaskWithChildren(ctx context.Context, teamID uuid.UUID, projectID uuid.UUID, memberID uuid.UUID, input *shared.CreateTaskWithChildrenDTO) (*models.Task, error)
 	UpdateTaskRankStatus(ctx context.Context, taskID uuid.UUID, position int64, status models.TaskStatus, workflowStatusID *uuid.UUID) error
@@ -68,6 +70,20 @@ func (s *taskService) CreateTask(ctx context.Context, teamID uuid.UUID, projectI
 		return nil, err
 	}
 	return task, nil
+}
+
+// CreateProjectWithTasks implements TaskService.
+func (s *taskService) CreateProjectWithTasks(ctx context.Context, input *stores.CreateTaskProjectWithTasksDTO) (*models.TaskProject, error) {
+	var project *models.TaskProject
+	err := s.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		var err error
+		project, err = s.adapter.Task().CreateTaskProjectWithTasks(txCtx, input)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return project, nil
 }
 
 func (s *taskService) ValidateTaskReferences(ctx context.Context, teamID uuid.UUID, projectID uuid.UUID, currentTaskID *uuid.UUID, assigneeID *uuid.UUID, reporterID *uuid.UUID, parentID *uuid.UUID) error {
