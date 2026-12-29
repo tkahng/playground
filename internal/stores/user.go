@@ -31,6 +31,9 @@ type UserFilter struct {
 type DbUserStoreInterface interface {
 	FindUser(ctx context.Context, user *UserFilter) (*models.User, error)
 	FindUserByID(ctx context.Context, userId uuid.UUID) (*models.User, error)
+	// FindUserByIDForUpdate locks the user until the transaction ends. A change of a password and
+	// a renewal of a session lock the user first, so that they run one after the other.
+	FindUserByIDForUpdate(ctx context.Context, userId uuid.UUID) (*models.User, error)
 	AssignUserRoles(ctx context.Context, userId uuid.UUID, roleNames ...string) error
 	DeleteUser(ctx context.Context, userId uuid.UUID) error
 	// LockUserAndTeamMembers locks the user and their team members until the transaction ends.
@@ -218,6 +221,13 @@ func (s *DbUserStore) FindUserByID(ctx context.Context, userId uuid.UUID) (*mode
 			Ids: []uuid.UUID{userId},
 		},
 	)
+}
+
+// FindUserByIDForUpdate implements UserStore.
+func (s *DbUserStore) FindUserByIDForUpdate(ctx context.Context, userId uuid.UUID) (*models.User, error) {
+	return repository.User.GetOneForUpdate(ctx, s.db, &map[string]any{
+		models.UserTable.ID: map[string]any{"_eq": userId},
+	})
 }
 
 // AssignUserRoles implements UserStore.

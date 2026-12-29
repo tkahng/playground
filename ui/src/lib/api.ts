@@ -953,11 +953,13 @@ export const requestPasswordReset = async (email: string) => {
   return true;
 };
 
+/** Changes the password and returns new tokens. Call it through replaceSession. */
 export const resetPassword = async (
   token: string,
   currentPassword: string,
-  newPassword: string
-) => {
+  newPassword: string,
+  signal: AbortSignal
+): Promise<UserInfoTokens> => {
   const { data, error } = await client.POST("/api/auth/password-reset", {
     headers: {
       Authorization: `Bearer ${token}`,
@@ -966,6 +968,8 @@ export const resetPassword = async (
       previous_password: currentPassword,
       new_password: newPassword,
     },
+    signal,
+    fetch: (request) => fetch(request),
   });
   if (error) {
     throw ApiError.fromErrorModel(error);

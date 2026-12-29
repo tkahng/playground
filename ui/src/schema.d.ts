@@ -792,7 +792,7 @@ export interface paths {
         put?: never;
         /**
          * Reset Password
-         * @description Reset Password
+         * @description Change the password and sign out all devices. This device continues with the returned tokens.
          */
         post: operations["reset-password"];
         delete?: never;
@@ -7757,12 +7757,15 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
+                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ApiUserInfoTokens"];
+                };
             };
             /** @description Not Found */
             404: {

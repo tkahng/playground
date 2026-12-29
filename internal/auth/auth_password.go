@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/token"
 	"github.com/tkahng/playground/internal/tools/mailer"
@@ -15,14 +16,18 @@ import (
 )
 
 type PasswordManager interface {
-	// ConfirmPasswordReset finalizes the password reset process by providing a valid token and a new password
+	// ConfirmPasswordReset finalizes the password reset process by providing a valid token and a new password.
+	// It ends all sessions of the user.
 	ConfirmPasswordReset(ctx context.Context, token, password string) error
 	// CheckPasswordResetToken checks if the token is valid
 	CheckPasswordResetToken(ctx context.Context, token string) error
 	// RequestPasswordReset sends password reset email
 	RequestPasswordReset(ctx context.Context, email string) error
-	// UpdatePassword updates user's password given that the current password is provided correctly
-	UpdatePassword(ctx context.Context, userId uuid.UUID, oldPassword, newPassword string) error
+	// UpdatePassword updates user's password given that the current password is provided correctly.
+	// It ends the user's sessions, and returns the tokens of a new one for the current device.
+	UpdatePassword(ctx context.Context, userId uuid.UUID, oldPassword, newPassword string) (*models.UserInfoTokens, error)
+	// SetPassword replaces the user's password and ends all their sessions
+	SetPassword(ctx context.Context, userId uuid.UUID, password string) error
 }
 
 func (a *AuthServiceImpl) ConfirmPasswordReset(ctx context.Context, token1 string, password string) error {
@@ -67,16 +72,7 @@ func (a *AuthServiceImpl) ConfirmPasswordReset(ctx context.Context, token1 strin
 		)
 		return fmt.Errorf("user account does not have password")
 	}
-	hash, err := a.hash.Hash(password)
-	if err != nil {
-		return fmt.Errorf("error at hashing password: %w", err)
-	}
-	account.Password = &hash
-	err = a.adapter.UserAccount().UpdateUserAccount(ctx, account)
-	if err != nil {
-		return fmt.Errorf("error updating user password: %w", err)
-	}
-	return nil
+	return a.SetPassword(ctx, user.ID, password)
 }
 
 func (a *AuthServiceImpl) CheckPasswordResetToken(ctx context.Context, token string) error {
@@ -116,33 +112,60 @@ func (a *AuthServiceImpl) RequestPasswordReset(ctx context.Context, email string
 	return nil
 }
 
-func (a *AuthServiceImpl) UpdatePassword(ctx context.Context, userId uuid.UUID, oldPassword string, newPassword string) error {
-	account, err := a.adapter.UserAccount().FindUserAccount(ctx, &stores.UserAccountFilter{
-		UserIds:   []uuid.UUID{userId},
-		Providers: []models.Providers{models.ProvidersCredentials},
+func (a *AuthServiceImpl) UpdatePassword(ctx context.Context, userId uuid.UUID, oldPassword string, newPassword string) (*models.UserInfoTokens, error) {
+	var tokens *models.UserInfoTokens
+	err := a.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// Locked before the password is checked, so that it can't change in between.
+		user, err := a.adapter.User().FindUserByIDForUpdate(txCtx, userId)
+		if err != nil {
+			return fmt.Errorf("error locking user: %w", err)
+		}
+		if user == nil {
+			return shared.ErrUserNotFound
+		}
+		account, err := a.adapter.UserAccount().FindUserAccount(txCtx, &stores.UserAccountFilter{
+			UserIds:   []uuid.UUID{userId},
+			Providers: []models.Providers{models.ProvidersCredentials},
+		})
+		if err != nil {
+			return err
+		}
+		if account == nil {
+			return fmt.Errorf("user account not found")
+		}
+		if account.Password == nil {
+			return fmt.Errorf("user account does not have password")
+		}
+		if match, err := a.hash.Verify(oldPassword, *account.Password); err != nil {
+			return fmt.Errorf("error at comparing password: %w", err)
+		} else if !match {
+			return apierrors.BadRequest("password is incorrect")
+		}
+		if err := a.SetPassword(txCtx, userId, newPassword); err != nil {
+			return err
+		}
+		tokens, err = a.GenerateAuthTokens(txCtx, user.Email)
+		return err
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if account == nil {
-		return fmt.Errorf("user account not found")
-	}
-	if account.Password == nil {
-		return fmt.Errorf("user account does not have password")
-	}
-	if match, err := a.hash.Verify(oldPassword, *account.Password); err != nil {
-		return fmt.Errorf("error at comparing password: %w", err)
-	} else if !match {
-		return apierrors.BadRequest("password is incorrect")
-	}
-	hash, err := a.hash.Hash(newPassword)
-	if err != nil {
-		return fmt.Errorf("error at hashing password: %w", err)
-	}
-	account.Password = &hash
-	err = a.adapter.UserAccount().UpdateUserAccount(ctx, account)
-	if err != nil {
-		return fmt.Errorf("error updating user password: %w", err)
-	}
-	return nil
+	return tokens, nil
+}
+
+func (a *AuthServiceImpl) SetPassword(ctx context.Context, userId uuid.UUID, password string) error {
+	return a.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// A renewal locks the user too. After waiting for it, its new token is deleted as well.
+		user, err := a.adapter.User().FindUserByIDForUpdate(txCtx, userId)
+		if err != nil {
+			return fmt.Errorf("error locking user: %w", err)
+		}
+		if user == nil {
+			return shared.ErrUserNotFound
+		}
+		if err := a.adapter.UserAccount().UpdateUserPassword(txCtx, userId, password); err != nil {
+			return err
+		}
+		return a.adapter.Token().DeleteRefreshTokens(txCtx, user.Email)
+	})
 }

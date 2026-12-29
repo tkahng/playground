@@ -133,7 +133,7 @@ func (a *Api) bindResetPassword(api huma.API) {
 			Method:      http.MethodPost,
 			Path:        "/auth/password-reset",
 			Summary:     "Reset Password",
-			Description: "Reset Password",
+			Description: "Change the password and sign out all devices. This device continues with the returned tokens.",
 			Tags:        []string{"Auth"},
 			Errors:      []int{http.StatusNotFound},
 		},
@@ -143,7 +143,7 @@ func (a *Api) bindResetPassword(api huma.API) {
 
 func (api *Api) ResetPassword(ctx context.Context, input *struct {
 	Body PasswordResetInput `json:"body" required:"true"`
-}) (*struct{}, error) {
+}) (*AuthenticatedInfoResponse, error) {
 	claims := contextstore.GetContextUserInfo(ctx)
 	if claims == nil {
 		return nil, huma.Error404NotFound("User not found")
@@ -156,9 +156,11 @@ func (api *Api) ResetPassword(ctx context.Context, input *struct {
 	if !ok {
 		return nil, huma.Error400BadRequest("Cannot reset password for super user")
 	}
-	err = api.App().Auth().UpdatePassword(ctx, claims.User.ID, input.Body.PreviousPassword, input.Body.NewPassword)
+	tokens, err := api.App().Auth().UpdatePassword(ctx, claims.User.ID, input.Body.PreviousPassword, input.Body.NewPassword)
 	if err != nil {
 		return nil, err
 	}
-	return nil, nil
+	return &AuthenticatedInfoResponse{
+		Body: *ToApiUserInfoTokens(tokens),
+	}, nil
 }
