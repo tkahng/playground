@@ -209,6 +209,65 @@ func TestSetPassword_EndsSessionRenewedMeanwhile(t *testing.T) {
 	})
 }
 
+// A sign-in can check the old password while a new one is being saved. It waits, and is then
+// refused like any other wrong password, so no session from the old password is left.
+func TestSetPassword_RefusesSigninThatWaited(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	// A clone, because the two requests need their own connections.
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithPassword(currentPassword))
+
+		// The sign-in starts when the password is set but not committed yet, so it still reads
+		// the old one. The transaction commits only once the sign-in is waiting for it.
+		signin := make(chan *httptest.ResponseRecorder, 1)
+		require.NoError(t, testApi.App.Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+			if err := testApi.App.Auth().SetPassword(txCtx, user.User.ID, newPassword); err != nil {
+				return err
+			}
+			go func() { signin <- postSignin(testApi, user.User.Email, currentPassword) }()
+			assert.True(t, testdb.WaitUntilBlocked(t, db, 1), "the sign-in waits")
+			return nil
+		}))
+
+		// The answer is the one that every refused sign-in gets.
+		res := <-signin
+		assert.Equal(t, http.StatusUnauthorized, res.Code)
+		assert.Contains(t, res.Body.String(), "email or password is incorrect")
+		assert.Zero(t, countRefreshTokens(t, ctx, db), "the sign-in left no token")
+	})
+}
+
+// A new email address ends the sessions too. A sign-in with the old address that waited for the
+// change is refused, although the password is still the same.
+func TestUpdateUser_RefusesSigninThatWaited(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	// A clone, because the two requests need their own connections.
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithPassword(currentPassword))
+		oldEmail := user.User.Email
+
+		// The sign-in starts when the new address is saved but not committed yet.
+		signin := make(chan *httptest.ResponseRecorder, 1)
+		require.NoError(t, testApi.App.Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+			changed := user.User
+			changed.Email = "new@example.com"
+			if err := testApi.App.User().UpdateUser(txCtx, &changed); err != nil {
+				return err
+			}
+			go func() { signin <- postSignin(testApi, oldEmail, currentPassword) }()
+			assert.True(t, testdb.WaitUntilBlocked(t, db, 1), "the sign-in waits")
+			return nil
+		}))
+
+		assert.Equal(t, http.StatusUnauthorized, (<-signin).Code)
+		assert.Zero(t, countRefreshTokens(t, ctx, db), "the sign-in left no token")
+	})
+}
+
 // Two changes with the same current password can arrive together. Only the first one may
 // succeed, because its new password is the current one when the second is checked.
 func TestChangePassword_ChecksThePasswordAfterWaiting(t *testing.T) {

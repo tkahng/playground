@@ -39,9 +39,10 @@ type PlayerGameAggregates struct {
 type GamingPlayerStore interface {
 	FindPlayers(ctx context.Context, filter *PlayersFilter) ([]*models.Player, error)
 	FindPlayer(ctx context.Context, filter *PlayersFilter) (*models.Player, error)
-	// FindPlayerForUpdate fetches a player row with a FOR UPDATE lock for the
-	// duration of the surrounding transaction. Use this to serialize concurrent
-	// operations on the same player (e.g. RequestGame active-game checks).
+	// FindPlayerForUpdate fetches a player row and locks it for the duration of
+	// the surrounding transaction. Use this to serialize concurrent operations on
+	// the same player (e.g. RequestGame active-game checks). Rows that refer to
+	// the player can still be added meanwhile.
 	FindPlayerForUpdate(ctx context.Context, playerID uuid.UUID) (*models.Player, error)
 	FindHousePlayer(ctx context.Context) (*models.Player, error)
 	// GetHouseGameAggregates returns win/loss/tie counts and bet totals for the
@@ -219,7 +220,7 @@ func (s *DBGamingStore) FindPlayer(ctx context.Context, filter *PlayersFilter) (
 
 func (s *DBGamingStore) FindPlayerForUpdate(ctx context.Context, playerID uuid.UUID) (*models.Player, error) {
 	cols := strings.Join(repository.PlayerBuilder.ColumnNames(), ", ")
-	query := fmt.Sprintf("SELECT %s FROM gaming.players WHERE id = $1 FOR UPDATE", cols)
+	query := fmt.Sprintf("SELECT %s FROM gaming.players WHERE id = $1 FOR NO KEY UPDATE", cols)
 	data, err := database.QueryAll[*models.Player](ctx, s.db, query, playerID)
 	if err != nil {
 		return nil, err

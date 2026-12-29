@@ -1,11 +1,14 @@
 package apis_test
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -13,6 +16,8 @@ import (
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
 	"github.com/tkahng/playground/internal/testdb"
@@ -196,5 +201,66 @@ func TestSseDisconnect_UpdatesLastSeenAt(t *testing.T) {
 		// The disconnect stamp should be >= the connect stamp.
 		assert.True(t, !afterDisconnect.LastSeenAt.Before(*firstSeen.LastSeenAt),
 			"disconnect stamp should be >= connect stamp")
+	})
+}
+
+// An open page must hear that a game or rematch request expired. This runs the whole way: the job's
+// service in the assembled app, the live connection over HTTP, and the event name the UI listens for.
+func TestApi_PlayerSse_SendsExpiry(t *testing.T) {
+	t.Parallel()
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		app := testApi.App
+		startTestSseManager(t, app)
+
+		// A finished game with an open rematch request, and a new game between the same players.
+		host := core.MustCreatePlayerWithOptions(t, app, core.WithPlayerRegistered(true))
+		guest := core.MustCreatePlayerWithOptions(t, app, core.WithPlayerRegistered(true))
+		game := core.MustCompleteGame(t, app, core.MustCreateGame(t, app, host.ID, guest.ID, models.RpsParticipantMoveRock), models.RpsParticipantMovePaper)
+		_, err := app.RpsGame().RequestRematch(ctx, &services.RematchRequestInput{
+			OriginalGameID:     game.RpsGame.ID,
+			RequestingPlayerID: host.ID,
+			InvitedPlayerID:    guest.ID,
+		})
+		require.NoError(t, err)
+		core.MustCreateGame(t, app, host.ID, guest.ID, models.RpsParticipantMoveRock)
+
+		// Both are over their time.
+		for _, table := range []string{"gaming.rps_games", "gaming.rps_rematch_requests"} {
+			_, err := db.Exec(ctx, "UPDATE "+table+" SET expires_at = clock_timestamp() - interval '1 minute' WHERE status = 'pending'")
+			require.NoError(t, err)
+		}
+
+		// The host's page is connected. The time limit only ends the test if an event never comes.
+		server := httptest.NewServer(testApi.Router)
+		defer server.Close()
+		streamCtx, closeStream := context.WithTimeout(ctx, 30*time.Second)
+		defer closeStream()
+		url := fmt.Sprintf("%s/players/%s/sse?ticket=%s", server.URL, host.ID, app.SseTickets().Issue(*host.UserID, host.ID))
+		req, err := http.NewRequestWithContext(streamCtx, http.MethodGet, url, nil)
+		require.NoError(t, err)
+		res, err := server.Client().Do(req)
+		require.NoError(t, err)
+		defer func() { _ = res.Body.Close() }()
+		require.Equal(t, http.StatusOK, res.StatusCode)
+		require.Eventually(t, func() bool {
+			return app.SseManager().IsChannelConnected(sse.PlayerChannel(host.ID.String()))
+		}, 10*time.Second, 5*time.Millisecond)
+
+		// The jobs run.
+		_, err = app.RpsGame().ExpireGamesAndRefundBets(ctx)
+		require.NoError(t, err)
+		_, err = app.RpsGame().ExpireRematches(ctx)
+		require.NoError(t, err)
+
+		// Read the names of the first two events.
+		var events []string
+		lines := bufio.NewScanner(res.Body)
+		for len(events) < 2 && lines.Scan() {
+			if name, ok := strings.CutPrefix(lines.Text(), "event: "); ok {
+				events = append(events, name)
+			}
+		}
+		assert.Equal(t, []string{"rps_game_expired", "rps_rematch_expired"}, events)
 	})
 }

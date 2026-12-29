@@ -25,12 +25,14 @@ import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { ConfirmDialog, useDialog } from "@/hooks/use-dialog";
 import { useTabs } from "@/hooks/use-tabs";
 import {
+  adminDeleteUser,
   adminResetUserPassword,
   getUserInfo,
   removeUserPermission,
   removeUserRole,
   updateUser,
 } from "@/lib/api";
+import { GetError } from "@/lib/error";
 import { UserPermissionDialog } from "@/pages/admin/users/user-permissions-dialog";
 import { UserRolesDialog } from "@/pages/admin/users/user-roles-dialog";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -38,7 +40,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle, ChevronLeft, Trash } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -54,7 +56,8 @@ const updatePasswordSchema = z.object({
 });
 
 export default function UserEdit() {
-  // const navigate = useNavigate();
+  const navigate = useNavigate();
+  const deleteDialog = useDialog();
   const { tab, onClick } = useTabs<string>("profile", [
     "profile",
     "permissions",
@@ -158,6 +161,24 @@ export default function UserEdit() {
       password: values.password,
     });
   }
+  const deleteUserMutation = useMutation({
+    mutationFn: async () => {
+      if (!user?.tokens.access_token || !userId) {
+        throw new Error("Missing access token or user ID");
+      }
+      await adminDeleteUser(user.tokens.access_token, userId);
+    },
+    onSuccess: async () => {
+      toast.success("User deleted successfully");
+      // Remove the saved lists: refreshing would first show the old one, with this user.
+      queryClient.removeQueries({ queryKey: ["users-list"] });
+      await navigate({ to: RouteMap.ADMIN_USERS });
+    },
+    onError: (error) => {
+      const err = GetError(error);
+      toast.error(err.detail || err.title || "Failed to delete user");
+    },
+  });
   const deleteUserRoleMutation = useMutation({
     mutationFn: async (roleId: string) => {
       if (!user?.tokens.access_token || !userId) {
@@ -356,14 +377,47 @@ export default function UserEdit() {
                 <p className="text-sm text-destructive">
                   This section is for actions that cannot be undone.
                 </p>
-                <Button
-                  variant="destructive"
-                  onClick={() => {
-                    toast.error("This feature is not implemented yet.");
-                  }}
-                >
-                  Delete Account
-                </Button>
+                {userId === user?.user.id ? (
+                  <p className="text-sm text-muted-foreground">
+                    This is your own account. You can delete it in your{" "}
+                    <Link to={RouteMap.SETTINGS} className="underline">
+                      account settings
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <Button
+                    variant="destructive"
+                    onClick={deleteDialog.trigger}
+                    disabled={deleteUserMutation.isPending}
+                  >
+                    Delete Account
+                  </Button>
+                )}
+                <ConfirmDialog dialogProps={deleteDialog.props}>
+                  <DialogHeader>
+                    <DialogTitle>Delete this user?</DialogTitle>
+                  </DialogHeader>
+                  <DialogDescription>
+                    This deletes the account of{" "}
+                    <strong className="break-all">{data.email}</strong> and any
+                    blog posts they wrote, and removes them from their teams.
+                    The teams and their projects stay. It cannot be undone.
+                  </DialogDescription>
+                  <DialogFooter>
+                    <DialogClose asChild>
+                      <Button variant="outline">Cancel</Button>
+                    </DialogClose>
+                    <DialogClose asChild>
+                      <Button
+                        variant="destructive"
+                        onClick={() => deleteUserMutation.mutate()}
+                      >
+                        Delete
+                      </Button>
+                    </DialogClose>
+                  </DialogFooter>
+                </ConfirmDialog>
               </div>
             </div>
           </TabsContent>

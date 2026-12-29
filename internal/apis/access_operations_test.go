@@ -66,7 +66,6 @@ var (
 		"meUpdate",
 		"request-verification",
 		"signout",
-		"stats-get",
 		"update-media",
 		"upload-media",
 	}
@@ -151,6 +150,7 @@ var (
 		"blog-post-unpublish",
 		"blog-post-update",
 		"blog-tag-create",
+		"stats-get",
 	}
 
 	// otherTeamOperations are team operations with tests in other files, not in

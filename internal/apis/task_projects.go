@@ -232,7 +232,7 @@ func (api *Api) TeamTaskProjectCreateBind(humaApi huma.API) {
 				return nil, huma.Error401Unauthorized("Unauthorized")
 			}
 
-			taskProject, err := api.App().Adapter().Task().CreateTaskProjectWithTasks(ctx, &stores.CreateTaskProjectWithTasksDTO{
+			taskProject, err := api.App().Task().CreateProjectWithTasks(ctx, &stores.CreateTaskProjectWithTasksDTO{
 				CreateTaskProjectDTO: stores.CreateTaskProjectDTO{
 					TeamID:           parsedTeamID,
 					MemberID:         teamInfo.Member.ID,
@@ -325,7 +325,7 @@ func (api *Api) TeamTaskProjectCreateWithAiBind(humaApi huma.API) {
 					}
 				}),
 			}
-			taskProject, err := api.App().Adapter().Task().CreateTaskProjectWithTasks(ctx, &args)
+			taskProject, err := api.App().Task().CreateProjectWithTasks(ctx, &args)
 			if err != nil {
 				return nil, err
 			}
@@ -356,54 +356,64 @@ func (api *Api) TeamTaskProjectUpdate(ctx context.Context, input *UpdateTaskProj
 		return nil, huma.Error401Unauthorized("Unauthorized")
 	}
 
+	teamInfo := contextstore.GetContextTeamInfo(ctx)
+	if teamInfo == nil {
+		return nil, huma.Error401Unauthorized("no team info")
+	}
+
 	id, err := uuid.Parse(input.TaskProjectID)
 	if err != nil {
 		return nil, huma.Error400BadRequest("Invalid task project id")
 	}
 
-	existing, err := api.App().Adapter().Task().FindTaskProjectByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if existing == nil {
-		return nil, huma.Error404NotFound("Task project not found")
-	}
-	oldState, err := getWorkflowTransitionState(ctx, api.App().Adapter().Task(), string(existing.Status), existing.WorkflowStatusID, existing.Status == models.TaskProjectStatusDone)
-	if err != nil {
-		return nil, err
-	}
+	// The project, its tasks' columns and the job are saved together, so that a change is never
+	// saved halfway or without its notifications.
+	txErr := api.App().Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
+		taskStore := api.App().Adapter().Task()
+		existing, err := taskStore.FindTaskProjectByID(txCtx, id)
+		if err != nil {
+			return err
+		}
+		if existing == nil {
+			return huma.Error404NotFound("Task project not found")
+		}
+		oldState, err := getWorkflowTransitionState(txCtx, taskStore, string(existing.Status), existing.WorkflowStatusID, existing.Status == models.TaskProjectStatusDone)
+		if err != nil {
+			return err
+		}
 
-	payload := input.Body
-	err = api.App().Adapter().Task().UpdateTaskProject(ctx, id, &payload)
-	if err != nil {
-		return nil, err
-	}
+		err = taskStore.UpdateTaskProject(txCtx, id, &input.Body)
+		if err != nil {
+			return err
+		}
 
-	updated, err := api.App().Adapter().Task().FindTaskProjectByID(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if updated == nil {
-		return nil, huma.Error404NotFound("Task project not found")
-	}
-	newState, err := getWorkflowTransitionState(ctx, api.App().Adapter().Task(), string(updated.Status), updated.WorkflowStatusID, updated.Status == models.TaskProjectStatusDone)
-	if err != nil {
-		return nil, err
-	}
+		updated, err := taskStore.FindTaskProjectByID(txCtx, id)
+		if err != nil {
+			return err
+		}
+		if updated == nil {
+			return huma.Error404NotFound("Task project not found")
+		}
+		newState, err := getWorkflowTransitionState(txCtx, taskStore, string(updated.Status), updated.WorkflowStatusID, updated.Status == models.TaskProjectStatusDone)
+		if err != nil {
+			return err
+		}
 
-	if oldState.Status != newState.Status {
-		teamInfo := contextstore.GetContextTeamInfo(ctx)
-		if teamInfo != nil {
-			_ = api.App().JobService().EnqueueProjectStatusChangedJob(ctx, &workers.ProjectStatusChangedJobArgs{
+		if oldState.Status != newState.Status {
+			err = api.App().JobService().EnqueueProjectStatusChangedJob(txCtx, &workers.ProjectStatusChangedJobArgs{
 				ProjectID:         id,
 				OldStatus:         oldState.Status,
 				NewStatus:         newState.Status,
 				ChangedByMemberID: teamInfo.Member.ID,
 			})
+			if err != nil {
+				return err
+			}
 		}
-	}
 
-	return nil, nil
+		return nil
+	})
+	return nil, txErr
 }
 
 func (api *Api) TeamTaskProjectDelete(ctx context.Context, input *struct {
@@ -483,30 +493,6 @@ func (api *Api) TeamTaskProjectTasksCreate(ctx context.Context, input *ApiCreate
 	task, err := api.App().Task().CreateTask(ctx, teamInfo.Team.ID, parsedProjectID, teamInfo.Member.ID, &input.Body)
 	if err != nil {
 		return nil, err
-	}
-	if task.EndAt != nil {
-		taskDue := *task.EndAt
-		if taskDue.Before(time.Now()) {
-			taskDue = time.Now().Add(10 * time.Second)
-		}
-		err = api.App().JobService().EnqueTaskDueJob(ctx, &workers.TaskDueTodayJobArgs{
-			TaskID:  task.ID,
-			DueDate: taskDue,
-		})
-		if err != nil {
-			return nil, huma.Error500InternalServerError("Failed to create task project update date job")
-		}
-		err = api.App().JobService().EnqueueTaskOverdueJob(ctx, &workers.TaskOverdueJobArgs{
-			TaskID:  task.ID,
-			DueDate: taskDue,
-		})
-		if err != nil {
-			return nil, huma.Error500InternalServerError("Failed to enqueue task overdue job")
-		}
-	}
-	err = api.App().Adapter().Task().UpdateTaskProjectUpdateDate(ctx, parsedProjectID)
-	if err != nil {
-		return nil, huma.Error500InternalServerError("Failed to update task project update date")
 	}
 	return &TaskResponse{
 		Body: fromModelTask(task),
