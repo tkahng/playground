@@ -13,6 +13,9 @@ type Manager interface {
 	UnregisterClient(Client)
 	Run(context.Context)
 
+	// Send queues data for every client of the channel, and SendAll for every client. They never
+	// wait: a client that has no room left is disconnected, so that the browser connects again and
+	// loads what it missed.
 	Send(clientId string, data any) error
 	SendAll(data any) error
 	// IsChannelConnected reports whether at least one client is currently
@@ -35,13 +38,14 @@ func (m *manager) Send(channel string, data any) error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var errs []error
-	for c := range m.clients {
+	for c, disconnect := range m.clients {
 		if c == nil {
 			continue
 		}
 		if c.Channel() == channel {
 			err := c.Write(Message{Data: data})
 			if err != nil {
+				disconnect()
 				errs = append(errs, err)
 			}
 		}
@@ -70,8 +74,9 @@ func (m *manager) SendAll(data any) error {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var errs []error
-	for c := range m.clients {
+	for c, disconnect := range m.clients {
 		if err := c.Write(Message{Data: data}); err != nil {
+			disconnect()
 			errs = append(errs, err)
 		}
 	}

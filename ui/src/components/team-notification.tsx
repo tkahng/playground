@@ -8,7 +8,7 @@ import {
   useEventSourceListener,
 } from "@react-nano/use-event-source";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 const SSE_EVENTS = [
@@ -31,21 +31,28 @@ function SSEListener({ url, teamMemberId }: { url: string; teamMemberId: string 
   const [eventSource] = useEventSource(url, false);
   const queryClient = useQueryClient();
 
+  const refresh = useCallback(() => {
+    queryClient.invalidateQueries({
+      queryKey: ["team-member-notifications", teamMemberId],
+    });
+    queryClient.invalidateQueries({
+      queryKey: ["team-member-notifications-unread-count", teamMemberId],
+    });
+  }, [queryClient, teamMemberId]);
+
   useEventSourceListener(
     eventSource,
     SSE_EVENTS,
     (evt) => {
       const n = JSON.parse(evt.data) as TeamMemberNotification;
       toast.info(n.notification.title, { description: n.notification.body });
-      queryClient.invalidateQueries({
-        queryKey: ["team-member-notifications", teamMemberId],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["team-member-notifications-unread-count", teamMemberId],
-      });
+      refresh();
     },
-    [queryClient, teamMemberId],
+    [refresh],
   );
+
+  // The browser connected again after the server closed the stream. Load what was missed.
+  useEventSourceListener(eventSource, ["open"], refresh, [refresh]);
   return null;
 }
 
@@ -132,7 +139,10 @@ function TeamNotification() {
   if (!ticket || ticket.memberId !== memberId) return null;
 
   return (
+    // The key starts over for each ticket. Without it, useEventSource keeps returning the
+    // previous connection, which is closed.
     <SSEListener
+      key={ticket.value}
       url={`/api/team-members/${ticket.memberId}/sse?ticket=${ticket.value}`}
       teamMemberId={ticket.memberId}
     />
