@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/models"
@@ -74,8 +75,10 @@ func (t *TokenServiceImpl) ValidateToken(ctx context.Context, options *ValidateT
 
 type GenerateTokenOptions struct {
 	Email string
-	Otp   string
-	Type  models.TokenTypes
+	// UserID is needed for refresh tokens. The others are found by email.
+	UserID *uuid.UUID
+	Otp    string
+	Type   models.TokenTypes
 }
 
 func (t *TokenServiceImpl) GenerateToken(ctx context.Context, options *GenerateTokenOptions) (string, error) {
@@ -102,6 +105,7 @@ func (t *TokenServiceImpl) GenerateToken(ctx context.Context, options *GenerateT
 		Type:       options.Type,
 		Token:      token,
 		Identifier: options.Email,
+		UserID:     options.UserID,
 		Expires:    time.Now().UTC().Add(time.Duration(expiry) * time.Second),
 	})
 	if err != nil {

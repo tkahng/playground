@@ -108,19 +108,17 @@ func TestRefreshToken_UnknownTokenIsRefused(t *testing.T) {
 	})
 }
 
-// Deleting a user ends their sessions. Their tokens refer to them by email, so the token's
-// row can still be there when the user is gone.
-func TestRefreshToken_DeletedUserIsRefused(t *testing.T) {
+// Tokens saved by an earlier version can lack their user. The email they contain isn't enough
+// to renew a session.
+func TestRefreshToken_WithoutUserIsRefused(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		testApi := apis.SetupApi(t, ctx, db)
 		token := signIn(t, ctx, testApi)
 
-		_, err := db.Exec(ctx, "delete from auth.users")
+		_, err := db.Exec(ctx, "update auth.tokens set user_id = null where token = $1", token)
 		require.NoError(t, err)
-		// This fails if the token was deleted too. The test would then only repeat the one above.
-		tokenExpiry(t, ctx, db, token)
 
 		assert.Equal(t, http.StatusUnauthorized, postRefreshToken(testApi, token).Code)
 	})

@@ -178,7 +178,7 @@ func (api *Api) AdminUsersUpdate(ctx context.Context, input *struct {
 	user.Name = input.Body.Name
 	user.Image = input.Body.Image
 	user.EmailVerifiedAt = input.Body.EmailVerifiedAt
-	err = adapter.User().UpdateUser(ctx, user)
+	err = api.App().User().UpdateUser(ctx, user)
 	if err != nil {
 		return nil, err
 	}

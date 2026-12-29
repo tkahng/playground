@@ -224,6 +224,11 @@ func (a *AuthServiceImpl) randomizeAccountPassword(txCtx context.Context, newUse
 	if err != nil {
 		return err
 	}
+	// Like any new password, it ends the sessions that were open.
+	err = a.adapter.Token().DeleteRefreshTokens(txCtx, newUser.ID)
+	if err != nil {
+		return err
+	}
 	err = a.job.EnqueueOtpMailJob(txCtx, &workers.OtpEmailJobArgs{
 		UserID: newUser.ID,
 		Type:   mailer.EmailTypeSecurityPasswordReset,
