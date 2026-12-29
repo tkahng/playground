@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -74,6 +75,12 @@ const notificationRateLimit = 5
 // Members who have already received notificationRateLimit notifications of the
 // same type within notificationRateWindow are also excluded.
 func (d *DbNotifier) sendToMembers(ctx context.Context, memberIDs []uuid.UUID, notifType string, payloadBytes []byte, ssePayload any) error {
+	return d.send(ctx, memberIDs, notifType, payloadBytes, ssePayload, nil)
+}
+
+// send does the work of sendToMembers. If reminderOf is set, the notification is about that
+// task's due date, and members who were already told about this date are skipped.
+func (d *DbNotifier) send(ctx context.Context, memberIDs []uuid.UUID, notifType string, payloadBytes []byte, ssePayload any, reminderOf *models.Task) error {
 	if len(memberIDs) == 0 {
 		return nil
 	}
@@ -131,8 +138,10 @@ func (d *DbNotifier) sendToMembers(ctx context.Context, memberIDs []uuid.UUID, n
 	if len(members) == 0 {
 		return nil
 	}
+	activeIDs := make([]uuid.UUID, 0, len(members))
 	notifications := make([]models.Notification, 0, len(members))
 	for _, member := range members {
+		activeIDs = append(activeIDs, member.ID)
 		teamID := member.TeamID // copy to avoid aliasing the loop variable
 		notifications = append(notifications, models.Notification{
 			TeamMemberID: &member.ID,
@@ -144,7 +153,24 @@ func (d *DbNotifier) sendToMembers(ctx context.Context, memberIDs []uuid.UUID, n
 			Metadata:     map[string]any{},
 		})
 	}
-	if _, err = d.adapter.Notification().InsertManyNotifications(ctx, notifications); err != nil {
+	// A reminder counts as sent only if its notification is saved.
+	err = d.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		if reminderOf != nil {
+			newIDs, err := d.adapter.Notification().CreateTaskReminders(txCtx, reminderOf.ID, *reminderOf.EndAt, notifType, activeIDs)
+			if err != nil {
+				return err
+			}
+			notifications = slices.DeleteFunc(notifications, func(n models.Notification) bool {
+				return !slices.Contains(newIDs, *n.TeamMemberID)
+			})
+		}
+		if len(notifications) == 0 {
+			return nil
+		}
+		_, err := d.adapter.Notification().InsertManyNotifications(txCtx, notifications)
+		return err
+	})
+	if err != nil {
 		return err
 	}
 	for _, n := range notifications {
@@ -274,7 +300,7 @@ func (d *DbNotifier) NotifyTaskDueToday(ctx context.Context, taskID uuid.UUID) e
 		slog.DebugContext(ctx, "no members to notify", slog.String("task_id", taskID.String()))
 		return nil
 	}
-	return d.sendToMembers(ctx, memberIDs, payload.Kind(), payloadBytes, notificationPayload)
+	return d.send(ctx, memberIDs, payload.Kind(), payloadBytes, notificationPayload, task)
 }
 
 // NotifyTaskCompleted notifies task stakeholders that the task has been completed.
@@ -363,7 +389,7 @@ func (d *DbNotifier) NotifyTaskOverdue(ctx context.Context, taskID uuid.UUID) er
 		slog.DebugContext(ctx, "no members to notify for overdue task", slog.String("task_id", taskID.String()))
 		return nil
 	}
-	return d.sendToMembers(ctx, memberIDs, payload.Kind(), payloadBytes, notificationPayload)
+	return d.send(ctx, memberIDs, payload.Kind(), payloadBytes, notificationPayload, task)
 }
 
 // NotifyTaskStatusChanged notifies task stakeholders of a status transition (non-done).
