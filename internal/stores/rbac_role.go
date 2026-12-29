@@ -359,7 +359,7 @@ func (p *DbRbacStore) CreateRolesAndPermissions(ctx context.Context, rolePermiss
 // missing and removes the rest. Roles that are not in the map keep what they have.
 func (p *DbRbacStore) SyncTeamRolePermissions(ctx context.Context, rolePermissionsMap map[string][]string) error {
 	return p.db.RunInTxCtx(ctx, func(txCtx context.Context) error {
-		// In order, so that two servers that start together can't deadlock each other.
+		// Roles and permissions in order, so that two servers that start together can't deadlock each other.
 		for _, role := range slices.Sorted(maps.Keys(rolePermissionsMap)) {
 			permissionNames := rolePermissionsMap[role]
 			_, err := database.Exec(
@@ -367,7 +367,7 @@ func (p *DbRbacStore) SyncTeamRolePermissions(ctx context.Context, rolePermissio
 				p.db,
 				`
 					delete from org.team_role_permissions
-					where role = $1::org.team_member_role and permission_name <> all($2)
+					where role = $1::org.team_member_role and permission_name <> all(coalesce($2::text[], '{}'))
 				`,
 				role,
 				permissionNames,
@@ -375,21 +375,20 @@ func (p *DbRbacStore) SyncTeamRolePermissions(ctx context.Context, rolePermissio
 			if err != nil {
 				return err
 			}
-			for _, permissionName := range permissionNames {
-				_, err := database.Exec(
-					txCtx,
-					p.db,
-					`
-						insert into org.team_role_permissions (role, permission_name)
-						values ($1::org.team_member_role, $2)
-						on conflict do nothing
-					`,
-					role,
-					permissionName,
-				)
-				if err != nil {
-					return err
-				}
+			_, err = database.Exec(
+				txCtx,
+				p.db,
+				`
+					insert into org.team_role_permissions (role, permission_name)
+					select $1::org.team_member_role, name from unnest($2::text[]) as name
+					order by name
+					on conflict do nothing
+				`,
+				role,
+				permissionNames,
+			)
+			if err != nil {
+				return err
 			}
 		}
 		return nil

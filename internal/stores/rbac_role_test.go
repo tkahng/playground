@@ -593,7 +593,7 @@ func TestSyncTeamRolePermissions(t *testing.T) {
 		// doesn't mention owners.
 		require.NoError(t, store.SyncTeamRolePermissions(ctx, map[string][]string{
 			"member": {"tasks.create", "tasks.edit"},
-			"guest":  {},
+			"guest":  nil,
 		}))
 
 		// Only the roles in the list change.

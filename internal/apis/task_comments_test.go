@@ -275,14 +275,22 @@ func TestApi_TaskCommentCreate_SavesNothingWhenNotificationsCannotBeQueued(t *te
 		team, task := setupTaskCommentFixture(t, ctx, testApi)
 		tokenHeader, _ := core.CreateAccessHeaderAndRefreshToken(t, testApi.App, team.User.Email)
 
-		// Every new job is refused.
-		testdb.FailInserts(t, db, "app.jobs")
-
+		// The comment needs two jobs: one for the task's people and one for the person it mentions.
+		// The first is accepted and the second is refused.
+		_, err := db.Exec(ctx, `
+			create function public.refuse_mention() returns trigger language plpgsql as
+				$$ begin raise exception 'mention refused by test'; end $$;
+			create trigger refuse_mention before insert on app.jobs
+				for each row when (new.kind = 'task_comment_mention') execute function public.refuse_mention()`)
+		require.NoError(t, err)
 		resp := testApi.TestApi.Post(fmt.Sprintf("/tasks/%s/comments", task.ID), tokenHeader,
-			apis.CreateTaskCommentBody{Content: "hello"})
+			apis.CreateTaskCommentBody{Content: fmt.Sprintf("hello @[Owner](%s)", team.Member.ID)})
 		assert.Equal(t, http.StatusInternalServerError, resp.Code)
 
-		// The comment was not saved either.
+		// Neither the comment nor the first job was saved.
 		assert.Zero(t, repository.MustCountAllCtx(t, ctx, repository.TaskComment, db, nil))
+		var jobs int
+		require.NoError(t, db.QueryRow(ctx, "select count(*) from app.jobs where kind like 'task_comment%'").Scan(&jobs))
+		assert.Zero(t, jobs)
 	})
 }
