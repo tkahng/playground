@@ -30,7 +30,7 @@ export default function InvitationsPage() {
   };
   const { user } = useAuthProvider();
   const { data, error, isError, isLoading } = useQuery({
-    queryKey: ["user-invitations"],
+    queryKey: ["user-invitations", pageIndex, pageSize],
     queryFn: async () => {
       if (!user) {
         throw new Error("User not found");
