@@ -42,6 +42,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { getPagination } from "@/lib/search-params";
 
 const statusVariant: Record<string, "default" | "secondary" | "outline"> = {
   published: "default",
@@ -88,8 +89,7 @@ export default function AdminBlogListPage() {
   const qc = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
 
   const [openMenuPostId, setOpenMenuPostId] = useState<string | null>(null);
 

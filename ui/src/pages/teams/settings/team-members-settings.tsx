@@ -20,6 +20,7 @@ import { PaginationState, Updater } from "@tanstack/react-table";
 import { CheckCircle, XCircle } from "lucide-react";
 import { InviteTeamMemberDialog } from "./invite-team-member-dialog";
 import { CenteredSpinner } from "@/components/centered-spinner";
+import { getPagination } from "@/lib/search-params";
 
 type Role = "owner" | "member" | "guest";
 
@@ -28,8 +29,7 @@ export default function TeamMembersSettingPage() {
   const { team } = useTeam();
   const canInviteMember = useTeamPermission("inviteMember");
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
   const q = searchParams.get("q") || "";
   const sortBy = searchParams.get("sort_by") || "user.name";
   const sortOrder = (searchParams.get("sort_order") || "asc") as "asc" | "desc";

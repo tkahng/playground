@@ -1,13 +1,14 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { parseSearchParams } from "@/lib/search-params";
 
 export function useQueryParams(name: string) {
   const navigate = useNavigate();
   const search = useRouterState({ select: (s) => s.location.searchStr });
-  const searchParams = new URLSearchParams(search);
+  const searchParams = parseSearchParams(search);
   const value = searchParams.get(name);
 
   const onClick = (next: string | null) => {
-    const params = new URLSearchParams(search);
+    const params = parseSearchParams(search);
     if (next) {
       params.set(name, next);
     } else {

@@ -11,12 +11,12 @@ import { useQuery } from "@tanstack/react-query";
 import { PaginationState, Updater } from "@tanstack/react-table";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
+import { getPagination } from "@/lib/search-params";
 
 export default function InvitationsPage() {
   // const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
 
   const onPaginationChange = (updater: Updater<PaginationState>) => {
     const newState =
@@ -30,7 +30,7 @@ export default function InvitationsPage() {
   };
   const { user } = useAuthProvider();
   const { data, error, isError, isLoading } = useQuery({
-    queryKey: ["user-invitations"],
+    queryKey: ["user-invitations", pageIndex, pageSize],
     queryFn: async () => {
       if (!user) {
         throw new Error("User not found");

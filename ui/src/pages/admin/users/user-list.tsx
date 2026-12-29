@@ -8,12 +8,12 @@ import { Link } from "@tanstack/react-router";
 import { CreateUserDialog } from "./create-user-dialog";
 import { UserActionDropdown } from "./user-action-dropdown";
 import { CenteredSpinner } from "@/components/centered-spinner";
+import { getPagination } from "@/lib/search-params";
 export default function UserListPage() {
   const { user } = useAuthProvider();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
 
   const onPaginationChange = (updater: Updater<PaginationState>) => {
     const newState =

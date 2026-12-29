@@ -1,10 +1,11 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { ChangeEvent } from "react";
+import { parseSearchParams } from "@/lib/search-params";
 
 export const useSortParams = () => {
   const navigate = useNavigate();
   const search = useRouterState({ select: (s) => s.location.searchStr });
-  const searchParams = new URLSearchParams(search);
+  const searchParams = parseSearchParams(search);
   const objectParams = Object.fromEntries(searchParams);
 
   const setSearchParams = (params: Record<string, string>) => {

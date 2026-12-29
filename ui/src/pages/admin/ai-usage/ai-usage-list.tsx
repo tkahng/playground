@@ -8,14 +8,14 @@ import { adminAiUsageList } from "@/lib/api";
 import { useQuery } from "@tanstack/react-query";
 import { PaginationState, Updater } from "@tanstack/react-table";
 import { useState } from "react";
+import { getPagination } from "@/lib/search-params";
 
 
 export default function AdminAiUsageListPage() {
   const { user } = useAuthProvider();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "20", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams, 20);
   const [teamIdFilter, setTeamIdFilter] = useState(
     searchParams.get("team_id") || ""
   );

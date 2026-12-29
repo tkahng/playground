@@ -17,6 +17,7 @@ import { ChallengeHouseDialog } from "./challenge-house-dialog";
 import { CenteredSpinner } from "@/components/centered-spinner";
 import { RouteMap } from "@/components/route-map";
 import { PlayerInteractionDialog } from "@/components/player-interaction-dialog";
+import { getPagination } from "@/lib/search-params";
 
 export default function RockPaperScissors() {
   const userInfo = useAuthProvider();
@@ -24,8 +25,7 @@ export default function RockPaperScissors() {
   const [searchParams, setSearchParams] = useSearchParams();
   const gameId = searchParams.get("game_id");
 
-  const pageIndex = parseInt(searchParams.get("page") || "0", 10);
-  const pageSize = parseInt(searchParams.get("per_page") || "10", 10);
+  const { pageIndex, pageSize } = getPagination(searchParams);
   const onClickGameId = (key: string | null) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev.toString());

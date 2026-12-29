@@ -1,4 +1,5 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
+import { parseSearchParams } from "@/lib/search-params";
 
 type SetSearchParams = (
   updater:
@@ -10,13 +11,13 @@ type SetSearchParams = (
 export function useSearchParams(): [URLSearchParams, SetSearchParams] {
   const navigate = useNavigate();
   const rawSearch = useRouterState({ select: (s) => s.location.searchStr });
-  const searchParams = new URLSearchParams(rawSearch);
+  const searchParams = parseSearchParams(rawSearch);
 
   const setSearchParams: SetSearchParams = (updater, options) => {
     const replace = options?.replace ?? true;
     const next =
       typeof updater === "function"
-        ? updater(new URLSearchParams(rawSearch))
+        ? updater(parseSearchParams(rawSearch))
         : new URLSearchParams(updater);
     // @ts-expect-error – search schema not declared per-route; runtime is correct
     navigate({ search: () => Object.fromEntries(next.entries()), replace });
