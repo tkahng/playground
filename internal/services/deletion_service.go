@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stripe/stripe-go/v87"
 	"github.com/tkahng/playground/internal/apierrors"
-	"github.com/tkahng/playground/internal/shared"
+	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/workers"
 )
@@ -148,7 +148,7 @@ func subscriptionHasEnded(sub *stripe.Subscription) bool {
 func (s *StripeDeletionService) MarkCustomerDeleted(ctx context.Context, customerID string, deletedAt time.Time) error {
 	params := &stripe.CustomerParams{}
 	params.Context = ctx
-	params.AddMetadata(shared.StripeMetadataDeletedAt, deletedAt.UTC().Format(time.RFC3339))
+	params.AddMetadata(models.StripeMetadataDeletedAt, deletedAt.UTC().Format(time.RFC3339))
 	_, err := s.client.UpdateCustomer(customerID, params)
 	if isMissingInStripe(err) {
 		slog.WarnContext(ctx, "customer to mark as deleted is not in Stripe", slog.String("customer_id", customerID))

@@ -19,7 +19,7 @@ import (
 func catalogProduct(active bool, productType string) *models.StripeProduct {
 	product := &models.StripeProduct{ID: "prod_catalog", Name: "Catalog", Active: active, Metadata: map[string]string{}}
 	if productType != "" {
-		product.Metadata[models.StripeProductTypeMetadataKey] = productType
+		product.Metadata[models.StripeMetadataType] = productType
 	}
 	return product
 }

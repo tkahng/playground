@@ -225,8 +225,8 @@ func (srv *StripeService) CreateTeamCustomer(ctx context.Context, team *models.T
 		return nil, apierrors.Conflict("customer already exists in db for team")
 	}
 	customer, err := srv.client.CreateCustomer(user.Email, &team.Name, &map[string]string{
-		shared.StripeMetadataTeamID: team.ID.String(),
-		"customer_type":             string(models.StripeCustomerTypeTeam),
+		models.StripeMetadataTeamID:       team.ID.String(),
+		models.StripeMetadataCustomerType: string(models.StripeCustomerTypeTeam),
 	})
 	if err != nil {
 		return nil, err
@@ -254,8 +254,8 @@ func (srv *StripeService) CreateUserCustomer(ctx context.Context, user *models.U
 		return nil, apierrors.Conflict("customer already exists in db for user")
 	}
 	customer, err := srv.client.CreateCustomer(user.Email, user.Name, &map[string]string{
-		shared.StripeMetadataUserID: user.ID.String(),
-		"customer_type":             string(models.StripeCustomerTypeUser),
+		models.StripeMetadataUserID:       user.ID.String(),
+		models.StripeMetadataCustomerType: string(models.StripeCustomerTypeUser),
 	})
 	if err != nil {
 		return nil, err
@@ -898,8 +898,8 @@ func (srv *StripeService) FulfillPointsCheckout(ctx context.Context, session *st
 	if session == nil {
 		return nil
 	}
-	purchaseType := session.Metadata["purchase_type"]
-	if purchaseType != "points" {
+	purchaseType := session.Metadata[models.StripeMetadataPurchaseType]
+	if purchaseType != models.StripePurchaseTypePoints {
 		srv.logger.WarnContext(ctx, "unhandled payment-mode checkout session", slog.String("session_id", session.ID), slog.String("purchase_type", purchaseType))
 		return nil
 	}
@@ -911,13 +911,13 @@ func (srv *StripeService) FulfillPointsCheckout(ctx context.Context, session *st
 		srv.logger.InfoContext(ctx, "points checkout session not paid, skipping", slog.String("session_id", session.ID), slog.String("payment_status", string(session.PaymentStatus)))
 		return nil
 	}
-	userID, err := uuid.Parse(session.Metadata[shared.StripeMetadataUserID])
+	userID, err := uuid.Parse(session.Metadata[models.StripeMetadataUserID])
 	if err != nil {
-		return apierrors.BadRequest(fmt.Sprintf("invalid user_id in session metadata: %q", session.Metadata[shared.StripeMetadataUserID]))
+		return apierrors.BadRequest(fmt.Sprintf("invalid user_id in session metadata: %q", session.Metadata[models.StripeMetadataUserID]))
 	}
-	pointsAmount, err := strconv.ParseInt(session.Metadata["points_amount"], 10, 64)
+	pointsAmount, err := strconv.ParseInt(session.Metadata[models.StripeMetadataPointsAmount], 10, 64)
 	if err != nil || pointsAmount <= 0 {
-		return apierrors.BadRequest(fmt.Sprintf("invalid points_amount in session metadata: %q", session.Metadata["points_amount"]))
+		return apierrors.BadRequest(fmt.Sprintf("invalid points_amount in session metadata: %q", session.Metadata[models.StripeMetadataPointsAmount]))
 	}
 
 	// A concurrent delivery can win the race to create the transfer or the user's

@@ -17,7 +17,7 @@ import (
 // ignored. Checkout and the admin warnings both use it.
 
 func productType(product *models.StripeProduct) (models.StripeProductType, error) {
-	switch t := models.StripeProductType(product.Metadata[models.StripeProductTypeMetadataKey]); t {
+	switch t := models.StripeProductType(product.Metadata[models.StripeMetadataType]); t {
 	case models.StripeProductTypeSubscription, models.StripeProductTypePoints:
 		return t, nil
 	case "":
@@ -45,7 +45,7 @@ func checkPriceFitsType(price *models.StripePrice, want models.StripeProductType
 }
 
 func pricePointsAmount(price *models.StripePrice) (int64, error) {
-	value := price.Metadata["points_amount"]
+	value := price.Metadata[models.StripeMetadataPointsAmount]
 	if value == "" {
 		return 0, fmt.Errorf(`price %s has no "points_amount" in its Stripe metadata`, price.ID)
 	}

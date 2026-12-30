@@ -17,7 +17,6 @@ import (
 	"github.com/stripe/stripe-go/v87/subscription"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/models"
-	"github.com/tkahng/playground/internal/shared"
 )
 
 type StripeClient struct {
@@ -235,7 +234,7 @@ func isUnknownCustomer(err error) bool {
 }
 
 // CreateCheckoutSession starts a subscription checkout. The team ID goes on the subscription,
-// and Stripe copies it to the invoices.
+// and Stripe copies it to each invoice, under parent.subscription_details.
 func (c *StripeClient) CreateCheckoutSession(ctx context.Context, customerId, teamID, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
 	lineParams := []*stripe.CheckoutSessionCreateLineItemParams{
 		{
@@ -247,7 +246,7 @@ func (c *StripeClient) CreateCheckoutSession(ctx context.Context, customerId, te
 		Address: stripe.String("auto"),
 	}
 	subscriptionParams := &stripe.CheckoutSessionCreateSubscriptionDataParams{
-		Metadata:        map[string]string{shared.StripeMetadataTeamID: teamID},
+		Metadata:        map[string]string{models.StripeMetadataTeamID: teamID},
 		TrialPeriodDays: trialDays,
 	}
 
@@ -271,9 +270,9 @@ func (c *StripeClient) CreateCheckoutSession(ctx context.Context, customerId, te
 // metadata for reports, and Stripe copies it to the charge.
 func (c *StripeClient) CreatePointsCheckoutSession(ctx context.Context, customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
 	metadata := map[string]string{
-		"purchase_type":             "points",
-		shared.StripeMetadataUserID: userID,
-		"points_amount":             fmt.Sprintf("%d", pointsAmount),
+		models.StripeMetadataPurchaseType: models.StripePurchaseTypePoints,
+		models.StripeMetadataUserID:       userID,
+		models.StripeMetadataPointsAmount: fmt.Sprintf("%d", pointsAmount),
 	}
 	sessionParams := &stripe.CheckoutSessionCreateParams{
 		Customer:                  stripe.String(customerID),
