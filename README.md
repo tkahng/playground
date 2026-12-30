@@ -17,7 +17,7 @@ The backend is Go with [huma](https://huma.rocks) and Postgres. The UI in `ui/` 
 
 You need Docker and a Stripe test account.
 
-1. Copy the settings, then fill in `JWT_SECRET` and the Stripe keys:
+1. Copy the settings, then fill in `JWT_SECRET`, `ENCRYPTION_KEY` and the Stripe keys:
 
    ```sh
    cp .env.example .env
