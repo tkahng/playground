@@ -701,7 +701,16 @@ func (srv *StripeService) UpsertSubscriptionByIds(ctx context.Context, cutomerId
 		return err
 	}
 	if customer == nil {
-		return apierrors.NotFound("customer not found")
+		// The subscriptions of a deleted team or user are kept, and Stripe can still update them.
+		kept, err := srv.adapter.Subscription().CountSubscriptions(ctx, &stores.StripeSubscriptionListFilter{
+			Ids: []string{subscriptionId},
+		})
+		if err != nil {
+			return err
+		}
+		if kept == 0 {
+			return apierrors.NotFound("customer not found")
+		}
 	}
 	sub, err := srv.client.FindSubscriptionByStripeId(subscriptionId)
 	if err != nil {

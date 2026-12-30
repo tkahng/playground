@@ -494,7 +494,7 @@ func TeamCanDelete(app core.App) HTTPMiddlewareFunc {
 				return
 			}
 			if !can {
-				appHttp.WriteErr(w, r, http.StatusConflict, "cancel the plan first", nil)
+				appHttp.WriteErr(w, r, http.StatusConflict, "the plan hasn't ended yet: cancel it and wait until it ends", nil)
 				return
 			}
 			next.ServeHTTP(w, r)

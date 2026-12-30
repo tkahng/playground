@@ -212,7 +212,7 @@ func TestApi_Payments_ExpectedFailures(t *testing.T) {
 				return testApi.TestApi.Delete(fmt.Sprintf("/teams/%s", owner.Team.ID), core.CreateTokenHeader(t, testApi.App, owner.User.Email))
 			},
 			status:  http.StatusConflict,
-			message: "cancel the plan first",
+			message: "the plan hasn't ended yet",
 		},
 	}
 	for _, tt := range tests {
