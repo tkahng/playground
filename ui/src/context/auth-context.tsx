@@ -8,6 +8,7 @@ import {
   subscribeToSession,
 } from "@/lib/session";
 import { SigninInput, SignupInput, UserInfoTokens } from "@/schema.types";
+import { useQueryClient } from "@tanstack/react-query";
 import React from "react";
 
 export interface AuthContextType {
@@ -47,6 +48,16 @@ export const AuthProvider: React.FC<{
   React.useState(loadSession);
   const user = React.useSyncExternalStore(subscribeToSession, getSession);
   React.useEffect(() => keepSessionFresh(), []);
+  const queryClient = useQueryClient();
+  // Not every query key contains the user, so the next account could get this one's data.
+  React.useEffect(() => {
+    let userId = getSession()?.user.id;
+    return subscribeToSession(() => {
+      const nextId = getSession()?.user.id;
+      if (userId && userId !== nextId) queryClient.removeQueries();
+      userId = nextId;
+    });
+  }, [queryClient]);
 
   const signUp2 = async (args: SignupInput): Promise<UserInfoTokens> => {
     const data = await signUpApi(args);

@@ -26,6 +26,8 @@ let sent: { path: string; auth: string | null; body: string }[];
 let issued: number;
 /** Stops the timers of the tabs that a test opened. */
 let stops: (() => void)[];
+/** Replaces the browser's reload. A test opens a new tab to see what a reloaded one does. */
+let reload: ReturnType<typeof vi.fn>;
 
 /** An access token with the claims that session.ts reads. Nothing checks its signature. */
 function jwt(userId: string, id: number, expires: number) {
@@ -80,6 +82,10 @@ async function openTab({ fresh = true } = {}): Promise<Session> {
   return tab;
 }
 
+/** Tells the tabs that another tab changed local storage. A null key means it was cleared. */
+const storageChanged = (key: string | null = "currentUser") =>
+  window.dispatchEvent(new StorageEvent("storage", { key }));
+
 /** Moves the clock to the moment the first access token expires, without running timers. */
 const expireToken = () =>
   vi.setSystemTime(START.getTime() + LIFETIME_S * 1000);
@@ -101,6 +107,8 @@ beforeEach(() => {
   issued = 0;
   sent = [];
   stops = [];
+  reload = vi.fn();
+  vi.stubGlobal("location", { origin: location.origin, reload });
   handlers = {
     [RENEW]: () => json(200, issue()),
     // Refuses expired tokens, as the server does.
@@ -382,8 +390,10 @@ describe("a change in another tab", () => {
     // Another tab saves new tokens. The browser then sends this event to the other tabs.
     const renewed = issue();
     save(renewed);
-    window.dispatchEvent(new StorageEvent("storage", { key: "currentUser" }));
+    storageChanged();
     expect(tab.getSession()).toEqual(renewed);
+    // It is still the same account, so the page stays as it is.
+    expect(reload).not.toHaveBeenCalled();
   });
 
   // This tab still has the old session. Its renewal must not undo what the user did elsewhere.
@@ -397,8 +407,9 @@ describe("a change in another tab", () => {
     const other = change();
     save(other);
 
-    await tab.renewSession();
+    await expect(tab.renewSession()).rejects.toThrow();
     expect(saved()).toEqual(other);
+    expect(count(RENEW)).toBe(0);
   });
 
   // The renewal was sent before the user signed out, and its answer arrives afterwards.
@@ -412,6 +423,153 @@ describe("a change in another tab", () => {
     await expect(renewal).rejects.toThrow();
     expect(tab.getSession()).toBeNull();
     expect(saved()).toBeNull();
+  });
+});
+
+// An open tab must not go on as an account that the user left in another tab. It reloads, which
+// drops everything it holds, and until then it sends nothing.
+describe("another tab leaves the account", () => {
+  it.each<[string, string | null, () => void]>([
+    ["signs out", "currentUser", () => localStorage.removeItem("currentUser")],
+    ["signs in as someone else", "currentUser", () => save(issue("user-2"))],
+    ["clears local storage", null, () => localStorage.clear()],
+  ])("reloads once when it %s", async (_, key, change) => {
+    const old = issue();
+    save(old);
+    const tab = await openTab();
+
+    // The other tab changes the account, and the new account opens a team there.
+    change();
+    localStorage.setItem("currentTeamMember", "new account's");
+    const after = { ...localStorage };
+    storageChanged(key);
+    storageChanged(key);
+    expect(reload).toHaveBeenCalledOnce();
+
+    // A page that is still open sends nothing, not even after hours with expired tokens.
+    await expect(request(tab, old.tokens.access_token)).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(sent).toHaveLength(0);
+    expect(reload).toHaveBeenCalledOnce();
+    // It also leaves alone what the other tab saved.
+    expect({ ...localStorage }).toEqual(after);
+  });
+
+  // The browser can deliver the event late, so each request checks for itself.
+  it("sends no request before the event arrives", async () => {
+    const old = issue();
+    save(old);
+    const tab = await openTab();
+    save(issue("user-2"));
+
+    await expect(request(tab, old.tokens.access_token)).rejects.toThrow();
+    expect(sent).toHaveLength(0);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  // The password form doesn't use fetchWithSession, so it needs its own check.
+  it("doesn't change the old account's password", async () => {
+    save(issue());
+    const tab = await openTab();
+    save(issue("user-2"));
+    const send = vi.fn();
+
+    await expect(tab.replaceSession(send)).rejects.toThrow();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  // The tab has a newer token than the refused request, so it would normally repeat it at once.
+  it("doesn't repeat a request that was refused meanwhile", async () => {
+    const old = issue();
+    save(old);
+    const tab = await openTab({ fresh: false });
+    expireToken();
+    tab.setSession(issue());
+    handlers[DATA] = () => {
+      save(issue("user-2"));
+      return problem(401);
+    };
+
+    expect((await request(tab, old.tokens.access_token)).status).toBe(401);
+    expect(count(DATA)).toBe(1);
+  });
+
+  it("reloads each of the other tabs once, and then stops", async () => {
+    save(issue());
+    const first = await openTab();
+    await openTab();
+    await openTab();
+
+    handlers[RENEW] = () => json(200, issue("user-2"));
+
+    // The first tab switches accounts. Only the two others reload.
+    first.setSession(issue("user-2"));
+    storageChanged();
+    expect(reload).toHaveBeenCalledTimes(2);
+
+    // The reloaded tabs start as the new account. Its renewals cause no more reloads.
+    stops.splice(1).forEach((stop) => stop());
+    const second = await openTab();
+    const third = await openTab();
+    await second.renewSession();
+    storageChanged();
+    expect(third.getSession()?.user.id).toBe("user-2");
+    expect(third.getSession()).toEqual(saved());
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  // This tab holds nothing of an old account, and a reload could lose what someone is typing.
+  it("signs a signed-out tab in without a reload", async () => {
+    const tab = await openTab();
+    expect(tab.getSession()).toBeNull();
+
+    save(issue());
+    storageChanged();
+    expect(tab.getSession()).toEqual(saved());
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  // Some browsers block local storage. Then the sign-in exists only in this tab.
+  it("isn't assumed when local storage is blocked", async () => {
+    const tab = await openTab();
+    vi.stubGlobal("localStorage", {
+      ...Object.fromEntries(
+        ["getItem", "setItem", "removeItem"].map((name) => [
+          name,
+          () => {
+            throw new Error("blocked");
+          },
+        ]),
+      ),
+      clear() {},
+    });
+    const session = issue();
+    tab.setSession(session);
+
+    expect((await request(tab, session.tokens.access_token)).status).toBe(200);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+// The team and player of an account are saved next to its sign-in.
+describe("the saved team and player", () => {
+  const keys = ["currentTeamWithMember", "currentTeamMember", "currentPlayer"];
+  const left = () => keys.filter((key) => localStorage.getItem(key));
+
+  it.each<[string, () => UserInfoTokens | null, string[]]>([
+    ["are removed when the user signs out", () => null, []],
+    ["are removed when someone else signs in", () => issue("user-2"), []],
+    ["stay when the same account gets new tokens", () => issue(), keys],
+  ])("%s", async (_, next, expected) => {
+    save(issue());
+    const tab = await openTab();
+    keys.forEach((key) => localStorage.setItem(key, "{}"));
+    localStorage.setItem("theme", "dark");
+
+    tab.setSession(next());
+    expect(left()).toEqual(expected);
+    // The theme belongs to the device, not to an account.
+    expect(localStorage.getItem("theme")).toBe("dark");
   });
 });
 
