@@ -53,11 +53,15 @@ func TestRequestLimit(t *testing.T) {
 	})
 }
 
-// getAsVisitor sends a request the way it arrives in production, and returns the status. The
+// getAsVisitor sends a GET request with sendAsVisitor.
+func getAsVisitor(testApi *apis.TestApi, path, visitor string) int {
+	return sendAsVisitor(testApi, httptest.NewRequest(http.MethodGet, path, nil), visitor)
+}
+
+// sendAsVisitor sends a request the way it arrives in production, and returns the status. The
 // connection comes from our proxy, X-Forwarded-For holds a Cloudflare address, and only
 // CF-Connecting-IP says who the visitor is.
-func getAsVisitor(testApi *apis.TestApi, path, visitor string) int {
-	r := httptest.NewRequest(http.MethodGet, path, nil)
+func sendAsVisitor(testApi *apis.TestApi, r *http.Request, visitor string) int {
 	r.RemoteAddr = "10.0.1.9:41000"
 	r.Header.Set("X-Forwarded-For", "172.70.1.2")
 	r.Header.Set("CF-Connecting-IP", visitor)
