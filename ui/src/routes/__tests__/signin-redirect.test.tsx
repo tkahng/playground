@@ -7,7 +7,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The app signs users out when their token cannot be read or refreshed.
@@ -38,11 +38,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The router of the page that was opened last. */
+let lastRouter: { state: { location: { pathname: string; search: unknown } } };
+
 async function open(path: string, target = "/signin") {
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
   });
+  lastRouter = router;
   let moves = 0;
   router.history.subscribe(() => {
     // Stops a redirect loop, which would otherwise hang the test.
@@ -60,6 +64,45 @@ async function open(path: string, target = "/signin") {
   await waitFor(() => expect(router.state.location.pathname).toBe(target));
   return router.state.location.search;
 }
+
+// Someone can return from Stripe as another account, if they switched in another tab meanwhile.
+it("lets someone switch to the account that paid", { timeout: 20_000 }, async () => {
+  localStorage.setItem("currentUser", JSON.stringify(signedInUser));
+  const page = "/payment/success?sessionId=cs_1";
+  vi.spyOn(client, "GET").mockResolvedValue({
+    error: { status: 403, detail: "refused" },
+  } as never);
+  await open(page, "/payment/success");
+
+  // The page says who is signed in, and doesn't suggest that the payment failed.
+  await screen.findByText("This payment belongs to another account");
+  expect(screen.getByText(/signed in as/)).toHaveTextContent(
+    signedInUser.user.email,
+  );
+  expect(screen.queryByText(/^Error/)).toBeNull();
+
+  // Switching signs out and asks for the other account, and then returns to this payment.
+  fireEvent.click(screen.getByRole("button", { name: "Switch account" }));
+  await waitFor(() =>
+    expect(lastRouter.state.location).toMatchObject({
+      pathname: "/signin",
+      search: { redirect_to: page },
+    }),
+  );
+  expect(localStorage.getItem("currentUser")).toBeNull();
+});
+
+it("still shows other payment errors", { timeout: 20_000 }, async () => {
+  localStorage.setItem("currentUser", JSON.stringify(signedInUser));
+  vi.spyOn(client, "GET").mockResolvedValue({
+    error: { status: 404, detail: "subscription not found" },
+  } as never);
+  await open("/payment/success?sessionId=cs_1", "/payment/success");
+
+  // The page tries three more times first, which takes seven seconds.
+  await screen.findByText("Error: subscription not found", {}, { timeout: 12_000 });
+  expect(screen.queryByText(/another account/)).toBeNull();
+});
 
 describe("redirect to sign in", { timeout: 20_000 }, () => {
   it("keeps the page a signed-out user asked for", async () => {

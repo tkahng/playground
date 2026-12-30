@@ -206,6 +206,20 @@ func TestApi_Payments_ExpectedFailures(t *testing.T) {
 			message: "checkout session not found",
 		},
 		{
+			// The payment page tells people to switch accounts only for this status.
+			name: "checkout session of another person's team",
+			send: func(t *testing.T, testApi *apis.TestApi, client *services.MockPaymentClient, owner *models.TeamInfoModel) *httptest.ResponseRecorder {
+				sub := CreateTeamSubscription(t, testApi.App, owner)
+				client.FindCheckoutSessionByStripeIdFunc = func(string) (*stripe.CheckoutSession, error) {
+					return &stripe.CheckoutSession{ID: "cs_team", Subscription: &stripe.Subscription{ID: sub.ID}}, nil
+				}
+				other := CreateTeamAndOwner(t, testApi.App)
+				return testApi.TestApi.Get("/subscriptions/checkout-session/cs_team", core.CreateTokenHeader(t, testApi.App, other.User.Email))
+			},
+			status:  http.StatusForbidden,
+			message: "you are not a member of the team",
+		},
+		{
 			name: "delete a team that has a plan",
 			send: func(t *testing.T, testApi *apis.TestApi, client *services.MockPaymentClient, owner *models.TeamInfoModel) *httptest.ResponseRecorder {
 				CreateTeamSubscription(t, testApi.App, owner)
