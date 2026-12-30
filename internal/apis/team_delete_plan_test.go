@@ -28,14 +28,13 @@ func findSubscription(t testing.TB, app *core.BaseApp, id string) *models.Stripe
 	return subs[0]
 }
 
-// An owner can delete a team whose plan has ended or never started. The subscription
+// An owner can delete a team whose plan has ended or whose first payment never came. The subscription
 // stays as billing history, and everything that reads it still works.
 func TestApi_DeleteTeam_KeepsEndedSubscription(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
 	for _, status := range []models.StripeSubscriptionStatus{
 		models.StripeSubscriptionStatusCanceled,
-		models.StripeSubscriptionStatusIncomplete,
 		models.StripeSubscriptionStatusIncompleteExpired,
 	} {
 		t.Run(string(status), func(t *testing.T) {
@@ -92,20 +91,22 @@ func TestStripeWebhook_SubscriptionOfDeletedTeam(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
-		// The team was deleted while its first payment was still open.
+		// The owner deletes the team after its plan was canceled.
 		testApi := setupWebhookTestApi(t, ctx, db)
 		app := testApi.App
 		core.CreateProductsAndPrices(t, app)
 		owner := CreateTeamAndOwner(t, app)
-		saved := CreateTeamSubscription(t, app, owner, core.SubscriptionWithStatus(models.StripeSubscriptionStatusIncomplete))
-		require.NoError(t, app.Team().DeleteTeam(ctx, owner.Team.ID, owner.User.ID))
+		saved := CreateTeamSubscription(t, app, owner, core.SubscriptionWithStatus(models.StripeSubscriptionStatusCanceled))
+		resp := testApi.TestApi.Delete("/teams/"+owner.Team.ID.String(), core.CreateTokenHeader(t, app, owner.User.Email))
+		require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
 
-		// Stripe then gives up on the payment.
+		// A late event about the canceled plan brings new details.
 		update := stubSubscription(t, testApi, saved.StripeCustomerID, saved.PriceID, "prod_pro")
-		update.Status = stripe.SubscriptionStatusIncompleteExpired
-		code := deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeCustomerSubscriptionUpdated, update))
+		update.Status = stripe.SubscriptionStatusCanceled
+		update.Metadata = map[string]string{"note": "late"}
+		code := deliverWebhook(t, testApi, stripeEvent(t, stripe.EventTypeCustomerSubscriptionDeleted, update))
 		assert.Equal(t, http.StatusNoContent, code)
-		assert.Equal(t, models.StripeSubscriptionStatusIncompleteExpired, findSubscription(t, app, saved.ID).Status)
+		assert.Equal(t, "late", findSubscription(t, app, saved.ID).Metadata["note"])
 
 		// Neither the customer nor the subscription is known.
 		update.ID = "sub_unknown"
@@ -130,6 +131,7 @@ func TestApi_DeleteTeam_RefusedUntilPlanEnds(t *testing.T) {
 		{"past_due", models.StripeSubscriptionStatusPastDue, false},
 		{"unpaid", models.StripeSubscriptionStatusUnpaid, false},
 		{"paused", models.StripeSubscriptionStatusPaused, false},
+		{"incomplete, first payment still open", models.StripeSubscriptionStatusIncomplete, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -143,7 +145,7 @@ func TestApi_DeleteTeam_RefusedUntilPlanEnds(t *testing.T) {
 				// The owner is refused with a reason.
 				resp := testApi.TestApi.Delete("/teams/"+owner.Team.ID.String(), core.CreateTokenHeader(t, app, owner.User.Email))
 				assert.Equal(t, http.StatusConflict, resp.Code, resp.Body.String())
-				assert.Contains(t, resp.Body.String(), "the plan hasn't ended yet")
+				assert.Contains(t, resp.Body.String(), "The plan hasn't ended yet")
 
 				// The team is still there.
 				team, err := app.Adapter().TeamGroup().FindTeamByID(ctx, owner.Team.ID)
@@ -155,12 +157,12 @@ func TestApi_DeleteTeam_RefusedUntilPlanEnds(t *testing.T) {
 }
 
 // Personal plans are no longer sold, but an ended one from before must not stop someone
-// from deleting their account.
+// from deleting their account. One whose first payment is still open does.
 func TestApi_DeleteAccount_KeepsEndedPersonalSubscription(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
-		// A user with a personal subscription that has ended.
+		// A user with a personal subscription that waits for its first payment.
 		testApi := apis.SetupApi(t, ctx, db)
 		app := testApi.App
 		core.CreateProductsAndPrices(t, app)
@@ -168,13 +170,20 @@ func TestApi_DeleteAccount_KeepsEndedPersonalSubscription(t *testing.T) {
 		customer, err := app.Adapter().Customer().FindCustomer(ctx, &stores.StripeCustomerFilter{UserIds: []uuid.UUID{user.ID}})
 		require.NoError(t, err)
 		require.NotNil(t, customer)
-		core.CreateStripeSubscriptionWithOptions(t, app, customer.ID,
+		sub := core.CreateStripeSubscriptionWithOptions(t, app, customer.ID,
 			core.SubscriptionWithID("sub_personal"), core.SubscriptionWithItemID("item_1"),
 			core.SubscriptionWithPriceID("price_pro_month_usd_5000"),
-			core.SubscriptionWithStatus(models.StripeSubscriptionStatusCanceled))
+			core.SubscriptionWithStatus(models.StripeSubscriptionStatusIncomplete))
 
-		// They delete their account, and the subscription is kept.
+		// Stripe could still bill it, so they can't delete their account yet.
 		resp := testApi.TestApi.Delete("/auth/me", core.CreateTokenHeader(t, app, user.Email))
+		require.Equal(t, http.StatusBadRequest, resp.Code, resp.Body.String())
+		assert.Contains(t, resp.Body.String(), "whose plan hasn't ended yet")
+
+		// Stripe gives up on the payment. Now they can, and the subscription is kept.
+		sub.Status = models.StripeSubscriptionStatusIncompleteExpired
+		require.NoError(t, app.Adapter().Subscription().UpsertSubscription(ctx, sub))
+		resp = testApi.TestApi.Delete("/auth/me", core.CreateTokenHeader(t, app, user.Email))
 		require.Equal(t, http.StatusNoContent, resp.Code, resp.Body.String())
 		assert.Equal(t, customer.ID, findSubscription(t, app, "sub_personal").StripeCustomerID)
 	})

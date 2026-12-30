@@ -303,7 +303,7 @@ var StripeSubscriptionAccessStatuses = []StripeSubscriptionStatus{
 }
 
 // StripeSubscriptionUnendedStatuses could still be billed or recovered. They block a
-// second checkout and deleting the customer's team or user.
+// second checkout.
 var StripeSubscriptionUnendedStatuses = []StripeSubscriptionStatus{
 	StripeSubscriptionStatusTrialing,
 	StripeSubscriptionStatusActive,
@@ -311,6 +311,14 @@ var StripeSubscriptionUnendedStatuses = []StripeSubscriptionStatus{
 	StripeSubscriptionStatusUnpaid,
 	StripeSubscriptionStatusPaused,
 }
+
+// StripeSubscriptionBlocksDeletionStatuses block deleting the customer's team or user,
+// because Stripe could bill them afterwards. An incomplete subscription is included: its
+// first payment can still succeed. It doesn't block a new checkout.
+var StripeSubscriptionBlocksDeletionStatuses = append(
+	[]StripeSubscriptionStatus{StripeSubscriptionStatusIncomplete},
+	StripeSubscriptionUnendedStatuses...,
+)
 
 func (s StripeSubscriptionStatus) String() string {
 	return string(s)

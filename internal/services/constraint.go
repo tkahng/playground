@@ -59,37 +59,34 @@ func (c *ConstraintCheckerService) EmailMustBeVerified(ctx context.Context, emai
 
 // TeamCannotHaveValidSubscription implements ConstraintChecker.
 func (c *ConstraintCheckerService) TeamCannotHaveValidSubscription(ctx context.Context, teamId uuid.UUID) (bool, error) {
-	has, err := c.hasUnendedSubscription(ctx, &stores.StripeCustomerFilter{TeamIds: []uuid.UUID{teamId}})
+	has, err := c.hasSubscriptionBlockingDeletion(ctx, &stores.StripeSubscriptionListFilter{TeamIDs: []uuid.UUID{teamId}})
 	if err != nil {
 		return false, err
 	}
 	if has {
-		return false, apierrors.BadRequest("Cannot perform this action on a team with a valid subscription")
+		return false, apierrors.BadRequest("Cannot perform this action on a team whose plan hasn't ended yet")
 	}
 	return true, nil
 }
 
 // CannotHaveValidUserSubscription implements ConstraintChecker.
 func (c *ConstraintCheckerService) CannotHaveValidUserSubscription(ctx context.Context, userId uuid.UUID) (bool, error) {
-	has, err := c.hasUnendedSubscription(ctx, &stores.StripeCustomerFilter{UserIds: []uuid.UUID{userId}})
+	has, err := c.hasSubscriptionBlockingDeletion(ctx, &stores.StripeSubscriptionListFilter{UserIDs: []uuid.UUID{userId}})
 	if err != nil {
 		return false, err
 	}
 	if has {
-		return false, apierrors.BadRequest("Cannot perform this action on a user with a valid subscription")
+		return false, apierrors.BadRequest("Cannot perform this action on a user whose plan hasn't ended yet")
 	}
 	return true, nil
 }
 
-// hasUnendedSubscription includes subscriptions without access, because Stripe could
-// keep billing them after the team or user is gone.
-func (c *ConstraintCheckerService) hasUnendedSubscription(ctx context.Context, filter *stores.StripeCustomerFilter) (bool, error) {
-	customer, err := c.adapter.Customer().FindCustomer(ctx, filter)
-	if err != nil || customer == nil {
-		return false, err
-	}
-	subscription, err := c.adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, customer.ID)
-	return subscription != nil, err
+// hasSubscriptionBlockingDeletion includes subscriptions without access, because Stripe
+// could bill them after the team or user is gone.
+func (c *ConstraintCheckerService) hasSubscriptionBlockingDeletion(ctx context.Context, filter *stores.StripeSubscriptionListFilter) (bool, error) {
+	filter.Status = models.StripeSubscriptionBlocksDeletionStatuses
+	count, err := c.adapter.Subscription().CountSubscriptions(ctx, filter)
+	return count > 0, err
 }
 
 // CannotBeAdminOrBasicName implements ConstraintChecker.

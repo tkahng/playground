@@ -83,7 +83,7 @@ func TestConstraintCheckerService_CannotHaveValidSubscription(t *testing.T) {
 				if (err != nil) != tt.wantErr {
 					t.Errorf("ConstraintCheckerService.CannotHaveValidSubscription() error = %v, wantErr %v", err, tt.wantErr)
 				}
-				if tt.wantErr && err != nil && err.Error() != "Cannot perform this action on a user with a valid subscription" {
+				if tt.wantErr && err != nil && err.Error() != "Cannot perform this action on a user whose plan hasn't ended yet" {
 					t.Errorf("unexpected error message: %v", err.Error())
 				}
 				if tt.wantErr && ok {
