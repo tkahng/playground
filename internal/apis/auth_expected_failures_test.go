@@ -71,6 +71,14 @@ func TestApi_Auth_ExpectedFailures(t *testing.T) {
 			message: "token not found",
 		},
 		{
+			name: "verify an email with an unknown token",
+			send: func(t *testing.T, testApi *apis.TestApi) *httptest.ResponseRecorder {
+				return testApi.TestApi.Post("/auth/confirm-verification", apis.EmailVerificationPostInput{Token: "unknown"})
+			},
+			status:  http.StatusNotFound,
+			message: "token not found",
+		},
+		{
 			name: "change password without signing in",
 			send: func(t *testing.T, testApi *apis.TestApi) *httptest.ResponseRecorder {
 				return testApi.TestApi.Post("/auth/password-reset",

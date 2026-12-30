@@ -15,9 +15,8 @@ import (
 
 type TokenService interface {
 	GenerateToken(ctx context.Context, options *GenerateTokenOptions) (string, error)
-	// ValidateToken uses the token, tokenType and the current time to validate the token.
-	// If the token is valid, it delete the token, and return the email asscoiated with the token.
-	// If the token is not valid, it will return an error.
+	// ValidateToken uses up a valid token and returns the email it belongs to. Any other
+	// token returns ErrTokenNotFound.
 	ValidateToken(ctx context.Context, options *ValidateTokenOptions) (string, error)
 	CheckToken(ctx context.Context, token string, tokenType models.TokenTypes) error
 }
@@ -29,14 +28,8 @@ type TokenServiceImpl struct {
 
 // CheckToken implements TokenService.
 func (t *TokenServiceImpl) CheckToken(ctx context.Context, token string, tokenType models.TokenTypes) error {
-	dbtoken, err := t.store.GetTokenByValueTypeExpires(ctx, token, tokenType, time.Now())
-	if err != nil {
-		return err
-	}
-	if dbtoken == nil {
-		return fmt.Errorf("token not found")
-	}
-	return nil
+	_, err := t.store.GetTokenByValueTypeExpires(ctx, token, tokenType, time.Now())
+	return err
 }
 
 type ValidateTokenOptions struct {
@@ -46,9 +39,7 @@ type ValidateTokenOptions struct {
 	Type  models.TokenTypes
 }
 
-// ValidateToken uses the token, tokenType and the current time to validate the token.
-// If the token is valid, it delete the token, and return the email asscoiated with the token.
-// If the token is not valid, it will return an error.
+// ValidateToken implements TokenService.
 func (t *TokenServiceImpl) ValidateToken(ctx context.Context, options *ValidateTokenOptions) (string, error) {
 	var tokenToValidate string
 	if options.Otp != "" && options.Email != "" {
@@ -59,14 +50,7 @@ func (t *TokenServiceImpl) ValidateToken(ctx context.Context, options *ValidateT
 	if tokenToValidate == "" {
 		return "", apierrors.BadRequest("token to validate is empty")
 	}
-	dbtoken, err := t.store.GetTokenByValueTypeExpires(ctx, tokenToValidate, options.Type, time.Now())
-	if err != nil {
-		return "", err
-	}
-	if dbtoken == nil {
-		return "", nil
-	}
-	err = t.store.DeleteToken(ctx, tokenToValidate)
+	dbtoken, err := t.store.UseToken(ctx, tokenToValidate, options.Type)
 	if err != nil {
 		return "", err
 	}

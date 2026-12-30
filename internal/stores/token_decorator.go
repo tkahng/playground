@@ -11,8 +11,6 @@ import (
 
 type TokenStoreDecorator struct {
 	Delegate                *DbTokenStore
-	DeleteTokenFunc         func(ctx context.Context, token string) error
-	GetTokenFunc            func(ctx context.Context, token string) (*models.Token, error)
 	GetTokenByValueTypeFunc func(ctx context.Context, value string, tokenType models.TokenTypes) (*models.Token, error)
 	SaveTokenFunc           func(ctx context.Context, token *CreateTokenDTO) error
 	VerifyTokenStorageFunc  func(ctx context.Context, token string) error
@@ -36,8 +34,6 @@ func NewTokenStoreDecorator(db database.Dbx) *TokenStoreDecorator {
 
 func (t *TokenStoreDecorator) Cleanup() {
 	t.WithTxFunc = nil
-	t.DeleteTokenFunc = nil
-	t.GetTokenFunc = nil
 	t.SaveTokenFunc = nil
 	t.VerifyTokenStorageFunc = nil
 }
@@ -51,12 +47,9 @@ func (t *TokenStoreDecorator) WithTx(dbx database.Dbx) *TokenStoreDecorator {
 	}
 }
 
-// DeleteToken implements DbTokenStoreInterface.
-func (t *TokenStoreDecorator) DeleteToken(ctx context.Context, token string) error {
-	if t.DeleteTokenFunc != nil {
-		return t.DeleteTokenFunc(ctx, token)
-	}
-	return t.Delegate.DeleteToken(ctx, token)
+// UseToken implements DbTokenStoreInterface.
+func (t *TokenStoreDecorator) UseToken(ctx context.Context, value string, tokenType models.TokenTypes) (*models.Token, error) {
+	return t.Delegate.UseToken(ctx, value, tokenType)
 }
 
 // ExpireTokenBy implements DbTokenStoreInterface.
@@ -72,14 +65,6 @@ func (t *TokenStoreDecorator) DeleteRefreshTokens(ctx context.Context, userID uu
 // DeletePasswordResetTokens implements DbTokenStoreInterface.
 func (t *TokenStoreDecorator) DeletePasswordResetTokens(ctx context.Context, email string) error {
 	return t.Delegate.DeletePasswordResetTokens(ctx, email)
-}
-
-// GetToken implements DbTokenStoreInterface.
-func (t *TokenStoreDecorator) GetToken(ctx context.Context, token string) (*models.Token, error) {
-	if t.GetTokenFunc != nil {
-		return t.GetTokenFunc(ctx, token)
-	}
-	return t.Delegate.GetToken(ctx, token)
 }
 
 // SaveToken implements DbTokenStoreInterface.
