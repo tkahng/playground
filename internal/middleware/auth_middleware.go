@@ -19,20 +19,13 @@ import (
 
 type OperationSecurity = []map[string][]string
 
-func TokenFromHeader(r *http.Request, w http.ResponseWriter) string {
+// TokenFromHeader returns the access token. It is accepted only in the Authorization header.
+func TokenFromHeader(r *http.Request) string {
 	bearer := r.Header.Get("Authorization")
 	if len(bearer) > 7 && strings.ToUpper(bearer[0:6]) == "BEARER" {
 		return bearer[7:]
 	}
 	return ""
-}
-func TokenFromQuery(r *http.Request, w http.ResponseWriter) string {
-	return appHttp.GetQuery(r, "access_token")
-}
-
-var httpTokenFuncs = []func(r *http.Request, w http.ResponseWriter) string{
-	TokenFromHeader,
-	TokenFromQuery,
 }
 
 type HTTPMiddlewareFunc func(next http.Handler) http.Handler
@@ -81,13 +74,7 @@ func AuthMiddleware(app core.App) HTTPMiddlewareFunc {
 				next.ServeHTTP(w, r)
 				return
 			}
-			var token string
-			for _, f := range httpTokenFuncs {
-				token = f(r, w)
-				if len(token) > 0 {
-					break
-				}
-			}
+			token := TokenFromHeader(r)
 			if len(token) == 0 {
 				slog.DebugContext(ctx, "access token not found")
 				next.ServeHTTP(w, r)
