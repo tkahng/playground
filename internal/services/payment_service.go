@@ -74,10 +74,10 @@ type PaymentService interface {
 type PaymentClient interface {
 	Config() *conf.StripeConfig
 	CreateBillingPortalSession(customerId string, configurationId string, retunrUrl string) (*stripe.BillingPortalSession, error)
-	CreateCheckoutSession(customerId string, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error)
+	CreateCheckoutSession(ctx context.Context, customerId, teamID, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error)
 	// CreatePointsCheckoutSession creates a one-time payment checkout session for purchasing points.
 	// userID and pointsAmount are stored as session metadata for fulfillment in the webhook.
-	CreatePointsCheckoutSession(customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error)
+	CreatePointsCheckoutSession(ctx context.Context, customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error)
 	CreateCustomer(email string, name *string, metadata *map[string]string) (*stripe.Customer, error)
 	CreatePortalConfiguration(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error)
 	FindAllPrices() ([]*stripe.Price, error)
@@ -87,6 +87,8 @@ type PaymentClient interface {
 	FindPriceByStripeId(stripeId string) (*stripe.Price, error)
 	FindProductByStripeId(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error)
+	ExpireOpenCheckoutSessions(ctx context.Context, customerId string) error
+	ListSubscriptions(ctx context.Context, customerId string) ([]*stripe.Subscription, error)
 	UpdateCustomer(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
 	UpdateItemQuantity(ctx context.Context, itemId string, count int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error)
 }
@@ -223,8 +225,8 @@ func (srv *StripeService) CreateTeamCustomer(ctx context.Context, team *models.T
 		return nil, apierrors.Conflict("customer already exists in db for team")
 	}
 	customer, err := srv.client.CreateCustomer(user.Email, &team.Name, &map[string]string{
-		"team_id":       team.ID.String(),
-		"customer_type": string(models.StripeCustomerTypeTeam),
+		shared.StripeMetadataTeamID: team.ID.String(),
+		"customer_type":             string(models.StripeCustomerTypeTeam),
 	})
 	if err != nil {
 		return nil, err
@@ -252,8 +254,8 @@ func (srv *StripeService) CreateUserCustomer(ctx context.Context, user *models.U
 		return nil, apierrors.Conflict("customer already exists in db for user")
 	}
 	customer, err := srv.client.CreateCustomer(user.Email, user.Name, &map[string]string{
-		"user_id":       user.ID.String(),
-		"customer_type": string(models.StripeCustomerTypeUser),
+		shared.StripeMetadataUserID: user.ID.String(),
+		"customer_type":             string(models.StripeCustomerTypeUser),
 	})
 	if err != nil {
 		return nil, err
@@ -700,24 +702,20 @@ func (srv *StripeService) UpsertSubscriptionByIds(ctx context.Context, cutomerId
 	if err != nil {
 		return err
 	}
-	if customer == nil {
-		// The subscriptions of a deleted team or user are kept, and Stripe can still update them.
-		kept, err := srv.adapter.Subscription().CountSubscriptions(ctx, &stores.StripeSubscriptionListFilter{
-			Ids: []string{subscriptionId},
-		})
-		if err != nil {
-			return err
-		}
-		if kept == 0 {
-			return apierrors.NotFound("customer not found")
-		}
-	}
 	sub, err := srv.client.FindSubscriptionByStripeId(subscriptionId)
 	if err != nil {
 		return err
 	}
 	if sub == nil {
 		return errors.New("subscription not found")
+	}
+	if customer == nil {
+		// Teams and users are only deleted after their plan ended. A running subscription without
+		// a customer is a fault, so Stripe should send the event again.
+		if subscriptionHasEnded(sub) {
+			return nil
+		}
+		return apierrors.NotFound("customer not found")
 	}
 	err = srv.UpsertSubscriptionFromStripe(ctx, sub)
 	if err != nil {
@@ -727,14 +725,26 @@ func (srv *StripeService) UpsertSubscriptionByIds(ctx context.Context, cutomerId
 }
 
 func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCustomerId string, priceId string) (string, error) {
-	customer, err := srv.adapter.Customer().FindCustomer(ctx, &stores.StripeCustomerFilter{
+	var url string
+	err := srv.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		var err error
+		url, err = srv.createCheckoutSession(txCtx, stripeCustomerId, priceId)
+		return err
+	})
+	return url, err
+}
+
+func (srv *StripeService) createCheckoutSession(ctx context.Context, stripeCustomerId string, priceId string) (string, error) {
+	// Deleting the team takes the same lock and then closes its checkouts. Keep the lock until
+	// Stripe has returned this one, or the deletion could miss it.
+	customer, err := srv.adapter.Customer().FindCustomerForUpdate(ctx, &stores.StripeCustomerFilter{
 		Ids: []string{stripeCustomerId},
 	})
 	if err != nil {
 		return "", err
 	}
 	if customer == nil {
-		return "", errors.New("customer not found")
+		return "", apierrors.NotFound("customer not found")
 	}
 	if customer.TeamID == nil {
 		return "", apierrors.BadRequest("Plans are only available to teams.")
@@ -765,7 +775,7 @@ func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCusto
 	if err != nil {
 		return "", err
 	}
-	sesh, err := srv.client.CreateCheckoutSession(stripeCustomerId, price.ID, count, trialDays)
+	sesh, err := srv.client.CreateCheckoutSession(ctx, stripeCustomerId, customer.TeamID.String(), price.ID, count, trialDays)
 	if err != nil {
 		return "", err
 	}
@@ -856,11 +866,27 @@ func (srv *StripeService) CreatePointsCheckoutSession(ctx context.Context, userI
 	if err != nil {
 		return "", err
 	}
-	sesh, err := srv.client.CreatePointsCheckoutSession(stripeCustomerID, userID.String(), pointsAmount, priceID)
-	if err != nil {
-		return "", err
-	}
-	return sesh.URL, nil
+	var url string
+	err = srv.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// Deleting the user takes the same lock and then closes their checkouts. Keep the lock
+		// until Stripe has returned this one, or the deletion could miss it.
+		customer, err := srv.adapter.Customer().FindCustomerForUpdate(txCtx, &stores.StripeCustomerFilter{
+			Ids: []string{stripeCustomerID},
+		})
+		if err != nil {
+			return err
+		}
+		if customer == nil {
+			return apierrors.NotFound("customer not found")
+		}
+		sesh, err := srv.client.CreatePointsCheckoutSession(txCtx, customer.ID, userID.String(), pointsAmount, priceID)
+		if err != nil {
+			return err
+		}
+		url = sesh.URL
+		return nil
+	})
+	return url, err
 }
 
 // maxFulfillAttempts limits how often points fulfillment is retried after losing a
@@ -885,9 +911,9 @@ func (srv *StripeService) FulfillPointsCheckout(ctx context.Context, session *st
 		srv.logger.InfoContext(ctx, "points checkout session not paid, skipping", slog.String("session_id", session.ID), slog.String("payment_status", string(session.PaymentStatus)))
 		return nil
 	}
-	userID, err := uuid.Parse(session.Metadata["user_id"])
+	userID, err := uuid.Parse(session.Metadata[shared.StripeMetadataUserID])
 	if err != nil {
-		return apierrors.BadRequest(fmt.Sprintf("invalid user_id in session metadata: %q", session.Metadata["user_id"]))
+		return apierrors.BadRequest(fmt.Sprintf("invalid user_id in session metadata: %q", session.Metadata[shared.StripeMetadataUserID]))
 	}
 	pointsAmount, err := strconv.ParseInt(session.Metadata["points_amount"], 10, 64)
 	if err != nil || pointsAmount <= 0 {

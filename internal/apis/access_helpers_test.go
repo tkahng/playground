@@ -109,7 +109,7 @@ func (env *accessEnv) fakePayments(t testing.TB) {
 	client.ConfigFunc = func() *conf.StripeConfig {
 		return &conf.StripeConfig{StripeAppUrl: "http://localhost"}
 	}
-	client.CreateCheckoutSessionFunc = func(string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+	client.CreateCheckoutSessionFunc = func(context.Context, string, string, string, int64, *int64) (*stripe.CheckoutSession, error) {
 		return &stripe.CheckoutSession{URL: "https://checkout.example/session"}, nil
 	}
 	client.CreatePortalConfigurationFunc = func(...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error) {

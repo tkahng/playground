@@ -340,7 +340,7 @@ func (api *Api) DeleteTeamBind(humaApi huma.API) {
 			if info == nil {
 				return nil, huma.Error401Unauthorized("unauthorized")
 			}
-			err := api.App().Team().DeleteTeam(ctx, info.Team.ID, info.User.ID)
+			err := api.App().Deletion().DeleteTeam(ctx, info.Team.ID)
 			if err != nil {
 				return nil, err
 			}

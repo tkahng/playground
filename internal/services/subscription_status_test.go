@@ -61,7 +61,7 @@ func TestSubscriptionStatusRules(t *testing.T) {
 					StripeProductID: services.ProProduct.ID, DailyAiTokens: proLimit,
 				}))
 				checkouts := 0
-				client.CreateCheckoutSessionFunc = func(string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+				client.CreateCheckoutSessionFunc = func(context.Context, string, string, string, int64, *int64) (*stripe.CheckoutSession, error) {
 					checkouts++
 					return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
 				}

@@ -131,7 +131,7 @@ func TestDeleteUser_EndsSessions(t *testing.T) {
 		user := core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail(firstEmail))
 		header, session := core.CreateAccessHeaderAndRefreshToken(t, testApi.App, firstEmail)
 
-		require.NoError(t, testApi.App.User().DeleteUser(ctx, user.User.ID))
+		require.NoError(t, testApi.App.Deletion().DeleteUser(ctx, user.User.ID))
 		core.CreateUserWithOptions(t, testApi.App, core.UserWithEmail(firstEmail))
 
 		assert.Equal(t, http.StatusUnauthorized, postRefreshToken(testApi, session).Code)

@@ -281,7 +281,7 @@ func TestLedgerApi_CreatePointsCheckout_Authorized_ReturnsURL(t *testing.T) {
 
 				// Configure the mock Stripe client to return a fake checkout URL.
 				mockClient := core.ExtractTestPaymentClient(t, app)
-				mockClient.CreatePointsCheckoutSessionFunc = func(customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
+				mockClient.CreatePointsCheckoutSessionFunc = func(_ context.Context, customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
 					return &stripe.CheckoutSession{URL: "https://checkout.stripe.com/pay/cs_test_mock"}, nil
 				}
 

@@ -142,8 +142,8 @@ type MockPaymentClient struct {
 	Customers                            []*stripe.Customer
 	ConfigFunc                           func() *conf.StripeConfig
 	CreateBillingPortalSessionFunc       func(customerId string, configurationId string, retunrUrl string) (*stripe.BillingPortalSession, error)
-	CreateCheckoutSessionFunc            func(customerId string, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error)
-	CreatePointsCheckoutSessionFunc      func(customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error)
+	CreateCheckoutSessionFunc            func(ctx context.Context, customerId, teamID, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error)
+	CreatePointsCheckoutSessionFunc      func(ctx context.Context, customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error)
 	CreateCustomerFunc                   func(email string, name *string, metadata *map[string]string) (*stripe.Customer, error)
 	CreatePortalConfigurationFunc        func(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error)
 	FindAllPricesFunc                    func() ([]*stripe.Price, error)
@@ -153,6 +153,8 @@ type MockPaymentClient struct {
 	FindPriceByStripeIdFunc              func(stripeId string) (*stripe.Price, error)
 	FindProductByStripeIdFunc            func(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeIdFunc       func(stripeId string) (*stripe.Subscription, error)
+	ExpireOpenCheckoutSessionsFunc       func(ctx context.Context, customerId string) error
+	ListSubscriptionsFunc                func(ctx context.Context, customerId string) ([]*stripe.Subscription, error)
 	UpdateCustomerFunc                   func(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
 	UpdateItemQuantityFunc               func(ctx context.Context, itemId string, count int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error)
 }
@@ -198,17 +200,17 @@ func (t *MockPaymentClient) CreateBillingPortalSession(customerId string, config
 }
 
 // CreateCheckoutSession implements PaymentClient.
-func (t *MockPaymentClient) CreateCheckoutSession(customerId string, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
+func (t *MockPaymentClient) CreateCheckoutSession(ctx context.Context, customerId, teamID, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
 	if t.CreateCheckoutSessionFunc != nil {
-		return t.CreateCheckoutSessionFunc(customerId, priceId, quantity, trialDays)
+		return t.CreateCheckoutSessionFunc(ctx, customerId, teamID, priceId, quantity, trialDays)
 	}
 	return nil, mockPaymentErr
 }
 
 // CreatePointsCheckoutSession implements PaymentClient.
-func (t *MockPaymentClient) CreatePointsCheckoutSession(customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
+func (t *MockPaymentClient) CreatePointsCheckoutSession(ctx context.Context, customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
 	if t.CreatePointsCheckoutSessionFunc != nil {
-		return t.CreatePointsCheckoutSessionFunc(customerID, userID, pointsAmount, priceID)
+		return t.CreatePointsCheckoutSessionFunc(ctx, customerID, userID, pointsAmount, priceID)
 	}
 	return nil, mockPaymentErr
 }
@@ -305,6 +307,22 @@ func (t *MockPaymentClient) FindSubscriptionByStripeId(stripeId string) (*stripe
 		return t.FindSubscriptionByStripeIdFunc(stripeId)
 	}
 	return nil, mockPaymentErr
+}
+
+// ExpireOpenCheckoutSessions implements PaymentClient. By default there are none.
+func (t *MockPaymentClient) ExpireOpenCheckoutSessions(ctx context.Context, customerId string) error {
+	if t.ExpireOpenCheckoutSessionsFunc != nil {
+		return t.ExpireOpenCheckoutSessionsFunc(ctx, customerId)
+	}
+	return nil
+}
+
+// ListSubscriptions implements PaymentClient. By default there are none.
+func (t *MockPaymentClient) ListSubscriptions(ctx context.Context, customerId string) ([]*stripe.Subscription, error) {
+	if t.ListSubscriptionsFunc != nil {
+		return t.ListSubscriptionsFunc(ctx, customerId)
+	}
+	return nil, nil
 }
 
 // UpdateCustomer implements PaymentClient.

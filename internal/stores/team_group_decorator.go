@@ -110,6 +110,14 @@ func (t *TeamGroupStoreDecorator) FindTeamByID(ctx context.Context, teamId uuid.
 	return t.Delegate.FindTeamByID(ctx, teamId)
 }
 
+// FindTeamByIDForUpdate implements DbTeamGroupStoreInterface.
+func (t *TeamGroupStoreDecorator) FindTeamByIDForUpdate(ctx context.Context, teamId uuid.UUID) (*models.Team, error) {
+	if t.Delegate == nil {
+		return nil, ErrDelegateNil
+	}
+	return t.Delegate.FindTeamByIDForUpdate(ctx, teamId)
+}
+
 // FindTeamBySlug implements DbTeamGroupStoreInterface.
 func (t *TeamGroupStoreDecorator) FindTeamBySlug(ctx context.Context, slug string) (*models.Team, error) {
 	if t.FindTeamBySlugFunc != nil {

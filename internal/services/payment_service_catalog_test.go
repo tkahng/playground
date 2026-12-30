@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	stripe "github.com/stripe/stripe-go/v87"
@@ -61,7 +60,7 @@ func TestStripeService_CreateCheckoutSession_ChecksPriceAgainstProduct(t *testin
 				require.NoError(t, adapter.Product().UpsertProduct(ctx, tt.product))
 				require.NoError(t, adapter.Price().UpsertPrice(ctx, tt.price))
 				calls := 0
-				client.CreateCheckoutSessionFunc = func(string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+				client.CreateCheckoutSessionFunc = func(context.Context, string, string, string, int64, *int64) (*stripe.CheckoutSession, error) {
 					calls++
 					return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
 				}
@@ -113,12 +112,15 @@ func TestStripeService_CreatePointsCheckoutSession_ChecksPriceAgainstProduct(t *
 				require.NoError(t, adapter.Product().UpsertProduct(ctx, tt.product))
 				require.NoError(t, adapter.Price().UpsertPrice(ctx, tt.price))
 				var granted int64
-				client.CreatePointsCheckoutSessionFunc = func(_, _ string, pointsAmount int64, _ string) (*stripe.CheckoutSession, error) {
+				client.CreatePointsCheckoutSessionFunc = func(_ context.Context, _, _ string, pointsAmount int64, _ string) (*stripe.CheckoutSession, error) {
 					granted = pointsAmount
 					return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
 				}
 
-				_, err := service.CreatePointsCheckoutSession(ctx, uuid.New(), "cus_test", tt.price.ID)
+				user := stores.CreateUserWithOptions(t, adapter).User
+				customer, err := service.FindOrCreateUserCustomer(ctx, &user)
+				require.NoError(t, err)
+				_, err = service.CreatePointsCheckoutSession(ctx, user.ID, customer.ID, tt.price.ID)
 
 				if tt.wantErr == "" {
 					assert.NoError(t, err)

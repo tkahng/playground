@@ -55,7 +55,7 @@ func TestApi_TeamCheckoutSession_RequiresBillingAccess(t *testing.T) {
 				client := core.ExtractTestPaymentClient(t, testApi.App)
 				core.CreateProductsAndPrices(t, testApi.App)
 				calls := 0
-				client.CreateCheckoutSessionFunc = func(customerId string, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
+				client.CreateCheckoutSessionFunc = func(_ context.Context, customerId, _, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
 					calls++
 					return &stripe.CheckoutSession{URL: "https://checkout.example/session"}, nil
 				}

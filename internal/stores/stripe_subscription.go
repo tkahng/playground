@@ -285,6 +285,13 @@ func (s *DbSubscriptionStore) CountSubscriptions(ctx context.Context, filter *St
 	return data, nil
 }
 
+func (s *DbSubscriptionStore) DeleteSubscriptionsByCustomerId(ctx context.Context, customerId string) error {
+	_, err := repository.StripeSubscription.Delete(ctx, s.db, &map[string]any{
+		models.StripeSubscriptionTable.StripeCustomerID: map[string]any{"_eq": customerId},
+	})
+	return err
+}
+
 func SelectStripeSubscriptionColumns(qs squirrel.SelectBuilder, prefix string) squirrel.SelectBuilder {
 	qs = qs.
 		Column(models.StripeSubscriptionTablePrefix.ID + " AS " + utils.Quote(utils.WithPrefix(prefix, models.StripeSubscriptionTable.ID))).
@@ -323,4 +330,5 @@ type DbSubscriptionStoreInterface interface {
 	IsFirstSubscription(ctx context.Context, customerID string) (bool, error)
 	ListSubscriptions(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error)
 	CountSubscriptions(ctx context.Context, filter *StripeSubscriptionListFilter) (int64, error)
+	DeleteSubscriptionsByCustomerId(ctx context.Context, customerId string) error
 }
