@@ -1,3 +1,4 @@
+import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useNullableLocalStorage } from "@/hooks/use-local-storage";
 import { Player } from "@/schema.types";
 import { createContext } from "react";
@@ -15,6 +16,7 @@ export const PlayerContext = createContext<PlayerContextType>({
 });
 
 export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
+  const { user } = useAuthProvider();
   const [player, setPlayer] = useNullableLocalStorage<Player>(
     "currentPlayer",
     null
@@ -23,10 +25,12 @@ export const PlayerProvider = ({ children }: { children: React.ReactNode }) => {
   const setPlayerFunc = (player: Player | null) => {
     setPlayer(player);
   };
+  // The saved player can still be the previous account's.
+  const isOwn = !!user && player?.user_id === user.user.id;
   return (
     <PlayerContext.Provider
       value={{
-        player,
+        player: isOwn ? player : null,
         setPlayer: setPlayerFunc,
       }}
     >

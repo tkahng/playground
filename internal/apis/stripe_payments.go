@@ -121,7 +121,7 @@ func (a *Api) bindStripeCheckoutSessionGet(api huma.API) {
 			Summary:     "get checkout session",
 			Description: "get checkout session",
 			Tags:        []string{"Subscriptions", "Checkout Session"},
-			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest},
+			Errors:      []int{http.StatusInternalServerError, http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound},
 			Security: []map[string][]string{{
 				shared.BearerAuthSecurityKey: {},
 			}},
@@ -158,7 +158,7 @@ func (api *Api) StripeCheckoutSessionGet(ctx context.Context, input *StripeCheck
 				return nil, err
 			}
 			if teamInfo == nil {
-				return nil, huma.Error404NotFound("you are not a member of the team this checkout session is for")
+				return nil, huma.Error403Forbidden("you are not a member of the team this checkout session is for")
 			}
 			cs.StripeCustomer.Team = &teamInfo.Team
 		}
