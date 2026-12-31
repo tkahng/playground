@@ -297,13 +297,9 @@ func (a *AuthServiceImpl) VerifyStateToken(ctx context.Context, token string) (*
 	if err != nil {
 		return nil, fmt.Errorf("error verifying state token: %w", err)
 	}
-	_, err = a.adapter.Token().GetToken(ctx, claims.Token)
+	_, err = a.adapter.Token().UseToken(ctx, claims.Token, models.TokenTypesStateToken)
 	if err != nil {
 		return nil, err
-	}
-	err = a.adapter.Token().DeleteToken(ctx, claims.Token)
-	if err != nil {
-		return nil, fmt.Errorf("error deleting token: %w", err)
 	}
 	return &claims, nil
 }

@@ -2,10 +2,12 @@ package stores
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
@@ -23,10 +25,11 @@ type CreateTokenDTO struct {
 }
 
 type DbTokenStoreInterface interface {
-	GetToken(ctx context.Context, token string) (*models.Token, error)
 	GetTokenByValueTypeExpires(ctx context.Context, value string, tokenType models.TokenTypes, expires time.Time) (*models.Token, error)
 	SaveToken(ctx context.Context, token *CreateTokenDTO) error
-	DeleteToken(ctx context.Context, token string) error
+	// UseToken deletes the token and returns it, so that it works only once. It returns
+	// ErrTokenNotFound if the token is unknown, expired, already used or of another type.
+	UseToken(ctx context.Context, value string, tokenType models.TokenTypes) (*models.Token, error)
 	// ExpireTokenBy makes the token expire at the given time, unless it already expires sooner.
 	// It returns ErrTokenNotFound if the token was deleted.
 	ExpireTokenBy(ctx context.Context, token string, at time.Time) error
@@ -75,26 +78,6 @@ func (p *DbTokenStore) WithTx(tx database.Dbx) *DbTokenStore {
 	return &DbTokenStore{
 		db: tx,
 	}
-}
-
-func (a *DbTokenStore) GetToken(ctx context.Context, token string) (*models.Token, error) {
-	res, err := repository.Token.GetOne(ctx,
-		a.db,
-		&map[string]any{
-			"token": map[string]any{
-				"_eq": token,
-			},
-		})
-	if err != nil {
-		return nil, fmt.Errorf("error at getting token: %w", err)
-	}
-	if res == nil {
-		return nil, shared.ErrTokenNotFound
-	}
-	if res.Expires.Before(time.Now()) {
-		return nil, shared.ErrTokenExpired
-	}
-	return res, nil
 }
 
 func (a *DbTokenStore) SaveToken(ctx context.Context, token *CreateTokenDTO) error {
@@ -146,14 +129,18 @@ func (a *DbTokenStore) DeletePasswordResetTokens(ctx context.Context, email stri
 	return nil
 }
 
-func (a *DbTokenStore) DeleteToken(ctx context.Context, token string) error {
-	_, err := repository.Token.Delete(ctx, a.db, &map[string]any{
-		"token": map[string]any{
-			"_eq": token,
-		},
-	})
-	if err != nil {
-		return fmt.Errorf("error at deleting token: %w", err)
+// UseToken implements DbTokenStoreInterface.
+func (a *DbTokenStore) UseToken(ctx context.Context, value string, tokenType models.TokenTypes) (*models.Token, error) {
+	// One statement, so that only one of two requests at the same time gets the token.
+	token, err := database.QueryOne[*models.Token](ctx, a.db,
+		"DELETE FROM auth.tokens WHERE token = $1 AND type = $2 AND expires >= $3 RETURNING *",
+		value, tokenType, time.Now(),
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, shared.ErrTokenNotFound
 	}
-	return nil
+	if err != nil {
+		return nil, fmt.Errorf("error at using token: %w", err)
+	}
+	return token, nil
 }
