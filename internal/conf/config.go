@@ -115,18 +115,10 @@ const encryptionKeyLength = 32
 // testEncryptionKey is used in tests, which run without ENCRYPTION_KEY.
 const testEncryptionKey = "test-encryption-key-32-chars-abc"
 
+// EncryptionConfig is not part of AppConfig, because the logger and the tests load that one
+// without ENCRYPTION_KEY.
 type EncryptionConfig struct {
 	EncryptionKey string `env:"ENCRYPTION_KEY,required,notEmpty" json:"-"`
-}
-
-// encryptionKeyFromEnv panics when ENCRYPTION_KEY is missing or has the wrong length, so the
-// app doesn't start without a private key.
-func encryptionKeyFromEnv() string {
-	key := GetConfig[EncryptionConfig]().EncryptionKey
-	if len(key) != encryptionKeyLength {
-		panic(fmt.Sprintf("ENCRYPTION_KEY must be exactly %d characters", encryptionKeyLength))
-	}
-	return key
 }
 
 type JwtConfig struct {
@@ -165,11 +157,10 @@ func ZeroEnvConfig() *EnvConfig {
 	}
 	//nolint:exhaustruct
 	return &EnvConfig{
-		Db:          dbEnv,
-		AppConfig:   appEnv,
-		AuthOptions: NewTokenOptions(testJwtSecret),
-
-		EncryptionKey: testEncryptionKey,
+		Db:               dbEnv,
+		AppConfig:        appEnv,
+		AuthOptions:      NewTokenOptions(testJwtSecret),
+		EncryptionConfig: EncryptionConfig{EncryptionKey: testEncryptionKey},
 	}
 }
 
@@ -184,7 +175,7 @@ type EnvConfig struct {
 	AiConfig
 	SmtpConfig
 	AuthOptions
-	EncryptionKey string `json:"-"`
+	EncryptionConfig
 }
 
 // FeaturesOff names the optional features whose settings are missing or incomplete.
@@ -209,8 +200,10 @@ func AppConfigGetter() *EnvConfig {
 	}); err != nil {
 		panic(err)
 	}
+	if len(config.EncryptionKey) != encryptionKeyLength {
+		panic(fmt.Sprintf("ENCRYPTION_KEY must be exactly %d characters", encryptionKeyLength))
+	}
 	config.AuthOptions = authOptionsFromEnv()
-	config.EncryptionKey = encryptionKeyFromEnv()
 	return &config
 }
 
