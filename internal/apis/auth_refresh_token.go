@@ -3,6 +3,7 @@ package apis
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 )
@@ -12,6 +13,9 @@ type RefreshTokenInput struct {
 }
 
 func (a *Api) bindRefreshToken(api huma.API) {
+	// Tabs of one browser share a renewal every 14 minutes, so this leaves room for hundreds
+	// of people behind one address. After a 429 the UI keeps the session and tries again.
+	rl := newAuthRateLimiter(30, time.Minute)
 	huma.Register(
 		api,
 		huma.Operation{
@@ -21,7 +25,8 @@ func (a *Api) bindRefreshToken(api huma.API) {
 			Summary:     "Refresh token",
 			Description: "Replace a refresh token with new tokens. A 401 means that the session is over.",
 			Tags:        []string{"Auth"},
-			Errors:      []int{http.StatusUnauthorized},
+			Errors:      []int{http.StatusUnauthorized, http.StatusTooManyRequests},
+			Middlewares: huma.Middlewares{rl},
 		},
 		a.RefreshToken,
 	)

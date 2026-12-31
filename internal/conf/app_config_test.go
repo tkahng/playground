@@ -1,6 +1,7 @@
 package conf_test
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -12,7 +13,7 @@ import (
 
 var requiredSettings = []string{
 	"STORAGE_CLIENT_ID", "STORAGE_CLIENT_SECRET", "STORAGE_BUCKET_NAME", "STORAGE_ENDPOINT_URL", "STORAGE_REGION",
-	"STRIPE_PUBLISHABLE_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "JWT_SECRET",
+	"STRIPE_PUBLISHABLE_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "JWT_SECRET", "ENCRYPTION_KEY",
 }
 
 func setRequiredSettings(t *testing.T) {
@@ -114,6 +115,30 @@ func TestAppConfigGetter_JwtSecret(t *testing.T) {
 		t.Setenv("JWT_SECRET", strings.Repeat("s", 31))
 		assert.PanicsWithValue(t, "JWT_SECRET must be at least 32 characters", func() { conf.AppConfigGetter() })
 	})
+}
+
+// The app needs its own encryption key. Without a valid one it must stop at the start, and not
+// at the first Google or GitHub sign-in.
+func TestAppConfigGetter_EncryptionKey(t *testing.T) {
+	setRequiredSettings(t)
+
+	t.Run("comes from the environment", func(t *testing.T) {
+		key := strings.Repeat("k", 32)
+		t.Setenv("ENCRYPTION_KEY", key)
+		assert.Equal(t, key, conf.AppConfigGetter().EncryptionKey)
+	})
+
+	t.Run("must be set", func(t *testing.T) {
+		t.Setenv("ENCRYPTION_KEY", "")
+		assert.Panics(t, func() { conf.AppConfigGetter() })
+	})
+
+	for _, length := range []int{31, 33} {
+		t.Run(fmt.Sprintf("can't have %d characters", length), func(t *testing.T) {
+			t.Setenv("ENCRYPTION_KEY", strings.Repeat("k", length))
+			assert.PanicsWithValue(t, "ENCRYPTION_KEY must be exactly 32 characters", func() { conf.AppConfigGetter() })
+		})
+	}
 }
 
 func TestAppConfigGetter_TokenLifetimes(t *testing.T) {

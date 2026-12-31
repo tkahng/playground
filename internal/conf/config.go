@@ -26,7 +26,6 @@ type AppConfig struct {
 	AppName       string `env:"APP_NAME" envDefault:"Playground"`
 	SenderName    string `env:"SENDER_NAME" envDefault:"info"`
 	SenderAddress string `env:"SENDER_ADDRESS" envDefault:"Hb4k@notifications.k2dv.io"`
-	EncryptionKey string `env:"ENCRYPTION_KEY" envDefault:"12345678901234567890123456789012"`
 	AppEnv        string `env:"APP_ENV" envDefault:"development"` // can be development, staging, production
 	Debug         bool   `env:"DEBUG" envDefault:"false"`
 	OtelEnabled   bool   `env:"OTEL_ENABLED" envDefault:"false"`
@@ -110,6 +109,18 @@ const minJwtSecretLength = 32
 // testJwtSecret signs tokens in tests, which run without JWT_SECRET.
 const testJwtSecret = "test-secret-test-secret-test-secret"
 
+// encryptionKeyLength is the key size that AES-256 needs.
+const encryptionKeyLength = 32
+
+// testEncryptionKey is used in tests, which run without ENCRYPTION_KEY.
+const testEncryptionKey = "test-encryption-key-32-chars-abc"
+
+// EncryptionConfig is not part of AppConfig, because the logger and the tests load that one
+// without ENCRYPTION_KEY.
+type EncryptionConfig struct {
+	EncryptionKey string `env:"ENCRYPTION_KEY,required,notEmpty" json:"-"`
+}
+
 type JwtConfig struct {
 	JwtSecret string `env:"JWT_SECRET,required,notEmpty" json:"-"`
 	// Token lifetimes, in seconds.
@@ -146,9 +157,10 @@ func ZeroEnvConfig() *EnvConfig {
 	}
 	//nolint:exhaustruct
 	return &EnvConfig{
-		Db:          dbEnv,
-		AppConfig:   appEnv,
-		AuthOptions: NewTokenOptions(testJwtSecret),
+		Db:               dbEnv,
+		AppConfig:        appEnv,
+		AuthOptions:      NewTokenOptions(testJwtSecret),
+		EncryptionConfig: EncryptionConfig{EncryptionKey: testEncryptionKey},
 	}
 }
 
@@ -163,6 +175,7 @@ type EnvConfig struct {
 	AiConfig
 	SmtpConfig
 	AuthOptions
+	EncryptionConfig
 }
 
 // FeaturesOff names the optional features whose settings are missing or incomplete.
@@ -186,6 +199,9 @@ func AppConfigGetter() *EnvConfig {
 		RequiredIfNoDef: true,
 	}); err != nil {
 		panic(err)
+	}
+	if len(config.EncryptionKey) != encryptionKeyLength {
+		panic(fmt.Sprintf("ENCRYPTION_KEY must be exactly %d characters", encryptionKeyLength))
 	}
 	config.AuthOptions = authOptionsFromEnv()
 	return &config
