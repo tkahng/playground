@@ -58,13 +58,11 @@ func (a *Api) RequestVerificationBind(api huma.API) {
 //
 // 1. Validate the verification token, then delete it.
 //
-// 1. Create a stripe customer for the user
-//
-// 2. Update the user's email_verified_at to the current time if it has not been set.
+// 2. Update the user's email_verified_at to the current time if it has not been set. This also
+// queues the job that creates their stripe customer.
 //
 // these two operations will run in a transaction, and if any of them fails, the transaction will be rolled back
-// to prevent data inconsistency. In case of a roll back, the only thing that will persist is the stripe customer on stripe's side,
-// which will not be accessed since each team creation attempt will simply create a new customer.
+// to prevent data inconsistency.
 func (api *Api) VerifyEmailBind(humaAPI huma.API) {
 	rl := newAuthRateLimiter(5, time.Minute)
 	huma.Register(
@@ -103,19 +101,7 @@ func (api *Api) VerifyEmailBind(humaAPI huma.API) {
 				}
 				// update user's email_verified_at if it has not been set
 				user.EmailVerifiedAt = types.Pointer(time.Now())
-				err = api.App().Adapter().User().UpdateUser(txCtx, user)
-				if err != nil {
-					return err
-				}
-				_, err = api.App().Payment().FindOrCreateUserCustomer(
-					txCtx,
-					user,
-				)
-				if err != nil {
-					return err
-				}
-
-				return nil
+				return api.App().User().UpdateUser(txCtx, user)
 			})
 			if runInTxErr != nil {
 				return nil, runInTxErr
@@ -178,18 +164,7 @@ func (api *Api) VerifyEmailOtpBind(humaAPI huma.API) {
 				}
 				// update user's email_verified_at if it has not been set
 				user.EmailVerifiedAt = types.Pointer(time.Now())
-				err = api.App().Adapter().User().UpdateUser(txCtx, user)
-				if err != nil {
-					return err
-				}
-				_, err = api.App().Payment().FindOrCreateUserCustomer(
-					txCtx,
-					user,
-				)
-				if err != nil {
-					return err
-				}
-				return nil
+				return api.App().User().UpdateUser(txCtx, user)
 			})
 			if runInTxErr != nil {
 				return nil, runInTxErr

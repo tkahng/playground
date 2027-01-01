@@ -214,7 +214,7 @@ func (t *MockPaymentClient) CreatePointsCheckoutSession(ctx context.Context, cus
 	return nil, mockPaymentErr
 }
 
-func (t *MockPaymentClient) CreateCustomer(email string, name *string, metadata *map[string]string) (*stripe.Customer, error) {
+func (t *MockPaymentClient) CreateCustomer(_ context.Context, email string, name *string, metadata *map[string]string) (*stripe.Customer, error) {
 	if t.CreateCustomerFunc != nil {
 		return t.CreateCustomerFunc(email, name, metadata)
 	}

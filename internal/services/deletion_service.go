@@ -19,8 +19,8 @@ var ErrPlanNotEnded = apierrors.Conflict("The plan hasn't ended yet. Cancel it a
 // errBillingNotChecked is returned when Stripe can't confirm that nothing is left to bill.
 var errBillingNotChecked = apierrors.ServiceUnavailable("We couldn't check for open payments, so nothing was deleted. Try again in a few minutes.")
 
-// stripeCheckTimeout limits all calls to Stripe for one deletion, because they hold locks
-// and a database connection.
+// stripeCheckTimeout limits the calls to Stripe for one deletion or one new customer, because
+// they hold locks and a database connection.
 const stripeCheckTimeout = 15 * time.Second
 
 // DeletionService deletes teams and users together with their billing data. Stripe keeps its

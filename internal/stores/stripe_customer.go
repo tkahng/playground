@@ -25,6 +25,9 @@ type DbCustomerStoreInterface interface {
 	FindCustomer(ctx context.Context, customer *StripeCustomerFilter) (*models.StripeCustomer, error)
 	FindCustomerForUpdate(ctx context.Context, filter *StripeCustomerFilter) (*models.StripeCustomer, error)
 	LoadCustomersByIds(ctx context.Context, ids ...string) ([]*models.StripeCustomer, error)
+	// LockCustomerOwner makes other callers for the same user or team wait until the
+	// transaction ends. It gives up after 10 seconds.
+	LockCustomerOwner(ctx context.Context, ownerID uuid.UUID) error
 }
 
 type DbCustomerStore struct {
@@ -284,4 +287,14 @@ func (s *DbCustomerStore) FindCustomerForUpdate(ctx context.Context, filter *Str
 		s.db,
 		s.filter(filter),
 	)
+}
+
+// LockCustomerOwner implements DbCustomerStoreInterface. It locks the ID and not the row of the
+// user, because a sign-in waits for that row.
+func (s *DbCustomerStore) LockCustomerOwner(ctx context.Context, ownerID uuid.UUID) error {
+	if _, err := database.Exec(ctx, s.db, "SET LOCAL lock_timeout = '10s'"); err != nil {
+		return err
+	}
+	_, err := database.Exec(ctx, s.db, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "stripe_customer:"+ownerID.String())
+	return err
 }

@@ -51,6 +51,7 @@ type (
 	}
 	JobService interface {
 		EnqueueOtpMailJob(ctx context.Context, args *workers.OtpEmailJobArgs) error
+		EnqueueCustomerJob(ctx context.Context, args *workers.CustomerJobArgs) error
 	}
 )
 

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apis"
@@ -19,7 +18,6 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
-	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
 	"github.com/tkahng/playground/internal/testdb"
 	apphttp "github.com/tkahng/playground/internal/tools/http"
@@ -173,11 +171,11 @@ func TestGetTeam_success(t *testing.T) {
 
 func TestCreateTeam_Failed(t *testing.T) {
 	t.Parallel()
-	t.Run("failed: unknown error during db customer creation", func(t *testing.T) {
+	t.Run("failed: the customer job can't be saved, so no team is", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			appApi := apis.SetupApi(t, ctx, db)
 			user := core.CreateUserWithOptions(t, appApi.App, core.UserWithVerified(time.Now()))
-			testdb.FailInserts(t, db, "billing.stripe_customers")
+			testdb.FailInserts(t, db, "app.jobs")
 			tokensVerifiedTokens, err := appApi.App.Auth().GenerateAuthTokens(ctx, user.User.Email)
 			if err != nil {
 				t.Errorf("Error creating auth tokens: %v", err)
@@ -192,8 +190,6 @@ func TestCreateTeam_Failed(t *testing.T) {
 			assert.Contains(t, resp.Body.String(), "Something went wrong. Request ID: ")
 			teamCount := repository.MustCountAllCtx(t, ctx, repository.Team, db, nil)
 			assert.Equal(t, 0, int(teamCount))
-			customerCount := repository.MustCountAllCtx(t, ctx, repository.StripeCustomer, db, nil)
-			assert.Equal(t, 1, int(customerCount))
 			teamMembers := repository.MustFindWithOptionsCtx(t, ctx, repository.TeamMember, db)
 			assert.Equal(t, 0, len(teamMembers))
 		})
@@ -201,21 +197,15 @@ func TestCreateTeam_Failed(t *testing.T) {
 	t.Run("failed: a database error is not shown", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			appApi := apis.SetupApi(t, ctx, db)
-			customerStore, ok := core.ExtractAdapterDecorator(t, appApi.App).Customer().(*stores.CustomerStoreDecorator)
-			if !ok {
-				t.Fatal("customer store is not a decorator")
-			}
 			user := core.CreateUserWithOptions(t, appApi.App, core.UserWithVerified(time.Now()))
-			customerStore.CreateCustomerFunc = func(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error) {
-				return nil, fmt.Errorf("create customer: %w", &pgconn.PgError{Code: "42P01", Message: "relation secret_table"})
-			}
+			testdb.FailInserts(t, db, "org.teams")
 
 			resp := appApi.TestApi.Post("/teams", core.CreateTokenHeader(t, appApi.App, user.User.Email), &apis.CreateTeamInput{
 				Name: "test team",
 			})
 			assert.Equal(t, 500, resp.Code)
 			assert.Contains(t, resp.Body.String(), "Something went wrong. Request ID: ")
-			assert.NotContains(t, resp.Body.String(), "secret_table")
+			assert.NotContains(t, resp.Body.String(), "insert refused by test")
 			assert.NotContains(t, resp.Body.String(), "SQLSTATE")
 		})
 	})
@@ -354,6 +344,7 @@ func TestCreateTeam_Success(t *testing.T) {
 
 			team := repository.MustFindOneCtx(t, ctx, repository.Team, db, nil)
 			assert.NotNil(t, team)
+			runJobs(t, ctx, appApi.App)
 			customer, customerErr := appApi.App.Payment().FindCustomerByTeamId(ctx, teamRes.ID)
 			assert.NoError(t, customerErr)
 			assert.NotNil(t, customer)

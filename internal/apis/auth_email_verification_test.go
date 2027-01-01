@@ -3,7 +3,6 @@ package apis_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -18,7 +17,6 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
-	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
 	"github.com/tkahng/playground/internal/testdb"
 	"github.com/tkahng/playground/internal/tools/mailer"
@@ -107,7 +105,7 @@ func TestApi_VerifyEmail(t *testing.T) {
 	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
-			Name:           "Fail: Unknown error during customer creation",
+			Name:           "Fail: the customer job can't be saved, so nothing is",
 			Method:         http.MethodPost,
 			URL:            "/auth/confirm-verification",
 			ExpectedStatus: http.StatusInternalServerError,
@@ -147,22 +145,12 @@ func TestApi_VerifyEmail(t *testing.T) {
 					t.Errorf("Error marshalling input: %v", err)
 				}
 				scenario.Body = strings.NewReader(string(data))
-				var customerStore *stores.CustomerStoreDecorator
-				if m, ok := app.Adapter().Customer().(*stores.CustomerStoreDecorator); ok {
-					customerStore = m
-				} else {
-					t.Fatal("customer store is not a CustomerStoreDecorator")
-				}
-				customerStore.CreateCustomerFunc = func(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error) {
-					return nil, errors.New("unknown error")
-				}
+				testdb.FailInserts(t, app.Db(), "app.jobs")
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				dbx := app.Db()
-				customerCount := repository.MustCountAllCtx(t, t.Context(), repository.StripeCustomer, dbx, nil)
 				user := repository.MustFindOneCtx(t, t.Context(), repository.User, dbx, nil)
 				assert.Nil(t, user.EmailVerifiedAt, "EmailVerifiedAt should be nil")
-				assert.Equal(t, 0, int(customerCount), "customer count should be 0")
 			},
 		},
 		{
@@ -208,11 +196,9 @@ func TestApi_VerifyEmail(t *testing.T) {
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				dbx := app.Db()
-				customerCount := repository.MustCountAllCtx(t, t.Context(), repository.StripeCustomer, dbx, nil)
 				user := repository.MustFindOneCtx(t, t.Context(), repository.User, dbx, nil)
 				assert.NotNil(t, user.EmailVerifiedAt, "EmailVerifiedAt should not be nil")
 				assert.True(t, user.EmailVerifiedAt.Before(time.Now()), "EmailVerifiedAt should have been before now")
-				assert.Equal(t, 1, int(customerCount), "customer count should be 1")
 			},
 		},
 	}
@@ -231,7 +217,7 @@ func TestApi_VerifyOtp(t *testing.T) {
 	t.Parallel()
 	tests := []apis.ApiScenario{
 		{
-			Name:           "Fail: Unknown error during customer creation",
+			Name:           "Fail: the customer job can't be saved, so nothing is",
 			Method:         http.MethodPost,
 			URL:            "/auth/confirm-verification/otp",
 			ExpectedStatus: http.StatusInternalServerError,
@@ -271,22 +257,12 @@ func TestApi_VerifyOtp(t *testing.T) {
 					t.Errorf("Error marshalling input: %v", err)
 				}
 				scenario.Body = strings.NewReader(string(data))
-				var customerStore *stores.CustomerStoreDecorator
-				if m, ok := app.Adapter().Customer().(*stores.CustomerStoreDecorator); ok {
-					customerStore = m
-				} else {
-					t.Fatal("customer store is not a CustomerStoreDecorator")
-				}
-				customerStore.CreateCustomerFunc = func(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error) {
-					return nil, errors.New("unknown error")
-				}
+				testdb.FailInserts(t, app.Db(), "app.jobs")
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				dbx := app.Db()
-				customerCount := repository.MustCountAllCtx(t, t.Context(), repository.StripeCustomer, dbx, nil)
 				user := repository.MustFindOneCtx(t, t.Context(), repository.User, dbx, nil)
 				assert.Nil(t, user.EmailVerifiedAt, "EmailVerifiedAt should be nil")
-				assert.Equal(t, 0, int(customerCount), "customer count should be 0")
 			},
 		},
 		{
@@ -332,11 +308,9 @@ func TestApi_VerifyOtp(t *testing.T) {
 			},
 			AfterTestFunc: func(t testing.TB, app *core.BaseApp, scenario *apis.ApiScenario, res *httptest.ResponseRecorder) {
 				dbx := app.Db()
-				customerCount := repository.MustCountAllCtx(t, t.Context(), repository.StripeCustomer, dbx, nil)
 				user := repository.MustFindOneCtx(t, t.Context(), repository.User, dbx, nil)
 				assert.NotNil(t, user.EmailVerifiedAt, "EmailVerifiedAt should not be nil")
 				assert.True(t, user.EmailVerifiedAt.Before(time.Now()), "EmailVerifiedAt should have been before now")
-				assert.Equal(t, 1, int(customerCount), "customer count should be 1")
 			},
 		},
 	}
@@ -352,7 +326,8 @@ func TestApi_VerifyOtp(t *testing.T) {
 	// })
 }
 
-// Opening a points checkout creates the customer, and doesn't need a verified email.
+// People could buy points before they verified their email, so some already have a customer.
+// The job keeps it.
 func TestApi_VerifyEmail_UserAlreadyHasCustomer(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -389,6 +364,7 @@ func TestApi_VerifyEmail_UserAlreadyHasCustomer(t *testing.T) {
 				user, err := app.Adapter().User().FindUserByID(ctx, userInfo.User.ID)
 				require.NoError(t, err)
 				assert.NotNil(t, user.EmailVerifiedAt)
+				runJobs(t, ctx, app)
 				found, err := app.Payment().FindCustomerByUserId(ctx, user.ID)
 				require.NoError(t, err)
 				assert.Equal(t, customer.ID, found.ID)

@@ -5,55 +5,11 @@ import (
 
 	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/core"
-	"github.com/tkahng/playground/internal/models"
 	appHttp "github.com/tkahng/playground/internal/tools/http"
 )
 
-func SelectOrCreateOwnerCustomerFromTeam(app core.App) HTTPMiddlewareFunc {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			rawCtx := r.Context()
-
-			teamInfo := contextstore.GetContextTeamInfo(rawCtx)
-			if teamInfo == nil {
-				appHttp.WriteErr(w, r, http.StatusForbidden, "no team info found")
-				return
-			}
-			customer, err := app.Payment().FindCustomerByTeamId(rawCtx, teamInfo.Team.ID)
-			if err != nil {
-				appHttp.WriteErr(w, r, http.StatusInternalServerError, "error getting customer", err)
-				return
-			}
-			if customer == nil {
-				userInfo := contextstore.GetContextUserInfo(rawCtx)
-				if userInfo == nil {
-					appHttp.WriteErr(w, r, http.StatusForbidden, "no user info found")
-					return
-				}
-				customer, err = app.Payment().CreateTeamCustomer(rawCtx, &teamInfo.Team, &models.User{
-					ID:    userInfo.User.ID,
-					Name:  userInfo.User.Name,
-					Email: userInfo.User.Email,
-				})
-				if err != nil {
-					appHttp.WriteErr(w, r, http.StatusInternalServerError, "error creating customer", err)
-					return
-				}
-				if customer == nil {
-					appHttp.WriteErr(w, r, http.StatusInternalServerError, "error creating customer")
-					return
-				}
-				newCtx := contextstore.SetContextCurrentCustomer(rawCtx, customer)
-				r = r.WithContext(newCtx)
-				next.ServeHTTP(w, r)
-				return
-			}
-			newCtx := contextstore.SetContextCurrentCustomer(rawCtx, customer)
-			r = r.WithContext(newCtx)
-			next.ServeHTTP(w, r)
-		})
-	}
-}
+// SelectCustomerFromTeam puts the team's customer in the context. It creates a missing one, in
+// case the job that does it hasn't run yet.
 func SelectCustomerFromTeam(app core.App) HTTPMiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,13 +20,9 @@ func SelectCustomerFromTeam(app core.App) HTTPMiddlewareFunc {
 				appHttp.WriteErr(w, r, http.StatusForbidden, "no team info found")
 				return
 			}
-			customer, err := app.Payment().FindCustomerByTeamId(rawCtx, teamInfo.Team.ID)
+			customer, err := app.Payment().FindOrCreateTeamCustomer(rawCtx, &teamInfo.Team)
 			if err != nil {
 				appHttp.WriteErr(w, r, http.StatusInternalServerError, "error getting customer", err)
-				return
-			}
-			if customer == nil {
-				appHttp.WriteErr(w, r, http.StatusUnauthorized, "customer not found")
 				return
 			}
 			newCtx := contextstore.SetContextCurrentCustomer(rawCtx, customer)

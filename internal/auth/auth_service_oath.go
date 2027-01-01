@@ -191,6 +191,10 @@ func (a *AuthServiceImpl) OAuth2Signin(ctx context.Context, params *OAuth2Signin
 		if err != nil {
 			return err
 		}
+		// The sign-in verified the email, unless it was verified before.
+		if existingUser == nil || resetPassword {
+			return a.job.EnqueueCustomerJob(txCtx, &workers.CustomerJobArgs{UserID: &newUser.ID})
+		}
 		return nil
 	})
 	if txErr != nil {

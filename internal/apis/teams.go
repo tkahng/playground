@@ -16,6 +16,7 @@ import (
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/tools/mapper"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 var (
@@ -131,11 +132,7 @@ func (api *Api) CreateTeamBind(humaApi huma.API) {
 					if teamInfoTx == nil {
 						return huma.Error500InternalServerError("team not found")
 					}
-					_, err = api.App().Payment().CreateTeamCustomer(
-						txCtx,
-						&teamInfoTx.Team,
-						user,
-					)
+					err = api.App().JobService().EnqueueCustomerJob(txCtx, &workers.CustomerJobArgs{TeamID: &teamInfoTx.Team.ID})
 					if err != nil {
 						return err
 					}

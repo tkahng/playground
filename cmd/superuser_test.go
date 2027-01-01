@@ -47,6 +47,10 @@ func TestCreateSuperuser(t *testing.T) {
 					if userInfo.User.EmailVerifiedAt == nil {
 						t.Error("email not verified")
 					}
+					// The server creates the customer, from the job that the command saved.
+					if err := app.JobManager().PollOnce(ctx); err != nil {
+						t.Errorf("PollOnce() error = %v", err)
+					}
 					count := repository.MustCountAllCtx(t, ctx, repository.StripeCustomer, app.Db(), nil)
 					if count != 1 {
 						t.Errorf("expected 1 stripe customer, got %d", count)
