@@ -163,8 +163,9 @@ export default function JobsEdit() {
               <FormItem>
                 <FormLabel>Status</FormLabel>
                 <Select
-                  onValueChange={field.onChange}
-                  defaultValue={field.value}
+                  // When the job loads, the list reports an empty choice first.
+                  onValueChange={(status) => status && field.onChange(status)}
+                  value={field.value}
                 >
                   <FormControl {...field}>
                     <SelectTrigger>
@@ -173,7 +174,7 @@ export default function JobsEdit() {
                   </FormControl>
                   <SelectContent>
                     <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="in_progress">In Progress</SelectItem>
+                    <SelectItem value="processing">Processing</SelectItem>
                     <SelectItem value="done">Done</SelectItem>
                     <SelectItem value="failed">Failed</SelectItem>
                   </SelectContent>
