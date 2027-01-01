@@ -26,8 +26,9 @@ func notificationTypesOf(t *testing.T, ctx context.Context, adapter stores.Stora
 	return types
 }
 
-// The hourly check finds the same due and overdue tasks each time. People are told only once
-// for each due date, also if they delete the notification.
+// People are told only once for each due date, also if they delete the notification. When everyone
+// was told that a task is overdue, the hourly check queues nothing for it any more, so that the
+// queue doesn't fill up with jobs that do nothing.
 func TestTaskNotificationScheduler_RemindsOncePerDueDate(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
@@ -40,15 +41,15 @@ func TestTaskNotificationScheduler_RemindsOncePerDueDate(t *testing.T) {
 		jobs.RegisterWorker(manager, services.NewTaskOverdueWorker(notifier))
 		scheduler := services.NewTaskNotificationScheduler(adapter.Task(), services.NewJobService(manager))
 
-		// checkAndRunJobs is one hourly check, followed by the jobs it queued.
-		checkAndRunJobs := func() {
+		// checkAndRunJobs is one hourly check, followed by the jobs it queued. It returns how many.
+		checkAndRunJobs := func() int64 {
 			scheduler.RunOnce(ctx)
 			waiting, err := database.Exec(ctx, db, "update app.jobs set run_after = clock_timestamp() where status = 'pending'")
 			require.NoError(t, err)
-			require.NotZero(t, waiting)
 			for range waiting {
 				require.NoError(t, manager.PollOnce(ctx))
 			}
+			return waiting
 		}
 		setDueDate := func(dueDate time.Time) {
 			task.AssigneeID = &assignee.ID
@@ -57,28 +58,28 @@ func TestTaskNotificationScheduler_RemindsOncePerDueDate(t *testing.T) {
 		}
 		today := time.Now().UTC().Truncate(24 * time.Hour)
 
-		// A task that is due today is announced by the first check and not by the second.
-		setDueDate(today)
-		checkAndRunJobs()
-		checkAndRunJobs()
+		// A task that is due soon is announced by the first job and not by the second.
+		setDueDate(time.Now().Add(30 * time.Hour))
+		assert.EqualValues(t, 1, checkAndRunJobs())
+		assert.EqualValues(t, 1, checkAndRunJobs())
 		assert.Equal(t, []string{"task_due_today"}, notificationTypesOf(t, ctx, adapter, assignee.ID))
 
 		// With an earlier due date the task is overdue, which is announced once as well.
 		setDueDate(today.Add(-30 * time.Hour))
-		checkAndRunJobs()
-		checkAndRunJobs()
+		assert.EqualValues(t, 1, checkAndRunJobs())
+		assert.Zero(t, checkAndRunJobs())
 		assert.ElementsMatch(t, []string{"task_due_today", "task_overdue"}, notificationTypesOf(t, ctx, adapter, assignee.ID))
 
 		// Deleting the notifications doesn't bring them back.
 		_, err := adapter.Notification().DeleteNotifications(ctx, &stores.NotificationFilter{TeamMemberIds: []uuid.UUID{assignee.ID}})
 		require.NoError(t, err)
-		checkAndRunJobs()
+		assert.Zero(t, checkAndRunJobs())
 		assert.Empty(t, notificationTypesOf(t, ctx, adapter, assignee.ID))
 
 		// Another due date that has passed is announced again.
 		setDueDate(today.Add(-60 * time.Hour))
-		checkAndRunJobs()
-		checkAndRunJobs()
+		assert.EqualValues(t, 1, checkAndRunJobs())
+		assert.Zero(t, checkAndRunJobs())
 		assert.Equal(t, []string{"task_overdue"}, notificationTypesOf(t, ctx, adapter, assignee.ID))
 	})
 }

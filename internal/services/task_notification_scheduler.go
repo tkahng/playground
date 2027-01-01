@@ -9,9 +9,16 @@ import (
 	"github.com/tkahng/playground/internal/workers"
 )
 
-// TaskNotificationScheduler periodically enqueues due-today and overdue notification jobs
-// for tasks that were not caught by the on-demand triggers (e.g. tasks whose due date
-// arrived without any API update occurring).
+// taskDueNotice is how long before its due date people are told that a task is due soon.
+const taskDueNotice = 24 * time.Hour
+
+// taskDueLookahead is how far before that moment the hourly check queues the message. It only
+// looks at tasks whose moment is still to come, because it can't tell later whether a task got
+// its due date in time. A day ahead leaves room for the app being down.
+const taskDueLookahead = 24 * time.Hour
+
+// TaskNotificationScheduler periodically enqueues due-soon and overdue notification jobs
+// for tasks that were not caught by the on-demand triggers.
 type TaskNotificationScheduler struct {
 	taskStore  stores.DbTaskStoreInterface
 	jobService JobService
@@ -46,14 +53,15 @@ func (s *TaskNotificationScheduler) RunOnce(ctx context.Context) {
 }
 
 func (s *TaskNotificationScheduler) schedule(ctx context.Context) {
-	s.enqueueDueToday(ctx)
+	s.enqueueDueSoon(ctx)
 	s.enqueueOverdue(ctx)
 }
 
-func (s *TaskNotificationScheduler) enqueueDueToday(ctx context.Context) {
-	tasks, err := s.taskStore.FindTasksDueToday(ctx)
+func (s *TaskNotificationScheduler) enqueueDueSoon(ctx context.Context) {
+	from := time.Now().Add(taskDueNotice)
+	tasks, err := s.taskStore.FindUncompletedTasksDueBetween(ctx, from, from.Add(taskDueLookahead))
 	if err != nil {
-		slog.ErrorContext(ctx, "task_notification_scheduler: find due today", slog.Any("error", err))
+		slog.ErrorContext(ctx, "task_notification_scheduler: find due soon", slog.Any("error", err))
 		return
 	}
 	for _, task := range tasks {
@@ -64,7 +72,7 @@ func (s *TaskNotificationScheduler) enqueueDueToday(ctx context.Context) {
 			TaskID:  task.ID,
 			DueDate: *task.EndAt,
 		}); err != nil {
-			slog.ErrorContext(ctx, "task_notification_scheduler: enqueue due today", slog.Any("error", err), slog.String("task_id", task.ID.String()))
+			slog.ErrorContext(ctx, "task_notification_scheduler: enqueue due soon", slog.Any("error", err), slog.String("task_id", task.ID.String()))
 		}
 	}
 }
