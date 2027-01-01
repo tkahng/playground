@@ -46,7 +46,7 @@ import { z } from "zod";
 
 const formSchema = z.object({
   name: z.string().optional(),
-  image: z.string().url().optional(),
+  image: z.string().url().max(200).or(z.literal("")),
   email: z.string().email("Invalid email address"),
   email_verified_at: z.boolean().optional(),
 });
@@ -86,6 +86,8 @@ export default function UserEdit() {
       }
       return updateUser(user.tokens.access_token, userId, {
         name: values.name,
+        // The API refuses empty text. Without the field, it removes the image.
+        image: values.image || undefined,
         email: values.email,
         email_verified_at: values.email_verified_at
           ? new Date().toISOString()
@@ -99,14 +101,15 @@ export default function UserEdit() {
       toast.success("User updated successfully");
     },
     onError: (error) => {
-      console.error(error);
-      toast.error("Failed to update user");
+      const err = GetError(error);
+      toast.error(err.detail || err.title || "Failed to update user");
     },
   });
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: data?.name || "",
+      image: data?.image || "",
       email: data?.email || "",
       email_verified_at: !!data?.email_verified_at,
     },
@@ -141,8 +144,8 @@ export default function UserEdit() {
       toast.success("Password updated successfully");
     },
     onError: (error) => {
-      console.error(error);
-      toast.error("Failed to update password");
+      const err = GetError(error);
+      toast.error(err.detail || err.title || "Failed to update password");
     },
   });
 
@@ -193,8 +196,8 @@ export default function UserEdit() {
       toast.success("Role deleted");
     },
     onError: (error) => {
-      console.error(error);
-      toast.error("Failed to delete role");
+      const err = GetError(error);
+      toast.error(err.detail || err.title || "Failed to delete role");
     },
   });
   const deleteUserPermissionMutation = useMutation({
@@ -215,8 +218,8 @@ export default function UserEdit() {
       toast.success("Permission deleted");
     },
     onError: (error) => {
-      console.error(error);
-      toast.error("Failed to delete permission");
+      const err = GetError(error);
+      toast.error(err.detail || err.title || "Failed to delete permission");
     },
   });
 
@@ -224,6 +227,7 @@ export default function UserEdit() {
     if (data) {
       form.reset({
         name: data.name || undefined,
+        image: data.image || "",
         email: data.email,
         email_verified_at: !!data.email_verified_at,
       });
@@ -278,12 +282,10 @@ export default function UserEdit() {
                       </p>
                     </div>
 
-                    {data.email_verified_at ? (
+                    {data.email_verified_at && (
                       <div>
                         <CheckCircle className="h-8 w-8 text-green-600 dark:text-green-300" />
                       </div>
-                    ) : (
-                      <Button>Send Verification Email</Button>
                     )}
                   </div>
                   <FormField
@@ -323,7 +325,7 @@ export default function UserEdit() {
                       <FormItem>
                         <FormLabel>Image</FormLabel>
                         <FormControl>
-                          <Input {...field} placeholder="Image" />
+                          <Input {...field} placeholder="Image URL" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -353,7 +355,7 @@ export default function UserEdit() {
                           <FormControl>
                             <Input
                               {...field}
-                              placeholder="Current Password"
+                              placeholder="New Password"
                               type="password"
                             />
                           </FormControl>

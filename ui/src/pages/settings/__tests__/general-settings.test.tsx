@@ -62,7 +62,9 @@ describe("Delete Account", () => {
     const user = await openDeleteDialog();
 
     // The dialog explains the result before anything is deleted.
+    // Blog posts are deleted with their author, which people may not expect.
     const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("any blog posts you wrote");
     expect(dialog).toHaveTextContent("removes you from your teams");
     expect(dialog).toHaveTextContent("cannot be undone");
 
