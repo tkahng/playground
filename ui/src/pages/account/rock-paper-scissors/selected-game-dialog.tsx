@@ -5,6 +5,7 @@ import { Participant, PlayerRpsGame } from "@/schema.types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
+import { usePlayer } from "@/hooks/use-current-player";
 import { Move, MoveSelection } from "./move";
 import { GameResult } from "./game-result";
 
@@ -21,6 +22,7 @@ export const SelectedRpsGameDialog = ({
   gameId: string | null;
 }) => {
   const userInfo = useAuthProvider();
+  const { player: currentPlayer } = usePlayer();
   const {
     data: selectedGame,
     isLoading: selectedRpsGameLoading,
@@ -47,7 +49,7 @@ export const SelectedRpsGameDialog = ({
       }
       let player: Participant;
       let opponent: Participant;
-      if (game.invited_participant.player_id === userInfo.user.user.id) {
+      if (game.invited_participant.player_id === currentPlayer?.id) {
         player = game.invited_participant;
         opponent = game.requesting_participant;
       } else {
