@@ -5,7 +5,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/utils"
@@ -37,7 +39,22 @@ func (api *Api) AdminUserPermissionsDelete(ctx context.Context, input *struct {
 	if permission == nil {
 		return nil, huma.Error404NotFound("Permission not found")
 	}
-	err = api.App().Adapter().Rbac().DeletePermission(ctx, permission.ID)
+	// The same limits as for removing the superuser role.
+	currentUser := contextstore.GetContextUserInfo(ctx)
+	if currentUser == nil {
+		return nil, huma.Error401Unauthorized("Unauthorized")
+	}
+	if currentUser.User.ID == user.ID && permission.Name == shared.PermissionNameAdmin {
+		return nil, huma.Error400BadRequest("Cannot remove the super user permission from your own account")
+	}
+	ok, err := api.App().Checker().CannotBeSuperUserEmailAndRoleName(ctx, user.Email, permission.Name)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, huma.Error400BadRequest("Cannot remove the super user permission from the main super user account")
+	}
+	err = api.App().Adapter().Rbac().DeleteUserPermission(ctx, user.ID, permission.ID)
 	if err != nil {
 		return nil, err
 	}
