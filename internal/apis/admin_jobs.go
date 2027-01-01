@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
@@ -117,6 +118,9 @@ func (api *Api) AdminGetJob(
 	if err != nil {
 		return nil, err
 	}
+	if j == nil {
+		return nil, huma.Error404NotFound("Job not found")
+	}
 	return &ApiOutput[*Job]{Body: ToJob(j)}, nil
 }
 
@@ -144,6 +148,9 @@ func (api *Api) AdminUpdateJob(
 	})
 	if err != nil {
 		return nil, err
+	}
+	if j == nil {
+		return nil, huma.Error404NotFound("Job not found")
 	}
 	j.Kind = input.Body.Kind
 	j.UniqueKey = input.Body.UniqueKey

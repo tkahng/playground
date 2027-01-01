@@ -278,3 +278,29 @@ it("says what failed if the error has no message", async () => {
     expect(toast.error).toHaveBeenCalledWith("Failed to update user"),
   );
 });
+
+// An admin must see why a user has a permission. One that comes from a role can't be removed here.
+it("shows where each permission comes from", async () => {
+  const role = { id: "role-1", name: "editor" };
+  vi.mocked(getUserInfo).mockResolvedValue({
+    ...USER,
+    permissions: [
+      { id: "p-1", name: "read", is_directly_assigned: true, roles: [] },
+      { id: "p-2", name: "edit", is_directly_assigned: false, roles: [role] },
+      { id: "p-3", name: "both", is_directly_assigned: true, roles: [role] },
+    ],
+  } as unknown as typeof USER);
+  await openPage("permissions");
+
+  // The first row is the header. The last cell holds the button to remove it.
+  await screen.findByText("read");
+  const rows = screen.getAllByRole("row").slice(1);
+  expect(rows.map((row) => row.querySelectorAll("td")[2]!.textContent)).toEqual(
+    ["Direct", "Role: editor", "Direct, Role: editor"],
+  );
+  expect(rows.map((row) => row.querySelector("button")!.disabled)).toEqual([
+    false,
+    true,
+    false,
+  ]);
+});
