@@ -8,6 +8,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/auth"
+	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/tools/mapper"
@@ -173,6 +174,20 @@ func (api *Api) AdminUsersUpdate(ctx context.Context, input *struct {
 	}
 	if user == nil {
 		return nil, huma.Error404NotFound("User not found")
+	}
+	currentUser := contextstore.GetContextUserInfo(ctx)
+	if currentUser == nil {
+		return nil, huma.Error401Unauthorized("Unauthorized")
+	}
+	// Only the super user changes their own profile.
+	if currentUser.User.ID != user.ID {
+		ok, err := api.App().Checker().CannotBeSuperUserEmail(ctx, user.Email)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, huma.Error400BadRequest("Cannot update the super user")
+		}
 	}
 	user.Email = input.Body.Email
 	user.Name = input.Body.Name
