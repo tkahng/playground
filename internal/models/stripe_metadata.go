@@ -14,6 +14,7 @@ package models
 //	Points checkout   purchase_type  "points"                   the app
 //	and its payment   user_id        our user ID                the app
 //	                  points_amount  points bought              the app
+//	Portal settings   settings_hash  hash of the settings       the app
 //
 // The IDs link Stripe's billing history to our teams and users, also after those are deleted
 // here. So never rename a key that is in use: old objects keep the old one.
@@ -30,6 +31,7 @@ const (
 	StripeMetadataUserID       = "user_id"
 	StripeMetadataDeletedAt    = "deleted_at"
 	StripeMetadataPurchaseType = "purchase_type"
+	StripeMetadataSettingsHash = "settings_hash"
 )
 
 // StripePurchaseTypePoints is the only purchase_type so far.

@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +14,7 @@ import (
 	bs "github.com/stripe/stripe-go/v87/billingportal/session"
 	"github.com/stripe/stripe-go/v87/checkout/session"
 	"github.com/stripe/stripe-go/v87/customer"
+	"github.com/stripe/stripe-go/v87/form"
 	"github.com/stripe/stripe-go/v87/price"
 	"github.com/stripe/stripe-go/v87/product"
 	"github.com/stripe/stripe-go/v87/subscription"
@@ -259,6 +262,9 @@ func (c *StripeClient) CreatePointsCheckoutSession(ctx context.Context, customer
 	return c.txClient.V1CheckoutSessions.Create(ctx, sessionParams)
 }
 
+// CreatePortalConfiguration returns the ID of a portal configuration with our settings and the
+// given plans. It reuses one made earlier with the same settings, because Stripe keeps every
+// configuration and can't delete them. A changed plan or setting gets a new one.
 func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error) {
 	prods := []*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams{}
 	for _, i := range input {
@@ -297,6 +303,22 @@ func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalC
 			},
 		},
 	}
+	settingsHash := portalSettingsHash(config)
+	// Stripe lists the newest first, so the one in use is normally on the first page.
+	existing := configuration.List(&stripe.BillingPortalConfigurationListParams{
+		ListParams: stripe.ListParams{Limit: stripe.Int64(100)},
+		Active:     stripe.Bool(true),
+	})
+	for existing.Next() {
+		if found := existing.BillingPortalConfiguration(); found.Metadata[models.StripeMetadataSettingsHash] == settingsHash {
+			return found.ID, nil
+		}
+	}
+	if err := existing.Err(); err != nil {
+		return "", fmt.Errorf("list billing portal configurations: %w", err)
+	}
+
+	config.AddMetadata(models.StripeMetadataSettingsHash, settingsHash)
 	result, err := configuration.New(config)
 	if err != nil {
 		return "", err
@@ -308,8 +330,20 @@ func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalC
 	return result.ID, nil
 }
 
+// portalSettingsHash identifies the settings by what would be sent to Stripe.
+func portalSettingsHash(config *stripe.BillingPortalConfigurationParams) string {
+	values := &form.Values{}
+	form.AppendTo(values, config)
+	sum := sha256.Sum256([]byte(values.Encode()))
+	return hex.EncodeToString(sum[:])
+}
+
 // portalSubscriptionUpdateParams turns plan switching off when there are no
 // plans to offer: Stripe rejects an enabled subscription_update without products.
+//
+// The price difference of a switch is invoiced at once, as for seats. Otherwise an upgrade
+// would be paid with the next invoice, which can be months away on a yearly plan. A switch to
+// a cheaper plan becomes a credit for later invoices, not a refund.
 func portalSubscriptionUpdateParams(prods []*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) *stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams {
 	if len(prods) == 0 {
 		return &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams{
@@ -318,7 +352,7 @@ func portalSubscriptionUpdateParams(prods []*stripe.BillingPortalConfigurationFe
 	}
 	return &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams{
 		Enabled:               stripe.Bool(true),
-		ProrationBehavior:     stripe.String("create_prorations"),
+		ProrationBehavior:     stripe.String("always_invoice"),
 		DefaultAllowedUpdates: stripe.StringSlice([]string{"price", "promotion_code"}),
 		Products:              prods,
 	}
