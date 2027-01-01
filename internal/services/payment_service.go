@@ -83,7 +83,6 @@ type PaymentClient interface {
 	FindAllPrices() ([]*stripe.Price, error)
 	FindAllProducts() ([]*stripe.Product, error)
 	FindCheckoutSessionByStripeId(stripeId string) (*stripe.CheckoutSession, error)
-	FindOrCreateCustomer(email string, name *string) (*stripe.Customer, error)
 	FindPriceByStripeId(stripeId string) (*stripe.Price, error)
 	FindProductByStripeId(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error)

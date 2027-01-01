@@ -89,33 +89,6 @@ func (c *StripeClient) CreateCustomer(email string, name *string, metadata *map[
 	return customer.New(params)
 }
 
-func (c *StripeClient) findCustomerByEmailAndUserId(email string, name *string) (*stripe.Customer, error) {
-	var cs *stripe.Customer
-	var params *stripe.CustomerSearchParams
-	if name == nil {
-		params = &stripe.CustomerSearchParams{
-			SearchParams: stripe.SearchParams{
-				Query: fmt.Sprintf("email:'%s'", email),
-				Limit: stripe.Int64(1),
-			},
-		}
-	} else {
-		params = &stripe.CustomerSearchParams{
-			SearchParams: stripe.SearchParams{
-				Query: fmt.Sprintf("email:'%s' AND name:'%s'", email, *name),
-				Limit: stripe.Int64(1),
-			},
-		}
-	}
-	result := customer.Search(params)
-
-	for result.Next() {
-		cs = result.Customer()
-		break
-	}
-	return cs, nil
-}
-
 func (c *StripeClient) FindAllProducts() ([]*stripe.Product, error) {
 	var data []*stripe.Product
 	params := &stripe.ProductListParams{}
@@ -156,14 +129,6 @@ func (c *StripeClient) FindProductByStripeId(stripeId string) (*stripe.Product, 
 
 func (c *StripeClient) FindPriceByStripeId(stripeId string) (*stripe.Price, error) {
 	return price.Get(stripeId, nil)
-}
-
-func (c *StripeClient) FindOrCreateCustomer(email string, name *string) (*stripe.Customer, error) {
-	cs, _ := c.findCustomerByEmailAndUserId(email, name)
-	if cs == nil {
-		return c.CreateCustomer(email, name, nil)
-	}
-	return cs, nil
 }
 
 // find stripe subscription by stripe id

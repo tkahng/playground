@@ -149,7 +149,6 @@ type MockPaymentClient struct {
 	FindAllPricesFunc                    func() ([]*stripe.Price, error)
 	FindAllProductsFunc                  func() ([]*stripe.Product, error)
 	FindCheckoutSessionByStripeIdFunc    func(stripeId string) (*stripe.CheckoutSession, error)
-	FindOrCreateCustomerFunc             func(email string, name *string) (*stripe.Customer, error)
 	FindPriceByStripeIdFunc              func(stripeId string) (*stripe.Price, error)
 	FindProductByStripeIdFunc            func(stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeIdFunc       func(stripeId string) (*stripe.Subscription, error)
@@ -268,19 +267,6 @@ func (t *MockPaymentClient) FindAllProducts() ([]*stripe.Product, error) {
 func (t *MockPaymentClient) FindCheckoutSessionByStripeId(stripeId string) (*stripe.CheckoutSession, error) {
 	if t.FindCheckoutSessionByStripeIdFunc != nil {
 		return t.FindCheckoutSessionByStripeIdFunc(stripeId)
-	}
-	return nil, mockPaymentErr
-}
-
-// FindOrCreateCustomer implements PaymentClient.
-func (t *MockPaymentClient) FindOrCreateCustomer(email string, name *string) (*stripe.Customer, error) {
-	if t.FindOrCreateCustomerFunc != nil {
-		return t.FindOrCreateCustomerFunc(email, name)
-	}
-	for _, customer := range t.CustomerByEmail {
-		if customer.Email == email {
-			return customer, nil
-		}
 	}
 	return nil, mockPaymentErr
 }
