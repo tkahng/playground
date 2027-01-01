@@ -303,8 +303,9 @@ export default function AccountSettingsPage() {
               <DialogTitle>Delete your account?</DialogTitle>
             </DialogHeader>
             <DialogDescription>
-              This deletes your account and removes you from your teams. The
-              teams and their projects stay. It cannot be undone.
+              This deletes your account and any blog posts you wrote, and
+              removes you from your teams. The teams and their projects stay. It
+              cannot be undone.
             </DialogDescription>
             <DialogFooter>
               <DialogClose asChild>

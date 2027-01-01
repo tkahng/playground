@@ -20,11 +20,13 @@ import {
 import MultipleSelector from "@/components/ui/multiple-selector";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { createUserRoles, rolesPaginate } from "@/lib/api";
+import { GetError } from "@/lib/error";
 import { UserDetailWithRoles } from "@/schema.types";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import { toast } from "sonner";
 import { z } from "zod";
 
 const formSchema = z.object({
@@ -81,6 +83,10 @@ export function UserRolesDialog({
       await queryClient.invalidateQueries({
         queryKey: ["user-roles-reverse", userId],
       });
+    },
+    onError: (error) => {
+      const err = GetError(error);
+      toast.error(err.detail || err.title || "Failed to assign roles");
     },
   });
   const form = useForm<z.infer<typeof formSchema>>({

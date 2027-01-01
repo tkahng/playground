@@ -34,6 +34,13 @@ const maxBatchSize = 1000
 // stuckAfter is well above the poller's 30 second limit per job, so running jobs are left alone.
 const stuckAfter = 5 * time.Minute
 
+// Finished jobs are kept for a while, to see what happened. Failed ones are kept longer, so that
+// there is time to look into them.
+const (
+	keepDoneJobs   = 7 * 24 * time.Hour
+	keepFailedJobs = 30 * 24 * time.Hour
+)
+
 type JobStore interface {
 	SaveJob(ctx context.Context, args *EnqueueParams) error
 	SaveManyJobs(ctx context.Context, jobs ...*EnqueueParams) error
@@ -42,6 +49,7 @@ type JobStore interface {
 	MarkDone(ctx context.Context, id uuid.UUID) error
 	MarkFailed(ctx context.Context, id uuid.UUID, reason string) error
 	RescheduleJob(ctx context.Context, id uuid.UUID, delay time.Duration) error
+	DeleteOldJobs(ctx context.Context, limit int) (int64, error)
 	RunInTx(ctx context.Context, fn func(JobStore) error) error
 }
 type DbJobStore struct {
@@ -263,6 +271,20 @@ func (s *DbJobStore) RescheduleJob(ctx context.Context, id uuid.UUID, delay time
 		WHERE id = $1 AND status = 'processing'
 	`, id, delay)
 	return err
+}
+
+// DeleteOldJobs deletes at most limit jobs that finished long enough ago, and returns how many.
+// A finished job doesn't change any more, so updated_at is when it finished.
+func (s *DbJobStore) DeleteOldJobs(ctx context.Context, limit int) (int64, error) {
+	return database.Exec(ctx, s.db, `
+		DELETE FROM app.jobs WHERE id IN (
+			SELECT id FROM app.jobs
+			WHERE (status = 'done' AND updated_at < clock_timestamp() - $1::interval)
+				OR (status = 'failed' AND updated_at < clock_timestamp() - $2::interval)
+			LIMIT $3
+			FOR UPDATE SKIP LOCKED
+		)
+	`, keepDoneJobs, keepFailedJobs, limit)
 }
 
 func strPtr(s string) *string { return &s }
