@@ -1,8 +1,6 @@
 import { RouteMap } from "@/components/route-map";
 import { Link, useRouterState } from "@tanstack/react-router";
 
-import { PlaygroundLandingHeader } from "@/components/playground-landing-header";
-import { PlaygroundMinimalFooter } from "@/components/playground-minimal-footer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -164,8 +162,7 @@ export default function ResetPasswordPage() {
   if (isSuccess) {
     return (
       <div className="flex flex-col min-h-screen">
-        <PlaygroundLandingHeader />
-        <main className="flex-1 flex items-center justify-center p-4">
+        <div className="flex-1 flex items-center justify-center p-4">
           <Card className="max-w-md w-full">
             <CardHeader className="text-center">
               <div className="mx-auto rounded-full w-12 h-12 bg-green-100 dark:bg-green-900 flex items-center justify-center mb-4">
@@ -198,15 +195,13 @@ export default function ResetPasswordPage() {
               </Button>
             </CardFooter>
           </Card>
-        </main>
-        <PlaygroundMinimalFooter />
+        </div>
       </div>
     );
   }
   return (
     <div className="flex flex-col min-h-screen">
-      <PlaygroundLandingHeader />
-      <main className="flex-1 flex items-center justify-center p-4">
+      <div className="flex-1 flex items-center justify-center p-4">
         <Card className="max-w-md w-full border-none drop-shadow-sm">
           <CardHeader>
             <div className="mx-auto rounded-full w-12 h-12 bg-primary/10 flex items-center justify-center mb-4">
@@ -360,8 +355,7 @@ export default function ResetPasswordPage() {
             </p>
           </CardFooter>
         </Card>
-      </main>
-      <PlaygroundMinimalFooter />
+      </div>
     </div>
   );
 }

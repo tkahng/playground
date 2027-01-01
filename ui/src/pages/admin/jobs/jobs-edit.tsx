@@ -56,7 +56,7 @@ export default function JobsEdit() {
     queryKey: ["get-job", jobId],
     queryFn: async () => {
       if (!user?.tokens.access_token || !jobId) {
-        throw new Error("Missing access token or Permission ID");
+        throw new Error("Missing access token or job ID");
       }
 
       return adminJobQueries.getJob(user.tokens.access_token, jobId);
@@ -65,10 +65,10 @@ export default function JobsEdit() {
   const mutation = useMutation({
     mutationFn: (values: z.infer<typeof formSchema>) => {
       if (!user?.tokens.access_token || !jobId) {
-        throw new Error("Missing access token or Permission ID");
+        throw new Error("Missing access token or job ID");
       }
       if (!job) {
-        throw new Error("Permission not found");
+        throw new Error("Job not found");
       }
       return adminJobQueries.updateJob(user.tokens.access_token, jobId, {
         ...values,
@@ -83,10 +83,10 @@ export default function JobsEdit() {
           adminJobQueries.getJob(user!.tokens.access_token, jobId!),
       });
       form.reset({ status: updatedRole.status });
-      toast.success("Permission updated!");
+      toast.success("Job updated!");
     },
     onError: (err) => {
-      toast.error(`Failed to update Permission: ${err.message}`);
+      toast.error(`Failed to update job: ${err.message}`);
     },
   });
   const form = useForm<z.infer<typeof formSchema>>({
@@ -116,7 +116,7 @@ export default function JobsEdit() {
   }
   if (loading) return <CenteredSpinner />;
   if (error) return <p>Error: {error.message}</p>;
-  if (!job) return <p>Role not found</p>;
+  if (!job) return <p>Job not found</p>;
 
   return (
     <div className="space-y-6">

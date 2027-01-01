@@ -215,6 +215,10 @@ export default function UserEdit() {
       await queryClient.invalidateQueries({
         queryKey: ["userInfo", userId],
       });
+      // The dialog can offer it again.
+      await queryClient.invalidateQueries({
+        queryKey: ["user-permissions-reverse", userId],
+      });
       toast.success("Permission deleted");
     },
     onError: (error) => {
@@ -477,11 +481,14 @@ export default function UserEdit() {
                   cell: ({ row }) => {
                     return (
                       <p>
-                        {row.original.is_directly_assigned && "DIRECT"},{" "}
-                        {row.original.roles.length &&
-                          row.original.roles
-                            .map((role) => role.name)
-                            .join(", ")}
+                        {[
+                          ...(row.original.is_directly_assigned
+                            ? ["Direct"]
+                            : []),
+                          ...row.original.roles.map(
+                            (role) => `Role: ${role.name}`,
+                          ),
+                        ].join(", ")}
                       </p>
                     );
                   },

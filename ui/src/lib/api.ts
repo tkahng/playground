@@ -532,61 +532,16 @@ export const getUserInfo = async (
   const userRoles = await getUserRoles(token, id);
   const userPermissions = await getUserPermissions(token, id, false);
   const accoutns = await getUserAccounts(token, id);
-  const userPerms: {
-    created_at: string;
-    description: string | null;
-    id: string;
-    is_directly_assigned: boolean;
-    name: string;
-    roles:
-      | {
-          created_at: string;
-          description?: string;
-          id: string;
-          name: string;
-          // permissions?: components["schemas"]["Permission"][] | null;
-          updated_at: string;
-        }[];
-    updated_at: string;
-  }[] = [];
-  if (userPermissions.data?.length) {
-    const ids: Set<string> = new Set();
-    userPermissions.data.forEach((p) => {
-      if (p.role_ids?.length) {
-        p.role_ids.forEach((r) => {
-          ids.add(r);
-        });
-      }
-    });
-    // const roles = await rolesPaginate(token, {
-    //   page: 0,
-    //   per_page: 50,
-    //   ids: Array.from(ids),
-    // });
-    // if (roles.data?.length) {
-    //   // const map = new Map(roles.data.map((x) => [x.id, x]));
-    //   // roles.data.forEach((r) => {
-    //   //   // const { permissions, ...rest } = r;
-    //   //   // const roleList: components["schemas"]["RoleWithPermissions"][] = [];
-    //   //   // if (r.permissions?.length) {
-    //   //   //   r.permissions.forEach((permssion) => {
-    //   //   //     const role = map.get(id.id);
-    //   //   //     if (role) {
-    //   //   //       roleList.push(role);
-    //   //   //     }
-    //   //   //   });
-    //   //   // }
-    //   //   // userPerms.push({
-    //   //   //   ...rest,
-    //   //   //   roles: roleList,
-    //   //   // });
-    //   // });
-    // }
-  }
   return {
     ...user,
     roles: userRoles.data,
-    permissions: userPerms,
+    permissions: (userPermissions.data ?? []).map((permission) => ({
+      ...permission,
+      // The API gives only the IDs of the roles. They are all roles of this user.
+      roles: (userRoles.data ?? []).filter((role) =>
+        permission.role_ids?.includes(role.id),
+      ),
+    })),
     accounts: accoutns.data || [],
   };
 };
