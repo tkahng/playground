@@ -206,6 +206,34 @@ func emitRpsGameCompleted(ctx context.Context, app core.App, result *services.Rp
 	}
 }
 
+// emitRpsGameDeclined tells both participants that the guest declined (best-effort). The guest gets
+// it too, so that their open pages update.
+func emitRpsGameDeclined(ctx context.Context, app core.App, result *services.RpsGameWithParticipants) {
+	hostID, guestID := result.RequestingParticipant.PlayerID, result.InvitedParticipant.PlayerID
+	data := notification.RpsGameCancelledData{
+		GameID:             result.RpsGame.ID,
+		CancellingPlayerID: guestID,
+	}
+	for playerID, body := range map[uuid.UUID]string{
+		hostID:  "Your Rock Paper Scissors challenge was declined",
+		guestID: "You declined the Rock Paper Scissors challenge",
+	} {
+		payload := notification.NewNotificationPayload("Challenge declined", body, data)
+		if err := app.PlayerNotificationPublisher().Notify(ctx, playerID, data.Kind(), payload); err != nil {
+			slog.WarnContext(ctx, "rps declined notify failed", "player_id", playerID, "error", err)
+		}
+	}
+}
+
+// emitRpsGameAnswered tells both participants how the guest answered: with a move, or by declining.
+func emitRpsGameAnswered(ctx context.Context, app core.App, result *services.RpsGameWithParticipants) {
+	if result.RpsGame.Status == models.RpsGameStatusCancelled {
+		emitRpsGameDeclined(ctx, app, result)
+		return
+	}
+	emitRpsGameCompleted(ctx, app, result)
+}
+
 func getRpsGameInviteFromTokenQuery(app core.App, ctx context.Context, token string) (*models.RpsGameInvite, error) {
 	rpsGameInvite, err := app.Adapter().Gaming().FindRpsGameInvite(ctx, &stores.RpsGameInviteFilter{
 		Tokens: []string{token},
@@ -277,7 +305,7 @@ func bindSubmitMoveWithTokenApi(api huma.API, app core.App) {
 			if txErr != nil {
 				return nil, txErr
 			}
-			emitRpsGameCompleted(ctx, app, rpsGameWithParticipants)
+			emitRpsGameAnswered(ctx, app, rpsGameWithParticipants)
 			return &ApiSingleOutput[*RpsGameWithParticipants]{
 				Body: ApiSingleResponse[*RpsGameWithParticipants]{
 					Data: &RpsGameWithParticipants{
@@ -393,7 +421,7 @@ func bindSubmitMoveToRpsGameApi(api huma.API, app core.App) {
 			if err != nil {
 				return nil, err
 			}
-			emitRpsGameCompleted(ctx, app, rpsGameWithParticipants)
+			emitRpsGameAnswered(ctx, app, rpsGameWithParticipants)
 			return &ApiSingleOutput[*RpsGameWithParticipants]{
 				Body: ApiSingleResponse[*RpsGameWithParticipants]{
 					Data: &RpsGameWithParticipants{
