@@ -14,6 +14,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/notification"
 	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/slug"
 	"github.com/tkahng/playground/internal/tools/types"
@@ -54,7 +55,7 @@ type DbTaskStoreInterface interface { // size=16 (0x10)
 	GetTeamTaskStats(ctx context.Context, teamId uuid.UUID) (*models.TaskStats, error)
 	GetTaskStats(ctx context.Context) (*models.TaskStats, error)
 	FindAndUpdateTask(ctx context.Context, taskID uuid.UUID, input *UpdateTaskDto) error
-	FindTasksDueToday(ctx context.Context) ([]*models.Task, error)
+	FindUncompletedTasksDueBetween(ctx context.Context, from, to time.Time) ([]*models.Task, error)
 	FindTasksOverdue(ctx context.Context) ([]*models.Task, error)
 	ArchiveWorkflow(ctx context.Context, workflowID uuid.UUID) (*models.Workflow, error)
 	CreateWorkflow(ctx context.Context, input *CreateWorkflowDTO) (*models.Workflow, error)
@@ -1716,41 +1717,40 @@ func (s *DbTaskStore) GetTaskStats(ctx context.Context) (*models.TaskStats, erro
 	return &res[0], nil
 }
 
-// FindTasksDueToday returns non-done tasks whose end_at falls within today (UTC).
-func (s *DbTaskStore) FindTasksDueToday(ctx context.Context) ([]*models.Task, error) {
-	now := time.Now().UTC()
-	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	endOfDay := startOfDay.Add(24 * time.Hour)
-	return repository.Task.Get(
-		ctx,
-		s.db,
-		&map[string]any{
-			"_and": []map[string]any{
-				{"end_at": map[string]any{repository.Gte: startOfDay}},
-				{"end_at": map[string]any{repository.Lt: endOfDay}},
-				{"status": map[string]any{repository.Neq: models.TaskStatusDone}},
-			},
-		},
-		nil,
-		nil,
-		nil,
-	)
+// FindUncompletedTasksDueBetween returns tasks whose end_at is from the first time up to, but not
+// including, the second. Whether a task is completed depends on its column.
+func (s *DbTaskStore) FindUncompletedTasksDueBetween(ctx context.Context, from, to time.Time) ([]*models.Task, error) {
+	return database.QueryAll[*models.Task](ctx, s.db, `
+		SELECT t.*
+		FROM task.tasks t
+		LEFT JOIN task.workflow_statuses ws ON ws.id = t.workflow_status_id
+		WHERE t.end_at >= $1 AND t.end_at < $2
+			AND NOT COALESCE(ws.is_completed, t.status = 'done')
+	`, from, to)
 }
 
-// FindTasksOverdue returns non-done tasks whose end_at is before today (UTC).
+// FindTasksOverdue returns uncompleted tasks whose end_at is before today (UTC), if someone still
+// has to be told: an active assignee, reporter or creator who wants this notification and has no
+// reminder for this due date. Whether a task is completed depends on its column.
 func (s *DbTaskStore) FindTasksOverdue(ctx context.Context) ([]*models.Task, error) {
 	startOfDay := time.Now().UTC().Truncate(24 * time.Hour)
-	return repository.Task.Get(
-		ctx,
-		s.db,
-		&map[string]any{
-			"_and": []map[string]any{
-				{"end_at": map[string]any{repository.Lt: startOfDay}},
-				{"status": map[string]any{repository.Neq: models.TaskStatusDone}},
-			},
-		},
-		nil,
-		nil,
-		nil,
-	)
+	return database.QueryAll[*models.Task](ctx, s.db, `
+		SELECT t.*
+		FROM task.tasks t
+		LEFT JOIN task.workflow_statuses ws ON ws.id = t.workflow_status_id
+		WHERE t.end_at < $1
+			AND NOT COALESCE(ws.is_completed, t.status = 'done')
+			AND EXISTS (
+				SELECT 1 FROM org.team_members m
+				WHERE m.id IN (t.assignee_id, t.reporter_id, t.created_by_member_id) AND m.active
+					AND NOT EXISTS (
+						SELECT 1 FROM messaging.team_notification_preferences p
+						WHERE p.team_member_id = m.id AND p.type = $2 AND NOT p.enabled
+					)
+					AND NOT EXISTS (
+						SELECT 1 FROM messaging.task_reminders r
+						WHERE r.task_id = t.id AND r.team_member_id = m.id AND r.type = $2 AND r.due_date = t.end_at
+					)
+			)
+	`, startOfDay, notification.TaskOverdueNotificationData{}.Kind())
 }

@@ -613,3 +613,39 @@ func TestDbJobStore_ReleaseStuckJobs(t *testing.T) {
 		})
 	}
 }
+
+// Finished jobs are deleted after a while, so that the table doesn't grow for ever. Failed ones
+// stay longer, to look into them. A job that still has to run is never deleted, however old it is.
+func TestDbJobStore_DeleteOldJobs(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		// Jobs on both sides of each limit. The kind says what must happen.
+		_, err := db.Exec(ctx, `
+			INSERT INTO app.jobs (kind, status, updated_at)
+			SELECT kind, status::app.job_status, clock_timestamp() - age::interval
+			FROM (VALUES
+				('delete done', 'done', '8 days'),
+				('keep done', 'done', '6 days'),
+				('delete failed', 'failed', '31 days'),
+				('keep failed', 'failed', '29 days'),
+				('keep pending', 'pending', '1 year'),
+				('keep processing', 'processing', '1 year')
+			) AS job (kind, status, age)`)
+		require.NoError(t, err)
+		store := NewDbJobStore(db)
+
+		// The limit holds, so a large backlog can be deleted in parts.
+		deleted, err := store.DeleteOldJobs(ctx, 1)
+		require.NoError(t, err)
+		assert.EqualValues(t, 1, deleted)
+
+		// The next call deletes the other one. Nothing else is old enough.
+		deleted, err = store.DeleteOldJobs(ctx, 10)
+		require.NoError(t, err)
+		assert.EqualValues(t, 1, deleted)
+		kept, err := database.QueryManySingleColumn[string](ctx, db, "SELECT kind FROM app.jobs")
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []string{"keep done", "keep failed", "keep pending", "keep processing"}, kept)
+	})
+}

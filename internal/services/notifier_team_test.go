@@ -120,7 +120,7 @@ func TestTaskNotifications_DeletedTaskOrProjectSendsNothing(t *testing.T) {
 
 		// No job fails.
 		assert.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, assignee.ID))
-		assert.NoError(t, notifier.NotifyTaskDueToday(ctx, task.ID))
+		assert.NoError(t, notifier.NotifyTaskDueSoon(ctx, task.ID, time.Now()))
 		assert.NoError(t, notifier.NotifyTaskOverdue(ctx, task.ID))
 		assert.NoError(t, notifier.NotifyTaskCompleted(ctx, task.ID, assigner.ID, time.Now()))
 		assert.NoError(t, notifier.NotifyTaskStatusChanged(ctx, task.ID, "todo", "in_progress", assigner.ID))
@@ -148,7 +148,7 @@ func TestTaskNotifications_DatabaseErrorFailsTheJob(t *testing.T) {
 		require.Error(t, err)
 
 		assert.Error(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, assignee.ID))
-		assert.Error(t, notifier.NotifyTaskDueToday(ctx, task.ID))
+		assert.Error(t, notifier.NotifyTaskDueSoon(ctx, task.ID, time.Now()))
 		assert.Error(t, notifier.NotifyTaskOverdue(ctx, task.ID))
 		assert.Error(t, notifier.NotifyTaskCompleted(ctx, task.ID, assigner.ID, time.Now()))
 		assert.Error(t, notifier.NotifyTaskStatusChanged(ctx, task.ID, "todo", "in_progress", assigner.ID))

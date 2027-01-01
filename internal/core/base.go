@@ -406,6 +406,9 @@ func (app *BaseApp) RunBackgroundProcesses(ctx context.Context) {
 	if err := workers.SeedRpsExpiryWarningJob(ctx, app.JobManager()); err != nil {
 		app.Logger().ErrorContext(ctx, "failed to seed rps expiry warning job", slog.Any("error", err))
 	}
+	if err := workers.SeedOldJobsJob(ctx, app.JobManager()); err != nil {
+		app.Logger().ErrorContext(ctx, "failed to seed old jobs sweep", slog.Any("error", err))
+	}
 
 	run("task notification scheduler", func() {
 		app.Logger().Info("Starting task notification scheduler")

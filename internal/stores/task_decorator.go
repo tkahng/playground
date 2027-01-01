@@ -2,6 +2,7 @@ package stores
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/database"
@@ -43,7 +44,6 @@ type TaskDecorator struct {
 	GetTeamTaskStatsFunc            func(ctx context.Context, teamId uuid.UUID) (*models.TaskStats, error)
 	GetTaskStatsFunc                func(ctx context.Context) (*models.TaskStats, error)
 	FindAndUpdateTaskFunc           func(ctx context.Context, taskID uuid.UUID, input *UpdateTaskDto) error
-	FindTasksDueTodayFunc           func(ctx context.Context) ([]*models.Task, error)
 	FindTasksOverdueFunc            func(ctx context.Context) ([]*models.Task, error)
 	ArchiveWorkflowFunc             func(ctx context.Context, workflowID uuid.UUID) (*models.Workflow, error)
 	CreateWorkflowFunc              func(ctx context.Context, input *CreateWorkflowDTO) (*models.Workflow, error)
@@ -464,15 +464,9 @@ func (t *TaskDecorator) CreateTaskFromInput(ctx context.Context, teamID uuid.UUI
 	return t.Delegate.CreateTaskFromInput(ctx, teamID, projectID, memberID, input)
 }
 
-// FindTasksDueToday implements DbTaskStoreInterface.
-func (t *TaskDecorator) FindTasksDueToday(ctx context.Context) ([]*models.Task, error) {
-	if t.FindTasksDueTodayFunc != nil {
-		return t.FindTasksDueTodayFunc(ctx)
-	}
-	if t.Delegate == nil {
-		return nil, ErrDelegateNil
-	}
-	return t.Delegate.FindTasksDueToday(ctx)
+// FindUncompletedTasksDueBetween implements DbTaskStoreInterface.
+func (t *TaskDecorator) FindUncompletedTasksDueBetween(ctx context.Context, from, to time.Time) ([]*models.Task, error) {
+	return t.Delegate.FindUncompletedTasksDueBetween(ctx, from, to)
 }
 
 // FindTasksOverdue implements DbTaskStoreInterface.

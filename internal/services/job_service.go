@@ -55,14 +55,22 @@ func (d *DbJobService) EnqueueTaskCompletedJob(ctx context.Context, job *workers
 	})
 }
 
-// EnqueTaskDueJob implements JobService.
+// EnqueTaskDueJob queues the message that a task is due soon, for 24 hours before the due date.
+// If that time has already passed, nothing is queued. A job that waits for an earlier due date
+// of the task is replaced.
 func (d *DbJobService) EnqueTaskDueJob(ctx context.Context, job *workers.TaskDueTodayJobArgs) error {
+	sendAt := job.DueDate.Add(-taskDueNotice)
+	if sendAt.Before(time.Now()) {
+		return nil
+	}
 	uniqueKey := "task_due_today:" + job.TaskID.String()
 	return d.manager.Enqueue(ctx, &jobs.EnqueueParams{
-		Args:        job,
-		UniqueKey:   &uniqueKey,
-		RunAfter:    job.DueDate.Add(time.Second * 10),
-		MaxAttempts: 3,
+		Args:      job,
+		UniqueKey: &uniqueKey,
+		RunAfter:  sendAt,
+		// The hourly check doesn't queue this job again once it has run, so it keeps trying for
+		// about 17 minutes.
+		MaxAttempts: 10,
 	})
 }
 
@@ -200,6 +208,7 @@ func (d *DbJobService) RegisterWorkers(mail OtpMailService, notification Notifie
 	jobs.RegisterWorker(d.manager, workers.NewRpsExpiryWarningWorker(adapter, playerNotifier, d.manager))
 	jobs.RegisterWorker(d.manager, workers.NewTeamSeatsWorker(teamSeats))
 	jobs.RegisterWorker(d.manager, workers.NewCustomerDeletedWorker(customers))
+	jobs.RegisterWorker(d.manager, workers.NewOldJobsWorker(d.manager, d.manager))
 }
 
 // EnqueueOtpMailJob implements JobService.

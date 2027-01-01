@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/apis"
@@ -177,5 +178,40 @@ func TestApi_TaskUpdate_EnquesDueDateJobs(t *testing.T) {
 		for _, tt := range tests {
 			tt.Test(t)
 		}
+	})
+}
+
+// People hear that a task is due soon once, 24 hours before it is due. A due date that is closer
+// gets no message, and the message for a date that was moved is not sent.
+func TestApi_TaskDueSoon_FollowsTheDueDate(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		team, task := setupTaskCommentFixture(t, ctx, testApi)
+		header, _ := core.CreateAccessHeaderAndRefreshToken(t, testApi.App, team.User.Email)
+
+		// The date has nanoseconds, which an API client may send and Postgres doesn't keep.
+		setDueDate := func(dueIn time.Duration) {
+			resp := testApi.TestApi.Put("/tasks/"+task.ID.String(), header,
+				stores.UpdateTaskDto{Name: "task", ReporterID: &team.Member.ID, EndAt: types.Pointer(time.Now().Add(dueIn + time.Nanosecond))})
+			require.Equal(t, http.StatusNoContent, resp.Code, resp.Body.String())
+		}
+
+		// A new task that is due in 10 hours gets no due-soon job.
+		resp := testApi.TestApi.Post("/task-projects/"+task.ProjectID.String(), header,
+			services.TaskFields{Name: "new", Status: models.TaskStatusTodo, EndAt: types.Pointer(time.Now().Add(10 * time.Hour))})
+		require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+		assert.Zero(t, countJobsByKind(t, ctx, db, "task_due_today"))
+
+		// A due date is set, and then moved to less than a day away. The job for the first date
+		// still runs, but sends nothing.
+		setDueDate(48 * time.Hour)
+		require.EqualValues(t, 1, countJobsByKind(t, ctx, db, "task_due_today"))
+		setDueDate(10 * time.Hour)
+		assert.Empty(t, runTaskJobs(t, ctx, testApi, db, "task_due_today"))
+
+		// A date further away works again. The task's reporter is told once.
+		setDueDate(72 * time.Hour)
+		assert.Equal(t, []uuid.UUID{team.Member.ID}, runTaskJobs(t, ctx, testApi, db, "task_due_today"))
 	})
 }

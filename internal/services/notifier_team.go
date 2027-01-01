@@ -22,7 +22,7 @@ type Notifier interface {
 	NotifyMembersOfNewMember(ctx context.Context, teamMemberID uuid.UUID) error
 	NotifyAssignedToTask(ctx context.Context, taskID uuid.UUID, assignedByMemberID uuid.UUID, assigneeMemberID uuid.UUID) error
 
-	NotifyTaskDueToday(ctx context.Context, taskID uuid.UUID) error
+	NotifyTaskDueSoon(ctx context.Context, taskID uuid.UUID, dueDate time.Time) error
 	NotifyTaskCompleted(ctx context.Context, taskID uuid.UUID, completedByMemberID uuid.UUID, completedAt time.Time) error
 	NotifyTaskOverdue(ctx context.Context, taskID uuid.UUID) error
 	NotifyTaskStatusChanged(ctx context.Context, taskID uuid.UUID, oldStatus string, newStatus string, changedByMemberID uuid.UUID) error
@@ -104,11 +104,16 @@ func (d *DbNotifier) send(ctx context.Context, memberIDs []uuid.UUID, notifType 
 			return nil
 		}
 	}
-	overLimit, err := d.adapter.Notification().FindMembersOverRateLimit(
-		ctx, memberIDs, notifType, time.Now().Add(-notificationRateWindow), notificationRateLimit,
-	)
-	if err != nil {
-		return fmt.Errorf("checking notification rate limit: %w", err)
+	// The due-soon message has only one chance to be sent, and many tasks can be due at the same
+	// time. So it has no limit. The hourly check tries the overdue one again.
+	var overLimit []uuid.UUID
+	if notifType != (notification.TaskDueTodayNotificationData{}).Kind() {
+		overLimit, err = d.adapter.Notification().FindMembersOverRateLimit(
+			ctx, memberIDs, notifType, time.Now().Add(-notificationRateWindow), notificationRateLimit,
+		)
+		if err != nil {
+			return fmt.Errorf("checking notification rate limit: %w", err)
+		}
 	}
 	if len(overLimit) > 0 {
 		overSet := make(map[uuid.UUID]struct{}, len(overLimit))
@@ -269,8 +274,10 @@ func (d *DbNotifier) NotifyMembersOfNewMember(ctx context.Context, teamMemberID 
 	return d.sendToMembers(ctx, recipientIDs, payload.Kind(), payloadBytes, notificationPayload)
 }
 
-// NotifyTaskDueToday notifies task stakeholders that the task is due today.
-func (d *DbNotifier) NotifyTaskDueToday(ctx context.Context, taskID uuid.UUID) error {
+// NotifyTaskDueSoon notifies task stakeholders that the task is due within 24 hours. It sends
+// nothing if the task has another due date than the one the job was queued for, or if that
+// moment has passed. After that, the overdue notification is the right one.
+func (d *DbNotifier) NotifyTaskDueSoon(ctx context.Context, taskID uuid.UUID, dueDate time.Time) error {
 	task, err := d.adapter.Task().FindTaskByID(ctx, taskID)
 	if err != nil {
 		return err
@@ -278,8 +285,20 @@ func (d *DbNotifier) NotifyTaskDueToday(ctx context.Context, taskID uuid.UUID) e
 	if task == nil {
 		return nil // deleted before this job ran
 	}
-	if !isWithinPastHours(task.EndAt, 24*time.Hour) {
-		slog.DebugContext(ctx, "task is not due today", slog.String("task_id", taskID.String()))
+	// Postgres keeps microseconds, and the job has the date as the client sent it.
+	if task.EndAt == nil || !task.EndAt.Equal(dueDate.Truncate(time.Microsecond)) {
+		slog.DebugContext(ctx, "task has another due date", slog.String("task_id", taskID.String()))
+		return nil
+	}
+	if !time.Now().Before(*task.EndAt) {
+		slog.DebugContext(ctx, "task is already due", slog.String("task_id", taskID.String()))
+		return nil
+	}
+	completed, err := d.isTaskCompleted(ctx, task)
+	if err != nil {
+		return err
+	}
+	if completed {
 		return nil
 	}
 	payload := notification.TaskDueTodayNotificationData{
@@ -287,8 +306,8 @@ func (d *DbNotifier) NotifyTaskDueToday(ctx context.Context, taskID uuid.UUID) e
 		DueDate: *task.EndAt,
 	}
 	notificationPayload := notification.NewNotificationPayload(
-		"There is a task due today.",
-		task.Name+" is due today.",
+		"There is a task due soon.",
+		task.Name+" is due within 24 hours.",
 		payload,
 	)
 	payloadBytes, err := json.Marshal(notificationPayload)
@@ -303,6 +322,21 @@ func (d *DbNotifier) NotifyTaskDueToday(ctx context.Context, taskID uuid.UUID) e
 	return d.send(ctx, memberIDs, payload.Kind(), payloadBytes, notificationPayload, task)
 }
 
+// isTaskCompleted reports whether a task counts as completed. Its column says so, because a team
+// can choose that for each one.
+func (d *DbNotifier) isTaskCompleted(ctx context.Context, task *models.Task) (bool, error) {
+	if task.WorkflowStatusID != nil {
+		column, err := d.adapter.Task().FindWorkflowStatusByID(ctx, *task.WorkflowStatusID)
+		if err != nil {
+			return false, err
+		}
+		if column != nil {
+			return column.IsCompleted, nil
+		}
+	}
+	return task.Status == models.TaskStatusDone, nil
+}
+
 // NotifyTaskCompleted notifies task stakeholders that the task has been completed.
 func (d *DbNotifier) NotifyTaskCompleted(ctx context.Context, taskID uuid.UUID, completedByMemberID uuid.UUID, completedAt time.Time) error {
 	task, err := d.adapter.Task().FindTaskByID(ctx, taskID)
@@ -312,16 +346,9 @@ func (d *DbNotifier) NotifyTaskCompleted(ctx context.Context, taskID uuid.UUID, 
 	if task == nil {
 		return nil // deleted before this job ran
 	}
-	// The column says whether the task is completed, because a team can choose that for each one.
-	completed := task.Status == models.TaskStatusDone
-	if task.WorkflowStatusID != nil {
-		column, err := d.adapter.Task().FindWorkflowStatusByID(ctx, *task.WorkflowStatusID)
-		if err != nil {
-			return err
-		}
-		if column != nil {
-			completed = column.IsCompleted
-		}
+	completed, err := d.isTaskCompleted(ctx, task)
+	if err != nil {
+		return err
 	}
 	if !completed {
 		return nil // reopened before this job ran
@@ -363,7 +390,11 @@ func (d *DbNotifier) NotifyTaskOverdue(ctx context.Context, taskID uuid.UUID) er
 	if task == nil {
 		return nil // deleted before this job ran
 	}
-	if task.Status == models.TaskStatusDone {
+	completed, err := d.isTaskCompleted(ctx, task)
+	if err != nil {
+		return err
+	}
+	if completed {
 		slog.DebugContext(ctx, "task already done, skipping overdue notification", slog.String("task_id", taskID.String()))
 		return nil
 	}
@@ -489,7 +520,7 @@ type TaskDueTodayWorker struct {
 }
 
 func (a *TaskDueTodayWorker) Work(ctx context.Context, job *jobs.Job[workers.TaskDueTodayJobArgs]) error {
-	return a.notifier.NotifyTaskDueToday(ctx, job.Args.TaskID)
+	return a.notifier.NotifyTaskDueSoon(ctx, job.Args.TaskID, job.Args.DueDate)
 }
 
 func NewTaskDueTodayWorker(notifier Notifier) *TaskDueTodayWorker {
@@ -686,11 +717,3 @@ func NewTaskCommentMentionWorker(notifier Notifier) *TaskCommentMentionWorker {
 }
 
 var _ jobs.Worker[workers.TaskCommentMentionJobArgs] = (*TaskCommentMentionWorker)(nil)
-
-func isWithinPastHours(t *time.Time, dur time.Duration) bool {
-	if t == nil {
-		return false
-	}
-	diff := time.Since(*t)
-	return diff > 0 && diff <= dur
-}

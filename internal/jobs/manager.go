@@ -43,6 +43,11 @@ func (j *DbJobManager) EnqueueMany(ctx context.Context, jobs ...*EnqueueParams) 
 	return j.store.SaveManyJobs(ctx, jobs...)
 }
 
+// DeleteOldJobs implements JobManager.
+func (j *DbJobManager) DeleteOldJobs(ctx context.Context, limit int) (int64, error) {
+	return j.store.DeleteOldJobs(ctx, limit)
+}
+
 // Run implements JobManagerInterface.
 func (j *DbJobManager) Run(ctx context.Context) error {
 	return j.poller.Run(ctx)
@@ -52,6 +57,7 @@ type JobManager interface {
 	Dispatcher
 	Enqueuer
 	Poller
+	DeleteOldJobs(ctx context.Context, limit int) (int64, error)
 	WithTx(db database.Dbx) JobManager
 }
 

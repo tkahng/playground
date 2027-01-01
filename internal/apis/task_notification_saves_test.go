@@ -45,7 +45,7 @@ func TestApi_TaskChanges_SaveNothingWhenNotificationsCannotBeQueued(t *testing.T
 
 		taskURL := "/tasks/" + task.ID.String()
 		projectURL := "/task-projects/" + task.ProjectID.String()
-		tomorrow := types.Pointer(time.Now().Add(24 * time.Hour))
+		dueDate := types.Pointer(time.Now().Add(48 * time.Hour)) // far enough for a due-soon job
 
 		// Every route that notifies someone, with each kind of job it queues. A due date queues
 		// two jobs. The second is refused, so the first must not stay either.
@@ -56,10 +56,10 @@ func TestApi_TaskChanges_SaveNothingWhenNotificationsCannotBeQueued(t *testing.T
 			body       any
 			refusedJob string
 		}{
-			{"new task with a due date", http.MethodPost, projectURL, services.TaskFields{Name: "new", Status: models.TaskStatusTodo, EndAt: tomorrow}, "task_overdue"},
+			{"new task with a due date", http.MethodPost, projectURL, services.TaskFields{Name: "new", Status: models.TaskStatusTodo, EndAt: dueDate}, "task_overdue"},
 			{"new task with an assignee", http.MethodPost, projectURL, services.TaskFields{Name: "new", Status: models.TaskStatusTodo, AssigneeID: &other.Member.ID}, "assigned_to_task"},
 			{"assign a task", http.MethodPut, taskURL, stores.UpdateTaskDto{Name: "changed", AssigneeID: &other.Member.ID}, "assigned_to_task"},
-			{"change a due date", http.MethodPut, taskURL, stores.UpdateTaskDto{Name: "changed", EndAt: tomorrow}, "task_overdue"},
+			{"change a due date", http.MethodPut, taskURL, stores.UpdateTaskDto{Name: "changed", EndAt: dueDate}, "task_overdue"},
 			{"complete a task", http.MethodPut, taskURL, stores.UpdateTaskDto{Name: "changed", Status: models.TaskStatusDone}, "task_completed"},
 			{"change a task's status", http.MethodPut, taskURL, stores.UpdateTaskDto{Name: "changed", Status: models.TaskStatusInProgress}, "task_status_changed"},
 			{"complete a task on the board", http.MethodPut, taskURL + "/position-status", apis.TaskPositionStatusDTO{Status: models.TaskStatusDone}, "task_completed"},
