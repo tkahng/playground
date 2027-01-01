@@ -32,6 +32,7 @@ var (
 		"request-password-reset",
 		"reset-password",
 		"signin",
+		"signout",
 		"signup",
 		"stripe-products-with-prices",
 		"stripe-webhook",
@@ -65,7 +66,6 @@ var (
 		"me-delete",
 		"meUpdate",
 		"request-verification",
-		"signout",
 		"update-media",
 		"upload-media",
 	}

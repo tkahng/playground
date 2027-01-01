@@ -1,5 +1,6 @@
 import { refreshToken, signIn, signUp as signUpApi } from "@/lib/api";
 import {
+  endSession,
   getSession,
   keepSessionFresh,
   loadSession,
@@ -69,9 +70,6 @@ export const AuthProvider: React.FC<{
     setSession(data);
     return data;
   };
-  const logout = async () => {
-    setSession(null);
-  };
   /** Renews the session, or signs in with the refresh token of a new one. */
   const getOrRefreshToken = async (token?: string) => {
     if (!token) return renewSession();
@@ -89,7 +87,7 @@ export const AuthProvider: React.FC<{
         user,
         signUp: signUp2,
         login,
-        logout,
+        logout: endSession,
         checkAuth,
         getOrRefreshToken,
       }}

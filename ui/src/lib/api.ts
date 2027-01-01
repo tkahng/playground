@@ -29,14 +29,10 @@ export const signIn = async (args: SigninInput): Promise<UserInfoTokens> => {
   return data;
 };
 
-export const signOut = async (
-  token: string,
-  refreshToken: string
-): Promise<void> => {
+export const signOut = async (refreshToken: string): Promise<void> => {
   const { error } = await client.POST("/api/auth/signout", {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
+    // Still sent when the page closes right after signing out.
+    keepalive: true,
     body: {
       refresh_token: refreshToken,
     },

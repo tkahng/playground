@@ -892,7 +892,7 @@ export interface paths {
         put?: never;
         /**
          * Signout
-         * @description Signout
+         * @description End the session of a refresh token. It needs no access token, which can expire before the user signs out.
          */
         post: operations["signout"];
         delete?: never;
@@ -8052,17 +8052,8 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ErrorModel"];
-                };
-            };
-            /** @description Not Found */
-            404: {
+            /** @description Bad Request */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

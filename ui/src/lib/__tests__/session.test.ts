@@ -14,6 +14,7 @@ const LIFETIME_S = 900;
 const RENEW = "/api/auth/refresh-token";
 const DATA = "/api/data";
 const PASSWORD = "/api/auth/password-reset";
+const SIGNOUT = "/api/auth/signout";
 
 type Session = typeof import("../session");
 type Handler = (request: Request) => Response | Promise<Response>;
@@ -111,6 +112,7 @@ beforeEach(() => {
   vi.stubGlobal("location", { origin: location.origin, reload });
   handlers = {
     [RENEW]: () => json(200, issue()),
+    [SIGNOUT]: () => new Response(null, { status: 204 }),
     // Refuses expired tokens, as the server does.
     [DATA]: (r) => {
       const token = r.headers.get("Authorization")!.split(".")[1]!;
@@ -673,6 +675,70 @@ describe("changing the password", () => {
     };
 
     await changePassword(tab);
+    expect(tab.getSession()).toBeNull();
+    expect(saved()).toBeNull();
+  });
+});
+
+// Signing out also ends the session on the server. Otherwise its refresh token would keep working
+// until it expires.
+describe("signing out", () => {
+  /** The refresh tokens that the server was asked to end. */
+  const ended = () =>
+    sent
+      .filter((r) => r.path === SIGNOUT)
+      .map((r) => JSON.parse(r.body).refresh_token);
+
+  it("ends the session in the browser and on the server", async () => {
+    save(issue());
+    const tab = await openTab();
+    // The access token can be expired when someone signs out, so the request doesn't use it.
+    expireToken();
+
+    await tab.endSession();
+    await vi.waitFor(() => expect(ended()).toEqual(["refresh-1"]));
+
+    expect(tab.getSession()).toBeNull();
+    expect(saved()).toBeNull();
+    expect(sent.find((r) => r.path === SIGNOUT)?.auth).toBeNull();
+    expect(count(RENEW)).toBe(0);
+  });
+
+  it.each<[string, Handler]>([
+    ["a server error", () => problem(500)],
+    ["a network error", () => Promise.reject(new TypeError("Failed to fetch"))],
+    ["no answer", () => new Promise(() => {})],
+  ])("signs out in the browser after %s", async (_, fail) => {
+    save(issue());
+    const tab = await openTab();
+    handlers[SIGNOUT] = fail;
+
+    await tab.endSession();
+
+    expect(tab.getSession()).toBeNull();
+    expect(saved()).toBeNull();
+  });
+
+  // The server replaces refresh-1 with refresh-2 during the renewal. Ending only refresh-1 would
+  // leave refresh-2 working.
+  it.each(["this", "another"])("ends the new token of a renewal in %s tab", async (where) => {
+    save(issue());
+    const other = await openTab({ fresh: false });
+    const tab = await openTab({ fresh: false });
+    let answer = () => {};
+    handlers[RENEW] = () =>
+      new Promise((resolve) => {
+        answer = () => resolve(json(200, issue()));
+      });
+
+    // The user signs out while the renewal still waits for its answer.
+    const renewal = (where === "this" ? tab : other).renewSession();
+    await vi.waitFor(() => expect(count(RENEW)).toBe(1));
+    const signedOut = tab.endSession();
+    answer();
+    await Promise.all([renewal, signedOut]);
+
+    await vi.waitFor(() => expect(ended()).toEqual(["refresh-2"]));
     expect(tab.getSession()).toBeNull();
     expect(saved()).toBeNull();
   });
