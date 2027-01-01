@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
@@ -14,61 +15,46 @@ import (
 	"github.com/tkahng/playground/internal/testdb"
 )
 
-func TestTokenStore_CRUD(t *testing.T) {
+// Links in emails, codes and social sign-ins depend on tokens that work once, for one purpose
+// and for a limited time.
+func TestDbTokenStore_UseToken(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	testdb.WithTx(t, func(ctx context.Context, dbxx database.Dbx) {
-		userStore := stores.NewDbUserStore(dbxx)
-		store := stores.NewPostgresTokenStore(dbxx)
-		user, err := userStore.CreateUser(ctx, &models.User{
-			Email: "user@example.com",
-		})
-		assert.NoError(t, err)
-		tokenStr := "tok_test_123"
-		tok := &stores.CreateTokenDTO{
-			Type:       models.TokenTypes(models.TokenTypesAccessToken),
-			Identifier: "user@example.com",
-			Expires:    time.Now().Add(1 * time.Hour),
-			Token:      tokenStr,
-			UserID:     &user.ID,
-			Otp:        nil,
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		store := stores.NewPostgresTokenStore(db)
+
+		// One token that works, one that has expired and one that nothing may use up.
+		for value, expires := range map[string]time.Time{
+			"valid":   time.Now().Add(time.Hour),
+			"expired": time.Now().Add(-time.Hour),
+			"other":   time.Now().Add(time.Hour),
+		} {
+			require.NoError(t, store.SaveToken(ctx, &stores.CreateTokenDTO{
+				Type:       models.TokenTypesVerificationToken,
+				Identifier: value + "@example.com",
+				Expires:    expires,
+				Token:      value,
+			}))
 		}
 
-		t.Run("SaveToken", func(t *testing.T) {
-			err := store.SaveToken(ctx, tok)
-			assert.NoError(t, err)
-		})
+		// Tokens that don't exist, are too old or have another purpose are all "not found".
+		_, err := store.UseToken(ctx, "unknown", models.TokenTypesVerificationToken)
+		assert.ErrorIs(t, err, shared.ErrTokenNotFound)
+		_, err = store.UseToken(ctx, "expired", models.TokenTypesVerificationToken)
+		assert.ErrorIs(t, err, shared.ErrTokenNotFound)
+		_, err = store.UseToken(ctx, "valid", models.TokenTypesPasswordResetToken)
+		assert.ErrorIs(t, err, shared.ErrTokenNotFound)
 
-		t.Run("GetToken", func(t *testing.T) {
-			got, err := store.GetToken(ctx, tokenStr)
-			assert.NoError(t, err)
-			assert.NotNil(t, got)
-			assert.Equal(t, tokenStr, got.Token)
-		})
+		// The refused attempt with the wrong purpose didn't use up the token.
+		got, err := store.UseToken(ctx, "valid", models.TokenTypesVerificationToken)
+		require.NoError(t, err)
+		assert.Equal(t, "valid@example.com", got.Identifier)
 
-		t.Run("DeleteToken", func(t *testing.T) {
-			err := store.DeleteToken(ctx, tokenStr)
-			assert.NoError(t, err)
-			got, err := store.GetToken(ctx, tokenStr)
-			assert.ErrorIs(t, err, shared.ErrTokenNotFound)
-			assert.Nil(t, got)
-		})
-
-		t.Run("GetToken_expired", func(t *testing.T) {
-			expiredTok := &stores.CreateTokenDTO{
-				Type:       models.TokenTypesAccessToken,
-				Identifier: "user2@example.com",
-				Expires:    time.Now().Add(-1 * time.Hour),
-				Token:      "tok_expired",
-				UserID:     &user.ID,
-				Otp:        nil,
-			}
-			err := store.SaveToken(ctx, expiredTok)
-			assert.NoError(t, err)
-			got, err := store.GetToken(ctx, "tok_expired")
-			assert.ErrorIs(t, err, shared.ErrTokenExpired)
-			assert.Nil(t, got)
-		})
+		// Now it is used up, and the other token isn't.
+		_, err = store.UseToken(ctx, "valid", models.TokenTypesVerificationToken)
+		assert.ErrorIs(t, err, shared.ErrTokenNotFound)
+		_, err = store.UseToken(ctx, "other", models.TokenTypesVerificationToken)
+		assert.NoError(t, err)
 	})
 }
 

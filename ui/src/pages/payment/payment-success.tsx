@@ -10,8 +10,10 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle, Home, Settings } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
+const isOtherAccount = (error: Error) => GetError(error).status === 403;
+
 export default function PaymentSuccessPage() {
-  const { user } = useAuthProvider();
+  const { user, logout } = useAuthProvider();
   const [searchParams] = useSearchParams();
   const sessionId = searchParams.get("sessionId");
   const { data, isPending, isError, error } = useQuery({
@@ -26,9 +28,30 @@ export default function PaymentSuccessPage() {
       const sub = await getCheckoutSession(user.tokens.access_token, sessionId);
       return sub;
     },
+    // Trying again doesn't help when the payment belongs to another account.
+    retry: (count, error) => !isOtherAccount(error) && count < 3,
   });
   if (isPending) {
     return <CenteredSpinner />;
+  }
+
+  if (isError && isOtherAccount(error)) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-4">
+        <div className="max-w-md space-y-4 text-center">
+          <h1 className="text-2xl font-bold">
+            This payment belongs to another account
+          </h1>
+          <p className="text-muted-foreground">
+            You are signed in as {user?.user.email}, which can&apos;t see this
+            payment. It doesn&apos;t mean that the payment failed, so please
+            don&apos;t pay again. Sign in with the account that paid to see it.
+          </p>
+          {/* Signing out here leads to the sign-in page, and then back to this one. */}
+          <Button onClick={logout}>Switch account</Button>
+        </div>
+      </main>
+    );
   }
 
   if (isError) {

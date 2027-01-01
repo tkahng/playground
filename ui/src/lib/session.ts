@@ -7,6 +7,8 @@ import { jwtDecode } from "jwt-decode";
 // requests need it too. All tabs share the copy in local storage.
 
 const STORAGE_KEY = "currentUser";
+/** What the team and player contexts save. It belongs to one account. */
+const ACCOUNT_KEYS = ["currentTeamWithMember", "currentTeamMember", "currentPlayer"];
 /** Renew this long before the access token expires. */
 const RENEW_BEFORE_MS = 60_000;
 /** The shortest time between two renewals, also after a failed one. */
@@ -18,6 +20,8 @@ const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 let current: UserInfoTokens | null = null;
 let renewAt = 0;
 let renewal: Promise<UserInfoTokens> | null = null;
+/** Set once this tab reloads because another tab changed the account. */
+let leaving = false;
 const listeners = new Set<() => void>();
 
 function readSaved(): UserInfoTokens | null {
@@ -31,6 +35,10 @@ function readSaved(): UserInfoTokens | null {
 
 function save(session: UserInfoTokens | null) {
   try {
+    // Before saving, so that this never removes what the next account saves.
+    if (readSaved()?.user.id !== session?.user.id) {
+      ACCOUNT_KEYS.forEach((key) => window.localStorage.removeItem(key));
+    }
     if (session) {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     } else {
@@ -76,6 +84,31 @@ export function loadSession(): UserInfoTokens | null {
 }
 
 export const getSession = () => current;
+
+/**
+ * Whether another tab signed out or signed in as someone else. If so, this tab reloads, which
+ * drops everything it holds of the old account. It leaves local storage alone, because that
+ * belongs to the new account now.
+ */
+function leaveOldAccount(): boolean {
+  if (leaving) return true;
+  if (!current) return false;
+  try {
+    // Without local storage, tabs can't share a sign-in.
+    window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  if (readSaved()?.user.id === current.user.id) return false;
+  leaving = true;
+  window.location.reload();
+  return true;
+}
+
+/** Stops a request that would still be sent as the old account. */
+function assertSameAccount() {
+  if (leaveOldAccount()) throw new Error("You signed out or switched accounts in another tab");
+}
 
 /** Signs in, or signs out with null. */
 export function setSession(session: UserInfoTokens | null) {
@@ -156,6 +189,7 @@ export function replaceSession(
 ): Promise<void> {
   return withRenewalLock(async () => {
     if (!current) throw new Error("Not signed in");
+    assertSameAccount();
     const before = renewAt > Date.now() ? current : await renew(current);
     const session = await send(
       before.tokens.access_token,
@@ -182,13 +216,13 @@ export function keepSessionFresh() {
       timer = setTimeout(check, Math.min(wait, MAX_TIMEOUT_MS));
     }
   };
-  // Another tab renewed the same account's session.
+  // Another tab changed the saved sign-in. The key is null when it cleared local storage.
   const onStorage = (event: StorageEvent) => {
     if (event.key !== STORAGE_KEY && event.key !== null) return;
+    if (leaveOldAccount()) return;
+    // It renewed this session, or signed in while this tab was signed out.
     const saved = readSaved();
-    if (saved && saved.user.id === current?.user.id && !isSameSignIn(saved, current)) {
-      adopt(saved);
-    }
+    if (saved && !isSameSignIn(saved, current)) adopt(saved);
   };
   const unsubscribe = subscribeToSession(check);
   window.addEventListener("storage", onStorage);
@@ -209,7 +243,7 @@ async function sessionForRetry(refused: string, serverTime: number) {
     return expiry !== undefined && expiry <= serverTime;
   };
   // A 401 can have other reasons, such as an email that isn't verified.
-  if (!current || !hasExpired(refused)) return null;
+  if (!current || !hasExpired(refused) || leaveOldAccount()) return null;
   // Never repeat one account's request as another.
   if (jwtDecode<{ user_id?: string }>(refused).user_id !== current.user.id) return null;
   if (!hasExpired(current.tokens.access_token)) return current;
@@ -221,6 +255,7 @@ export async function fetchWithSession(
   input: string | Request,
   init?: RequestInit,
 ): Promise<Response> {
+  assertSameAccount();
   const isRequest = input instanceof Request;
   const headers = new Headers(init?.headers ?? (isRequest ? input.headers : {}));
   // The body of a Request can be read only once.

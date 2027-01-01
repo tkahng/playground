@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -159,5 +160,35 @@ func TestRefreshToken_DatabaseErrorIsAServerError(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.Equal(t, http.StatusInternalServerError, postRefreshToken(testApi, "any").Code)
+	})
+}
+
+// Each visitor can renew 30 times a minute. Everyone arrives through the same proxy, so the
+// limit must count visitors and not connections, or some people couldn't renew their session.
+func TestRefreshToken_LimitPerVisitor(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+		const (
+			visitor      = "198.51.100.1"
+			otherVisitor = "198.51.100.2"
+		)
+
+		// An unknown token is enough: refused renewals count too, and only 429 matters here.
+		renewAs := func(visitor string) int {
+			r := httptest.NewRequest(http.MethodPost, "/auth/refresh-token", strings.NewReader(`{"refresh_token":"unknown"}`))
+			r.Header.Set("Content-Type", "application/json")
+			return sendAsVisitor(testApi, r, visitor)
+		}
+
+		for range 30 {
+			assert.Equal(t, http.StatusUnauthorized, renewAs(visitor), "the first 30 renewals are answered")
+		}
+		assert.Equal(t, http.StatusTooManyRequests, renewAs(visitor), "renewal 31 is refused")
+
+		// The limit is only for this visitor, and only for renewals.
+		assert.Equal(t, http.StatusUnauthorized, renewAs(otherVisitor), "another visitor has a separate limit")
+		assert.Equal(t, http.StatusUnauthorized, getAsVisitor(testApi, "/auth/me", visitor), "other requests are still answered")
 	})
 }

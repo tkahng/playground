@@ -1,4 +1,5 @@
 // react context for TeamMemberState
+import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { useNullableLocalStorage } from "@/hooks/use-local-storage";
 import { TeamMember, TeamWithMember } from "@/schema.types";
 import React, { createContext } from "react";
@@ -18,6 +19,7 @@ export const TeamContext = createContext<TeamContextType>({
 });
 
 export const TeamProvider = ({ children }: { children: React.ReactNode }) => {
+  const { user } = useAuthProvider();
   const [team, setTeam] = useNullableLocalStorage<TeamWithMember>(
     "currentTeamWithMember",
     null
@@ -30,9 +32,15 @@ export const TeamProvider = ({ children }: { children: React.ReactNode }) => {
     setTeamMember(team?.member || null);
     setTeam(team);
   };
+  // The saved team can still be the previous account's.
+  const isOwn = !!user && teamMember?.user_id === user.user.id;
   return (
     <TeamContext.Provider
-      value={{ team, setTeam: setTeamFunc, teamMember: teamMember || null }}
+      value={{
+        team: isOwn ? team : null,
+        setTeam: setTeamFunc,
+        teamMember: isOwn ? teamMember : null,
+      }}
     >
       {children}
     </TeamContext.Provider>
