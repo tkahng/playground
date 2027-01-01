@@ -398,6 +398,22 @@ FROM combined_permissions
 	return data, nil
 }
 
+func (p *DbRbacStore) DeleteUserPermission(ctx context.Context, userId, permissionId uuid.UUID) error {
+	_, err := repository.UserPermission.Delete(
+		ctx,
+		p.db,
+		&map[string]any{
+			"permission_id": map[string]any{
+				"_eq": permissionId,
+			},
+			"user_id": map[string]any{
+				"_eq": userId,
+			},
+		},
+	)
+	return err
+}
+
 func (p *DbRbacStore) DeleteUserRole(ctx context.Context, userId, roleId uuid.UUID) error {
 	_, err := repository.UserRole.Delete(
 		ctx,

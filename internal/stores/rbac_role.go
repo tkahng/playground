@@ -33,6 +33,8 @@ type DbRbacStoreInterface interface { // size=16 (0x10)
 	DeleteProductPermissions(ctx context.Context, productId string, permissionIds ...uuid.UUID) error
 	DeleteRole(ctx context.Context, id uuid.UUID) error
 	DeleteRolePermissions(ctx context.Context, roleId uuid.UUID, permissionIds ...uuid.UUID) error
+	// DeleteUserPermission removes a permission that the user has directly, and not through a role.
+	DeleteUserPermission(ctx context.Context, userId uuid.UUID, permissionId uuid.UUID) error
 	DeleteUserRole(ctx context.Context, userId uuid.UUID, roleId uuid.UUID) error
 	EnsureRoleAndPermissions(ctx context.Context, roleName string, permissionNames ...string) error
 	FindOrCreatePermission(ctx context.Context, permissionName string) (*models.Permission, error)

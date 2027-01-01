@@ -29,6 +29,7 @@ type RbacStoreDecorator struct {
 	DeleteProductPermissionsFunc     func(ctx context.Context, productId string, permissionIds ...uuid.UUID) error
 	DeleteRoleFunc                   func(ctx context.Context, id uuid.UUID) error
 	DeleteRolePermissionsFunc        func(ctx context.Context, roleId uuid.UUID, permissionIds ...uuid.UUID) error
+	DeleteUserPermissionFunc         func(ctx context.Context, userId uuid.UUID, permissionId uuid.UUID) error
 	DeleteUserRoleFunc               func(ctx context.Context, userId uuid.UUID, roleId uuid.UUID) error
 	EnsureRoleAndPermissionsFunc     func(ctx context.Context, roleName string, permissionNames ...string) error
 	FindOrCreatePermissionFunc       func(ctx context.Context, permissionName string) (*models.Permission, error)
@@ -91,6 +92,7 @@ func (r *RbacStoreDecorator) Cleanup() {
 	r.DeleteProductRolesFunc = nil
 	r.DeleteRoleFunc = nil
 	r.DeleteRolePermissionsFunc = nil
+	r.DeleteUserPermissionFunc = nil
 	r.DeleteUserRoleFunc = nil
 	r.EnsureRoleAndPermissionsFunc = nil
 	r.FindOrCreatePermissionFunc = nil
@@ -319,6 +321,17 @@ func (r *RbacStoreDecorator) DeleteRolePermissions(ctx context.Context, roleId u
 		return ErrDelegateNil
 	}
 	return r.Delegate.DeleteRolePermissions(ctx, roleId, permissionIds...)
+}
+
+// DeleteUserPermission implements DbRbacStoreInterface.
+func (r *RbacStoreDecorator) DeleteUserPermission(ctx context.Context, userId uuid.UUID, permissionId uuid.UUID) error {
+	if r.DeleteUserPermissionFunc != nil {
+		return r.DeleteUserPermissionFunc(ctx, userId, permissionId)
+	}
+	if r.Delegate == nil {
+		return ErrDelegateNil
+	}
+	return r.Delegate.DeleteUserPermission(ctx, userId, permissionId)
 }
 
 // DeleteUserRole implements DbRbacStoreInterface.
