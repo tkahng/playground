@@ -12,6 +12,7 @@ import (
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
+	"github.com/tkahng/playground/internal/tools/security"
 )
 
 type CreateTokenDTO struct {
@@ -30,9 +31,9 @@ type DbTokenStoreInterface interface {
 	// UseToken deletes the token and returns it, so that it works only once. It returns
 	// ErrTokenNotFound if the token is unknown, expired, already used or of another type.
 	UseToken(ctx context.Context, value string, tokenType models.TokenTypes) (*models.Token, error)
-	// ExpireTokenBy makes the token expire at the given time, unless it already expires sooner.
-	// It returns ErrTokenNotFound if the token was deleted.
-	ExpireTokenBy(ctx context.Context, token string, at time.Time) error
+	// ExpireTokenBy makes the token with this ID expire at the given time, unless it already
+	// expires sooner. It returns ErrTokenNotFound if the token was deleted.
+	ExpireTokenBy(ctx context.Context, id uuid.UUID, at time.Time) error
 	// DeleteRefreshTokens deletes every refresh token of the user.
 	DeleteRefreshTokens(ctx context.Context, userID uuid.UUID) error
 	// DeletePasswordResetTokens deletes every password reset token that was sent to the email.
@@ -41,6 +42,16 @@ type DbTokenStoreInterface interface {
 
 type DbTokenStore struct {
 	db database.Dbx
+}
+
+// storedToken is what the database holds for a token. For a refresh token that is its hash, so
+// Token.Token of a loaded one is the hash too. A plain SHA-256 is enough, because the token is
+// random and can't be guessed like a password.
+func storedToken(value string, tokenType models.TokenTypes) string {
+	if tokenType == models.TokenTypesRefreshToken {
+		return security.SHA256(value)
+	}
+	return value
 }
 
 // GetTokenByValueTypeExpires implements DbTokenStoreInterface.
@@ -52,7 +63,7 @@ func (p *DbTokenStore) GetTokenByValueTypeExpires(ctx context.Context, value str
 				"_eq": tokenType,
 			},
 			"token": map[string]any{
-				"_eq": value,
+				"_eq": storedToken(value, tokenType),
 			},
 			"expires": map[string]any{
 				"_gte": expires,
@@ -85,7 +96,7 @@ func (a *DbTokenStore) SaveToken(ctx context.Context, token *CreateTokenDTO) err
 		Type:       models.TokenTypes(token.Type),
 		Identifier: token.Identifier,
 		Expires:    token.Expires,
-		Token:      token.Token,
+		Token:      storedToken(token.Token, token.Type),
 		UserID:     token.UserID,
 		Otp:        token.Otp,
 	})
@@ -96,8 +107,8 @@ func (a *DbTokenStore) SaveToken(ctx context.Context, token *CreateTokenDTO) err
 	return nil
 }
 
-func (a *DbTokenStore) ExpireTokenBy(ctx context.Context, token string, at time.Time) error {
-	updated, err := database.Exec(ctx, a.db, "UPDATE auth.tokens SET expires = LEAST(expires, $2) WHERE token = $1", token, at)
+func (a *DbTokenStore) ExpireTokenBy(ctx context.Context, id uuid.UUID, at time.Time) error {
+	updated, err := database.Exec(ctx, a.db, "UPDATE auth.tokens SET expires = LEAST(expires, $2) WHERE id = $1", id, at)
 	if err != nil {
 		return fmt.Errorf("error at expiring token: %w", err)
 	}
@@ -134,7 +145,7 @@ func (a *DbTokenStore) UseToken(ctx context.Context, value string, tokenType mod
 	// One statement, so that only one of two requests at the same time gets the token.
 	token, err := database.QueryOne[*models.Token](ctx, a.db,
 		"DELETE FROM auth.tokens WHERE token = $1 AND type = $2 AND expires >= $3 RETURNING *",
-		value, tokenType, time.Now(),
+		storedToken(value, tokenType), tokenType, time.Now(),
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, shared.ErrTokenNotFound

@@ -1,4 +1,4 @@
-import { refreshToken } from "@/lib/api";
+import { refreshToken, signOut } from "@/lib/api";
 import { ApiError } from "@/lib/error";
 import { UserInfoTokens } from "@/schema.types";
 import { jwtDecode } from "jwt-decode";
@@ -201,6 +201,23 @@ export function replaceSession(
     if (readSaved()?.user.id === before.user.id) save(session);
     if (current?.user.id === before.user.id) adopt(session);
   });
+}
+
+/**
+ * Signs out in the browser, and then ends the session on the server. Waits for a renewal that is
+ * running, also in another tab, because that one still gets a new refresh token.
+ */
+export async function endSession(): Promise<void> {
+  const ended = await withRenewalLock(async () => {
+    // Another tab may have renewed the session, and this tab not heard of it yet.
+    const saved = readSaved();
+    const latest = saved?.user.id === current?.user.id ? saved : current;
+    setSession(null);
+    return latest;
+  });
+  if (!ended) return;
+  // Nobody waits for this. If it fails, the browser is still signed out.
+  signOut(ended.tokens.refresh_token).catch(console.error);
 }
 
 /** Renews the session before it expires, and when a sleeping tab wakes up. */

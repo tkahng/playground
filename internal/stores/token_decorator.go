@@ -53,8 +53,8 @@ func (t *TokenStoreDecorator) UseToken(ctx context.Context, value string, tokenT
 }
 
 // ExpireTokenBy implements DbTokenStoreInterface.
-func (t *TokenStoreDecorator) ExpireTokenBy(ctx context.Context, token string, at time.Time) error {
-	return t.Delegate.ExpireTokenBy(ctx, token, at)
+func (t *TokenStoreDecorator) ExpireTokenBy(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return t.Delegate.ExpireTokenBy(ctx, id, at)
 }
 
 // DeleteRefreshTokens implements DbTokenStoreInterface.

@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/tkahng/playground/internal/shared"
 )
 
 type SignoutDto struct {
@@ -21,12 +20,9 @@ func (a *Api) bindSignout(api huma.API) {
 			Method:      http.MethodPost,
 			Path:        "/auth/signout",
 			Summary:     "Signout",
-			Description: "Signout",
+			Description: "End the session of a refresh token. It needs no access token, which can expire before the user signs out.",
 			Tags:        []string{"Auth"},
-			Errors:      []int{http.StatusUnauthorized, http.StatusNotFound},
-			Security: []map[string][]string{{
-				shared.BearerAuthSecurityKey: {},
-			}},
+			Errors:      []int{http.StatusBadRequest},
 		},
 		a.Signout,
 	)

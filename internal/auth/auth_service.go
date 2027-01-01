@@ -256,7 +256,7 @@ func (a *AuthServiceImpl) RefreshToken(ctx context.Context, refreshToken string)
 		if err != nil {
 			return err
 		}
-		return a.adapter.Token().ExpireTokenBy(txCtx, refreshToken, time.Now().Add(replacedTokenLifetime))
+		return a.adapter.Token().ExpireTokenBy(txCtx, current.ID, time.Now().Add(replacedTokenLifetime))
 	})
 	if errors.Is(err, shared.ErrTokenNotFound) {
 		return nil, apierrors.Unauthorized("Invalid refresh token")

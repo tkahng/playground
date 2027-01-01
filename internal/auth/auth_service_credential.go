@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -39,8 +40,7 @@ type CredentialsAuthenticator interface {
 	// If user with given email exists and has a credentials account, it will check password.
 	// A refused sign-in always returns the same error, whatever was wrong.
 	Signin(ctx context.Context, params *SigninInput) (*models.UserInfoTokens, error)
-	// Signout user.
-	// if given refresh token is valid, it will delete the refresh token.
+	// Signout ends the session of the refresh token. It succeeds if the session is already over.
 	Signout(ctx context.Context, refreshToken string) error
 }
 
@@ -179,6 +179,9 @@ func (a *AuthServiceImpl) Signout(ctx context.Context, refreshToken string) erro
 		Token: refreshToken,
 		Type:  models.TokenTypesRefreshToken,
 	})
+	if errors.Is(err, shared.ErrTokenNotFound) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("error verifying refresh token: %w", err)
 	}

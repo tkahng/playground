@@ -16,6 +16,7 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/test"
 	"github.com/tkahng/playground/internal/testdb"
+	"github.com/tkahng/playground/internal/tools/security"
 )
 
 // The UI signs the user out when a renewal returns 401, and tries again after any other
@@ -78,7 +79,7 @@ func TestRefreshToken_ReplacedTokenWorksBriefly(t *testing.T) {
 		assert.Equal(t, expiry, tokenExpiry(t, ctx, db, token), "using it again adds no time")
 
 		// Move the expiry into the past instead of waiting 30 seconds.
-		_, err := db.Exec(ctx, "update auth.tokens set expires = now() - interval '1 minute' where token = $1", token)
+		_, err := db.Exec(ctx, "update auth.tokens set expires = now() - interval '1 minute' where token = $1", security.SHA256(token))
 		require.NoError(t, err)
 		assert.Equal(t, http.StatusUnauthorized, postRefreshToken(testApi, token).Code)
 	})
@@ -88,7 +89,7 @@ func TestRefreshToken_ReplacedTokenWorksBriefly(t *testing.T) {
 func tokenExpiry(t *testing.T, ctx context.Context, db database.Dbx, token string) time.Time {
 	t.Helper()
 	var expires time.Time
-	require.NoError(t, db.QueryRow(ctx, "select expires from auth.tokens where token = $1", token).Scan(&expires))
+	require.NoError(t, db.QueryRow(ctx, "select expires from auth.tokens where token = $1", security.SHA256(token)).Scan(&expires))
 	return expires
 }
 
@@ -101,7 +102,7 @@ func TestRefreshToken_UnknownTokenIsRefused(t *testing.T) {
 		token := signIn(t, ctx, testApi)
 
 		// The token was valid until its row was deleted.
-		_, err := db.Exec(ctx, "delete from auth.tokens where token = $1", token)
+		_, err := db.Exec(ctx, "delete from auth.tokens where token = $1", security.SHA256(token))
 		require.NoError(t, err)
 
 		assert.Equal(t, http.StatusUnauthorized, postRefreshToken(testApi, token).Code)
@@ -118,7 +119,7 @@ func TestRefreshToken_WithoutUserIsRefused(t *testing.T) {
 		testApi := apis.SetupApi(t, ctx, db)
 		token := signIn(t, ctx, testApi)
 
-		_, err := db.Exec(ctx, "update auth.tokens set user_id = null where token = $1", token)
+		_, err := db.Exec(ctx, "update auth.tokens set user_id = null where token = $1", security.SHA256(token))
 		require.NoError(t, err)
 
 		assert.Equal(t, http.StatusUnauthorized, postRefreshToken(testApi, token).Code)
