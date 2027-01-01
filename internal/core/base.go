@@ -58,6 +58,7 @@ type BaseApp struct {
 	team           services.TeamService
 	teamInvitation services.TeamInvitationService
 	user           services.UserService
+	deletion       services.DeletionService
 
 	notifierPublisher       services.Notifier
 	playerNotifierPublisher services.PlayerNotifier
@@ -290,6 +291,13 @@ func (app *BaseApp) User() services.UserService {
 		panic("user not initialized")
 	}
 	return app.user
+}
+
+func (app *BaseApp) Deletion() services.DeletionService {
+	if app.deletion == nil {
+		panic("deletion not initialized")
+	}
+	return app.deletion
 }
 
 func (app *BaseApp) Team() services.TeamService {

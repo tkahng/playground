@@ -37,17 +37,18 @@ func TestSubscriptionStatusRules(t *testing.T) {
 		status   models.StripeSubscriptionStatus
 		trialEnd time.Time
 		access   bool // keeps the plan and its AI limit
-		unended  bool // blocks checkout and deletion, allows the portal
+		unended  bool // blocks a second checkout, allows the portal
+		keeps    bool // blocks deleting the team or user
 	}{
-		{"active", models.StripeSubscriptionStatusActive, past, true, true},
-		{"trialing", models.StripeSubscriptionStatusTrialing, future, true, true},
-		{"trialing past its end", models.StripeSubscriptionStatusTrialing, past, false, true},
-		{"past_due", models.StripeSubscriptionStatusPastDue, past, true, true},
-		{"unpaid", models.StripeSubscriptionStatusUnpaid, past, false, true},
-		{"paused", models.StripeSubscriptionStatusPaused, past, false, true},
-		{"canceled", models.StripeSubscriptionStatusCanceled, past, false, false},
-		{"incomplete", models.StripeSubscriptionStatusIncomplete, past, false, false},
-		{"incomplete_expired", models.StripeSubscriptionStatusIncompleteExpired, past, false, false},
+		{"active", models.StripeSubscriptionStatusActive, past, true, true, true},
+		{"trialing", models.StripeSubscriptionStatusTrialing, future, true, true, true},
+		{"trialing past its end", models.StripeSubscriptionStatusTrialing, past, false, true, true},
+		{"past_due", models.StripeSubscriptionStatusPastDue, past, true, true, true},
+		{"unpaid", models.StripeSubscriptionStatusUnpaid, past, false, true, true},
+		{"paused", models.StripeSubscriptionStatusPaused, past, false, true, true},
+		{"canceled", models.StripeSubscriptionStatusCanceled, past, false, false, false},
+		{"incomplete", models.StripeSubscriptionStatusIncomplete, past, false, false, true},
+		{"incomplete_expired", models.StripeSubscriptionStatusIncompleteExpired, past, false, false, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -60,7 +61,7 @@ func TestSubscriptionStatusRules(t *testing.T) {
 					StripeProductID: services.ProProduct.ID, DailyAiTokens: proLimit,
 				}))
 				checkouts := 0
-				client.CreateCheckoutSessionFunc = func(string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+				client.CreateCheckoutSessionFunc = func(context.Context, string, string, string, int64, *int64) (*stripe.CheckoutSession, error) {
 					checkouts++
 					return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
 				}
@@ -110,9 +111,9 @@ func TestSubscriptionStatusRules(t *testing.T) {
 				checker := services.NewConstraintCheckerService(adapter)
 				_, teamErr := checker.TeamCannotHaveValidSubscription(ctx, team.ID)
 				_, userErr := checker.CannotHaveValidUserSubscription(ctx, user.ID)
-				if tt.unended {
-					assert.ErrorContains(t, teamErr, "team with a valid subscription")
-					assert.ErrorContains(t, userErr, "user with a valid subscription")
+				if tt.keeps {
+					assert.ErrorContains(t, teamErr, "team whose plan hasn't ended yet")
+					assert.ErrorContains(t, userErr, "user whose plan hasn't ended yet")
 				} else {
 					assert.NoError(t, teamErr)
 					assert.NoError(t, userErr)

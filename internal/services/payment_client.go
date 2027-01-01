@@ -20,13 +20,15 @@ import (
 )
 
 type StripeClient struct {
-	config     *conf.StripeConfig
-	seatClient *stripe.Client
+	config *conf.StripeConfig
+	// txClient is for calls made inside a database transaction. It doesn't retry, because a
+	// slow call holds locks and a database connection.
+	txClient *stripe.Client
 }
 
 // UpdateItemQuantity implements services.PaymentClient.
 func (c *StripeClient) UpdateItemQuantity(ctx context.Context, itemId string, count int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error) {
-	return c.seatClient.V1SubscriptionItems.Update(ctx, itemId, itemQuantityParams(count, status))
+	return c.txClient.V1SubscriptionItems.Update(ctx, itemId, itemQuantityParams(count, status))
 }
 
 // itemQuantityParams invoices the prorated change at once, except on unpaid and paused
@@ -52,18 +54,19 @@ func itemQuantityParams(count int64, status models.StripeSubscriptionStatus) *st
 
 func NewPaymentClient(bld conf.StripeConfig) *StripeClient {
 	stripe.Key = bld.ApiKey
-	// Seat updates call Stripe inside a database transaction. Stripe's default of 80
-	// seconds would hold the connection for too long.
+	// Some calls are made inside a database transaction. Stripe's default of 80 seconds would
+	// hold the connection for too long.
 	httpClient := &http.Client{Timeout: 10 * time.Second}
 	stripe.SetHTTPClient(httpClient)
+	// The seat job retries by itself, and a person can try again. Stripe's own retries would
+	// use up the job's time limit and hold the locks longer.
+	txClient := stripe.NewClient(bld.ApiKey, stripe.WithBackends(stripe.NewBackendsWithConfig(&stripe.BackendConfig{
+		HTTPClient:        httpClient,
+		MaxNetworkRetries: stripe.Int64(0),
+	})))
 	return &StripeClient{
-		config: &bld,
-		// The seat job retries by itself. Stripe's own retries would use up the job's time
-		// limit and hold up the jobs behind it.
-		seatClient: stripe.NewClient(bld.ApiKey, stripe.WithBackends(stripe.NewBackendsWithConfig(&stripe.BackendConfig{
-			HTTPClient:        httpClient,
-			MaxNetworkRetries: stripe.Int64(0),
-		}))),
+		config:   &bld,
+		txClient: txClient,
 	}
 }
 
@@ -84,33 +87,6 @@ func (c *StripeClient) CreateCustomer(email string, name *string, metadata *map[
 		params.Metadata = *metadata
 	}
 	return customer.New(params)
-}
-
-func (c *StripeClient) findCustomerByEmailAndUserId(email string, name *string) (*stripe.Customer, error) {
-	var cs *stripe.Customer
-	var params *stripe.CustomerSearchParams
-	if name == nil {
-		params = &stripe.CustomerSearchParams{
-			SearchParams: stripe.SearchParams{
-				Query: fmt.Sprintf("email:'%s'", email),
-				Limit: stripe.Int64(1),
-			},
-		}
-	} else {
-		params = &stripe.CustomerSearchParams{
-			SearchParams: stripe.SearchParams{
-				Query: fmt.Sprintf("email:'%s' AND name:'%s'", email, *name),
-				Limit: stripe.Int64(1),
-			},
-		}
-	}
-	result := customer.Search(params)
-
-	for result.Next() {
-		cs = result.Customer()
-		break
-	}
-	return cs, nil
 }
 
 func (c *StripeClient) FindAllProducts() ([]*stripe.Product, error) {
@@ -155,14 +131,6 @@ func (c *StripeClient) FindPriceByStripeId(stripeId string) (*stripe.Price, erro
 	return price.Get(stripeId, nil)
 }
 
-func (c *StripeClient) FindOrCreateCustomer(email string, name *string) (*stripe.Customer, error) {
-	cs, _ := c.findCustomerByEmailAndUserId(email, name)
-	if cs == nil {
-		return c.CreateCustomer(email, name, nil)
-	}
-	return cs, nil
-}
-
 // find stripe subscription by stripe id
 func (c *StripeClient) FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error) {
 	params := &stripe.SubscriptionParams{}
@@ -176,23 +144,79 @@ func (c *StripeClient) FindCheckoutSessionByStripeId(stripeId string) (*stripe.C
 	return session.Get(stripeId, params)
 }
 
-func (c *StripeClient) CreateCheckoutSession(customerId, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
-	lineParams := []*stripe.CheckoutSessionLineItemParams{
+// ExpireOpenCheckoutSessions closes every checkout the customer could still pay. It fails if
+// one of them can't be closed, for example because it was paid in the meantime.
+func (c *StripeClient) ExpireOpenCheckoutSessions(ctx context.Context, customerId string) error {
+	sessions := c.txClient.V1CheckoutSessions.List(ctx, &stripe.CheckoutSessionListParams{
+		Customer: stripe.String(customerId),
+		Status:   stripe.String(string(stripe.CheckoutSessionStatusOpen)),
+	})
+	// Collect them first, because closing one changes the list that is being paged through.
+	var ids []string
+	for sesh, err := range sessions.All(ctx) {
+		if isUnknownCustomer(err) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("list open checkouts: %w", err)
+		}
+		ids = append(ids, sesh.ID)
+	}
+	for _, id := range ids {
+		if _, err := c.txClient.V1CheckoutSessions.Expire(ctx, id, nil); err != nil {
+			return fmt.Errorf("close checkout %s: %w", id, err)
+		}
+	}
+	return nil
+}
+
+// ListSubscriptions returns all of the customer's subscriptions, including ended ones.
+func (c *StripeClient) ListSubscriptions(ctx context.Context, customerId string) ([]*stripe.Subscription, error) {
+	list := c.txClient.V1Subscriptions.List(ctx, &stripe.SubscriptionListParams{
+		Customer: stripe.String(customerId),
+		Status:   stripe.String("all"),
+	})
+	var subscriptions []*stripe.Subscription
+	for sub, err := range list.All(ctx) {
+		if isUnknownCustomer(err) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("list subscriptions: %w", err)
+		}
+		subscriptions = append(subscriptions, sub)
+	}
+	return subscriptions, nil
+}
+
+// isUnknownCustomer reports whether a list was asked for a customer that Stripe doesn't have, so
+// there is nothing to list. Stripe answers 400 here, not 404.
+func isUnknownCustomer(err error) bool {
+	var stripeErr *stripe.Error
+	return errors.As(err, &stripeErr) &&
+		stripeErr.Code == stripe.ErrorCodeResourceMissing &&
+		stripeErr.Param == "customer"
+}
+
+// CreateCheckoutSession starts a subscription checkout. The team ID goes on the subscription,
+// and Stripe copies it to each invoice, under parent.subscription_details.
+func (c *StripeClient) CreateCheckoutSession(ctx context.Context, customerId, teamID, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
+	lineParams := []*stripe.CheckoutSessionCreateLineItemParams{
 		{
 			Price:    stripe.String(priceId),
 			Quantity: stripe.Int64(quantity),
 		},
 	}
-	customerUpdateParams := &stripe.CheckoutSessionCustomerUpdateParams{
+	customerUpdateParams := &stripe.CheckoutSessionCreateCustomerUpdateParams{
 		Address: stripe.String("auto"),
 	}
-	subscriptionParams := &stripe.CheckoutSessionSubscriptionDataParams{
-		Metadata:        map[string]string{},
+	subscriptionParams := &stripe.CheckoutSessionCreateSubscriptionDataParams{
+		Metadata:        map[string]string{models.StripeMetadataTeamID: teamID},
 		TrialPeriodDays: trialDays,
 	}
 
-	sessionParams := &stripe.CheckoutSessionParams{
-		AutomaticTax: &stripe.CheckoutSessionAutomaticTaxParams{
+	sessionParams := &stripe.CheckoutSessionCreateParams{
+		AutomaticTax: &stripe.CheckoutSessionCreateAutomaticTaxParams{
 			Enabled: stripe.Bool(true),
 		},
 		Customer:                  stripe.String(customerId),
@@ -203,31 +227,36 @@ func (c *StripeClient) CreateCheckoutSession(customerId, priceId string, quantit
 		LineItems:                 lineParams,
 		SubscriptionData:          subscriptionParams,
 	}
-	return session.New(sessionParams)
+	return c.txClient.V1CheckoutSessions.Create(ctx, sessionParams)
 }
 
 // CreatePointsCheckoutSession creates a Stripe Checkout session in "payment" mode for a one-time points purchase.
-// userID and pointsAmount are stored in the session metadata for webhook fulfillment.
-func (c *StripeClient) CreatePointsCheckoutSession(customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
-	sessionParams := &stripe.CheckoutSessionParams{
+// The webhook reads the session's metadata to grant the points. The payment gets the same
+// metadata for reports, and Stripe copies it to the charge.
+func (c *StripeClient) CreatePointsCheckoutSession(ctx context.Context, customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
+	metadata := map[string]string{
+		models.StripeMetadataPurchaseType: models.StripePurchaseTypePoints,
+		models.StripeMetadataUserID:       userID,
+		models.StripeMetadataPointsAmount: fmt.Sprintf("%d", pointsAmount),
+	}
+	sessionParams := &stripe.CheckoutSessionCreateParams{
 		Customer:                  stripe.String(customerID),
 		AllowedPaymentMethodTypes: stripe.StringSlice([]string{string(stripe.PaymentMethodTypeCard)}),
 		Mode:                      stripe.String(string(stripe.CheckoutSessionModePayment)),
-		LineItems: []*stripe.CheckoutSessionLineItemParams{
+		LineItems: []*stripe.CheckoutSessionCreateLineItemParams{
 			{
 				Price:    stripe.String(priceID),
 				Quantity: stripe.Int64(1),
 			},
 		},
-		Metadata: map[string]string{
-			"purchase_type": "points",
-			"user_id":       userID,
-			"points_amount": fmt.Sprintf("%d", pointsAmount),
+		Metadata: metadata,
+		PaymentIntentData: &stripe.CheckoutSessionCreatePaymentIntentDataParams{
+			Metadata: metadata,
 		},
 		SuccessURL: stripe.String(c.config.StripeAppUrl + "/payment/points-success?sessionId={CHECKOUT_SESSION_ID}"),
 		CancelURL:  stripe.String(c.config.StripeAppUrl + "/account/settings/points"),
 	}
-	return session.New(sessionParams)
+	return c.txClient.V1CheckoutSessions.Create(ctx, sessionParams)
 }
 
 func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error) {

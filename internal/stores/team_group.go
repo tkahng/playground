@@ -32,6 +32,9 @@ type DbTeamGroupStoreInterface interface {
 	DeleteTeam(ctx context.Context, teamId uuid.UUID) error
 	FindTeam(ctx context.Context, team *TeamFilter) (*models.Team, error)
 	FindTeamByID(ctx context.Context, teamId uuid.UUID) (*models.Team, error)
+	// FindTeamByIDForUpdate locks the team until the transaction ends. Nothing can be added to
+	// the team meanwhile, such as a customer.
+	FindTeamByIDForUpdate(ctx context.Context, teamId uuid.UUID) (*models.Team, error)
 	FindTeamBySlug(ctx context.Context, slug string) (*models.Team, error)
 	FindTeamByStripeCustomerId(ctx context.Context, stripeCustomerId string) (*models.Team, error)
 	ListTeams(ctx context.Context, params *TeamFilter) ([]*models.Team, error)
@@ -125,6 +128,13 @@ func (s *DbTeamGroupStore) DeleteTeam(ctx context.Context, teamId uuid.UUID) err
 		return err
 	}
 	return nil
+}
+
+// FindTeamByIDForUpdate implements TeamQueryer.
+func (s *DbTeamGroupStore) FindTeamByIDForUpdate(ctx context.Context, teamId uuid.UUID) (*models.Team, error) {
+	return repository.Team.GetOneForUpdate(ctx, s.db, &map[string]any{
+		models.TeamTable.ID: map[string]any{"_eq": teamId},
+	})
 }
 
 // FindTeamByID implements TeamQueryer.

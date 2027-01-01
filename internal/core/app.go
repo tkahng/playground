@@ -62,6 +62,8 @@ type App interface {
 
 	User() services.UserService
 
+	Deletion() services.DeletionService
+
 	TeamInvitation() services.TeamInvitationService
 
 	Checker() services.ConstraintChecker

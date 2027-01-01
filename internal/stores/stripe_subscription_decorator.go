@@ -41,6 +41,14 @@ func (s *StripeSubscriptionStoreDecorator) CountSubscriptions(ctx context.Contex
 	return s.Delegate.CountSubscriptions(ctx, filter)
 }
 
+// DeleteSubscriptionsByCustomerId implements DbSubscriptionStoreInterface.
+func (s *StripeSubscriptionStoreDecorator) DeleteSubscriptionsByCustomerId(ctx context.Context, customerId string) error {
+	if s.Delegate == nil {
+		return ErrDelegateNil
+	}
+	return s.Delegate.DeleteSubscriptionsByCustomerId(ctx, customerId)
+}
+
 // FindActiveSubscriptionByCustomerId implements DbSubscriptionStoreInterface.
 func (s *StripeSubscriptionStoreDecorator) FindActiveSubscriptionByCustomerId(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
 	if s.FindActiveSubscriptionByCustomerIdFunc != nil {

@@ -21,6 +21,7 @@ type JobService interface {
 	EnqueueAssignedToTaskJob(ctx context.Context, job *workers.AssignedToTaskJobArgs) error
 	EnqueueTeamMemberAddedJob(ctx context.Context, job *workers.NewMemberNotificationJobArgs) error
 	EnqueueTeamSeatsJob(ctx context.Context, job *workers.TeamSeatsJobArgs) error
+	EnqueueCustomerDeletedJob(ctx context.Context, job *workers.CustomerDeletedJobArgs) error
 	EnqueueOtpMailJob(ctx context.Context, args *workers.OtpEmailJobArgs) error
 	EnqueueTeamInvitationJob(ctx context.Context, args *workers.TeamInvitationJobArgs) error
 	EnqueueTaskOverdueJob(ctx context.Context, job *workers.TaskOverdueJobArgs) error
@@ -28,7 +29,7 @@ type JobService interface {
 	EnqueueProjectStatusChangedJob(ctx context.Context, job *workers.ProjectStatusChangedJobArgs) error
 	EnqueueTaskCommentCreatedJob(ctx context.Context, job *workers.TaskCommentCreatedJobArgs) error
 	EnqueueTaskCommentMentionJob(ctx context.Context, job *workers.TaskCommentMentionJobArgs) error
-	RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService)
+	RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerDeletedService)
 }
 
 type DbJobService struct {
@@ -105,6 +106,17 @@ func (d *DbJobService) EnqueueTeamSeatsJob(ctx context.Context, job *workers.Tea
 	})
 }
 
+// EnqueueCustomerDeletedJob marks the customer as deleted in Stripe. Call it in the
+// transaction that deletes the team or user.
+func (d *DbJobService) EnqueueCustomerDeletedJob(ctx context.Context, job *workers.CustomerDeletedJobArgs) error {
+	return d.manager.Enqueue(ctx, &jobs.EnqueueParams{
+		Args:     job,
+		RunAfter: time.Now(),
+		// The delay doubles each time, so this keeps trying for about nine hours.
+		MaxAttempts: 15,
+	})
+}
+
 // EnqueueTeamInvitationJob implements JobService.
 func (d *DbJobService) EnqueueTeamInvitationJob(ctx context.Context, args *workers.TeamInvitationJobArgs) error {
 	return d.manager.Enqueue(ctx, &jobs.EnqueueParams{
@@ -170,7 +182,7 @@ func (d *DbJobService) EnqueueTaskCommentMentionJob(ctx context.Context, job *wo
 }
 
 // RegisterWorkers implements JobService.
-func (d *DbJobService) RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService) {
+func (d *DbJobService) RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerDeletedService) {
 	jobs.RegisterWorker(d.manager, workers.NewOtpEmailWorker(mail))
 	jobs.RegisterWorker(d.manager, workers.NewTeamInvitationWorker(mail))
 	jobs.RegisterWorker(d.manager, workers.NewRpsGameInvitationWorker(mail))
@@ -187,6 +199,7 @@ func (d *DbJobService) RegisterWorkers(mail OtpMailService, notification Notifie
 	jobs.RegisterWorker(d.manager, workers.NewRpsRematchExpiryWorker(rpsGame, d.manager))
 	jobs.RegisterWorker(d.manager, workers.NewRpsExpiryWarningWorker(adapter, playerNotifier, d.manager))
 	jobs.RegisterWorker(d.manager, workers.NewTeamSeatsWorker(teamSeats))
+	jobs.RegisterWorker(d.manager, workers.NewCustomerDeletedWorker(customers))
 }
 
 // EnqueueOtpMailJob implements JobService.
@@ -208,7 +221,7 @@ type JobServiceDecorator struct {
 	Delegate                                  JobService
 	EnqueueOtpMailJobFunc                     func(ctx context.Context, job *workers.OtpEmailJobArgs) error
 	EnqueueTeamInvitationFunc                 func(ctx context.Context, job *workers.TeamInvitationJobArgs) error
-	RegisterWorkersFunc                       func(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService)
+	RegisterWorkersFunc                       func(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerDeletedService)
 	EnqueueTeamMemberAddedJobFunc             func(ctx context.Context, job *workers.NewMemberNotificationJobArgs) error
 	WithTxFunc                                func(db database.Dbx) JobService
 	EnqueueAssignedToTaskJobFunc               func(ctx context.Context, job *workers.AssignedToTaskJobArgs) error
@@ -289,11 +302,11 @@ func (j *JobServiceDecorator) EnqueueTeamInvitationJob(ctx context.Context, args
 }
 
 // RegisterWorkers implements JobService.
-func (j *JobServiceDecorator) RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService) {
+func (j *JobServiceDecorator) RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerDeletedService) {
 	if j.RegisterWorkersFunc != nil {
-		j.RegisterWorkersFunc(mail, notification, rpsGame, adapter, playerNotifier, teamSeats)
+		j.RegisterWorkersFunc(mail, notification, rpsGame, adapter, playerNotifier, teamSeats, customers)
 	}
-	j.Delegate.RegisterWorkers(mail, notification, rpsGame, adapter, playerNotifier, teamSeats)
+	j.Delegate.RegisterWorkers(mail, notification, rpsGame, adapter, playerNotifier, teamSeats, customers)
 }
 
 // EnqueueOtpMailJob implements JobService.
@@ -340,6 +353,11 @@ func (j *JobServiceDecorator) EnqueueProjectStatusChangedJob(ctx context.Context
 // EnqueueTeamSeatsJob implements JobService.
 func (j *JobServiceDecorator) EnqueueTeamSeatsJob(ctx context.Context, job *workers.TeamSeatsJobArgs) error {
 	return j.Delegate.EnqueueTeamSeatsJob(ctx, job)
+}
+
+// EnqueueCustomerDeletedJob implements JobService.
+func (j *JobServiceDecorator) EnqueueCustomerDeletedJob(ctx context.Context, job *workers.CustomerDeletedJobArgs) error {
+	return j.Delegate.EnqueueCustomerDeletedJob(ctx, job)
 }
 
 // EnqueueTaskCommentCreatedJob implements JobService.

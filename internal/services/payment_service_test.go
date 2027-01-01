@@ -162,7 +162,7 @@ func TestStripeService_CreateCheckoutSession_RejectsUserCustomer(t *testing.T) {
 		userInfo := stores.CreateUserWithOptions(t, adapter)
 		customer := services.TestHelperCreateUserCustomer(t, service, &userInfo.User)
 		called := false
-		client.CreateCheckoutSessionFunc = func(string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+		client.CreateCheckoutSessionFunc = func(context.Context, string, string, string, int64, *int64) (*stripe.CheckoutSession, error) {
 			called = true
 			return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
 		}
@@ -634,7 +634,7 @@ func TestStripeService_CreateCheckoutSession_TrialDays(t *testing.T) {
 
 				called := false
 				var trialDays *int64
-				client.CreateCheckoutSessionFunc = func(customerId string, priceId string, quantity int64, days *int64) (*stripe.CheckoutSession, error) {
+				client.CreateCheckoutSessionFunc = func(_ context.Context, customerId, _, priceId string, quantity int64, days *int64) (*stripe.CheckoutSession, error) {
 					called = true
 					trialDays = days
 					return &stripe.CheckoutSession{URL: "https://checkout.stripe.com/pay/cs_test"}, nil
@@ -679,11 +679,13 @@ func TestStripeService_CreatePointsCheckoutSession(t *testing.T) {
 			assert.NoError(t, err)
 
 			returnedURL := "https://checkout.stripe.com/pay/cs_test_abc"
-			client.CreatePointsCheckoutSessionFunc = func(customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
+			client.CreatePointsCheckoutSessionFunc = func(_ context.Context, customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error) {
 				return &stripe.CheckoutSession{URL: returnedURL}, nil
 			}
 
-			url, err := service.CreatePointsCheckoutSession(ctx, user.ID, "cus_test", services.PointsPrice100.ID)
+			customer, err := service.FindOrCreateUserCustomer(ctx, user)
+			require.NoError(t, err)
+			url, err := service.CreatePointsCheckoutSession(ctx, user.ID, customer.ID, services.PointsPrice100.ID)
 			assert.NoError(t, err)
 			assert.Equal(t, returnedURL, url)
 		})
@@ -721,7 +723,7 @@ func TestStripeService_CreateCheckoutSession_CountsActiveMembersOnly(t *testing.
 		assert.NoError(t, err)
 
 		var got int64
-		client.CreateCheckoutSessionFunc = func(_ string, _ string, quantity int64, _ *int64) (*stripe.CheckoutSession, error) {
+		client.CreateCheckoutSessionFunc = func(_ context.Context, _, _, _ string, quantity int64, _ *int64) (*stripe.CheckoutSession, error) {
 			got = quantity
 			return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
 		}

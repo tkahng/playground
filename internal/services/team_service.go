@@ -21,7 +21,6 @@ type TeamService interface {
 	FindTeamInfoBySlug(ctx context.Context, slug string, userId uuid.UUID) (*models.TeamInfoModel, error)
 	CreateTeamWithOwner(ctx context.Context, name string, userId uuid.UUID) (*models.TeamInfoModel, error)
 	UpdateTeam(ctx context.Context, teamId uuid.UUID, name string) (*models.Team, error)
-	DeleteTeam(ctx context.Context, teamId uuid.UUID, userId uuid.UUID) error
 	FindTeamMembersByUserID(ctx context.Context, userId uuid.UUID, paginate *stores.TeamMemberListInput) ([]*models.TeamMember, error)
 	// EnsureMemberIsNotBillingOwner returns an error if the member is the team's billing
 	// owner. Call it before anything that takes the member away from that role, or the
@@ -169,23 +168,6 @@ func (t *TeamServiceImpl) ensureNotBillingOwner(ctx context.Context, filter *sto
 		return nil
 	}
 	return apierrors.BadRequest(fmt.Sprintf("This person manages billing for %q. First reassign billing access to another owner, or delete the team.", team.Name))
-}
-
-// DeleteTeam implements TeamService.
-func (t *TeamServiceImpl) DeleteTeam(ctx context.Context, teamId uuid.UUID, userId uuid.UUID) error {
-	teamInfo, err := t.FindTeamInfo(ctx, teamId, userId)
-	if err != nil {
-		return err
-	}
-	if teamInfo == nil {
-		return errors.New("team member not found")
-	}
-	err = t.adapter.TeamGroup().DeleteTeam(ctx, teamId)
-	// err = t.teamStore.DeleteTeam(ctx, teamId)
-	if err != nil {
-		return fmt.Errorf("delete team %s: %w", teamId, err)
-	}
-	return nil
 }
 
 // UpdateTeam implements TeamService.

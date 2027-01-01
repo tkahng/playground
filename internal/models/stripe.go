@@ -18,14 +18,7 @@ type StripeProduct struct {
 	Description *string `db:"description" json:"description"`
 	// Image is a URL
 	Image *string `db:"image" json:"image"`
-	// Metadata is a key value pair of strings.
-	//
-	// - index: int. The index of the product in the list of products.
-	//
-	// - customer_type: user|team. The type of the customer.
-	//
-	// - type: subscription|points. The functional type of the product. Used to
-	//   distinguish subscription products from points/wallet products.
+	// Metadata is copied from Stripe. See stripe_metadata.go for the keys we use.
 	Metadata map[string]string `db:"metadata" json:"metadata"`
 	// CreatedAt
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
@@ -129,9 +122,6 @@ const (
 	StripeProductTypePoints StripeProductType = "points"
 )
 
-// StripeProductTypeMetadataKey is the metadata key used to store the product type.
-const StripeProductTypeMetadataKey = "type"
-
 
 // StripePricingType represents the type of pricing for a Stripe product
 // It can be either "one_time" or "recurring"
@@ -177,13 +167,7 @@ type StripePrice struct {
 	TrialPeriodDays *int64 `db:"trial_period_days" json:"trial_period_days"`
 	// IntervalCount
 	IntervalCount *int64 `db:"interval_count" json:"interval_count"`
-	// Metadata is a key value pair of strings.
-	//
-	// - index: int. The index of the product in the list of products.
-	//
-	// - customer_type: user|team. The type of the customer.
-	//
-	// - points_amount: int. The number of points granted, for prices of points products.
+	// Metadata is copied from Stripe. See stripe_metadata.go for the keys we use.
 	Metadata map[string]string `db:"metadata" json:"metadata"`
 	// CreatedAt
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
@@ -303,7 +287,7 @@ var StripeSubscriptionAccessStatuses = []StripeSubscriptionStatus{
 }
 
 // StripeSubscriptionUnendedStatuses could still be billed or recovered. They block a
-// second checkout and deleting the customer's team or user.
+// second checkout.
 var StripeSubscriptionUnendedStatuses = []StripeSubscriptionStatus{
 	StripeSubscriptionStatusTrialing,
 	StripeSubscriptionStatusActive,
@@ -311,6 +295,14 @@ var StripeSubscriptionUnendedStatuses = []StripeSubscriptionStatus{
 	StripeSubscriptionStatusUnpaid,
 	StripeSubscriptionStatusPaused,
 }
+
+// StripeSubscriptionBlocksDeletionStatuses block deleting the customer's team or user,
+// because Stripe could bill them afterwards. An incomplete subscription is included: its
+// first payment can still succeed. It doesn't block a new checkout.
+var StripeSubscriptionBlocksDeletionStatuses = append(
+	[]StripeSubscriptionStatus{StripeSubscriptionStatusIncomplete},
+	StripeSubscriptionUnendedStatuses...,
+)
 
 func (s StripeSubscriptionStatus) String() string {
 	return string(s)
@@ -324,11 +316,7 @@ type StripeSubscription struct {
 	StripeCustomerID string `db:"stripe_customer_id" json:"stripe_customer_id"`
 	// Status
 	Status StripeSubscriptionStatus `db:"status" json:"status"`
-	// Metadata
-	//
-	// - team_id | user_id: ID of the team or user the subscription belongs to
-	//
-	// - customer_type: "team" or "user"
+	// Metadata is copied from Stripe. See stripe_metadata.go for the keys we use.
 	Metadata map[string]string `db:"metadata" json:"metadata"`
 	// ItemID
 	ItemID string `db:"item_id" json:"item_id"`

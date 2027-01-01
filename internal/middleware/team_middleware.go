@@ -13,6 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/models"
+	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	appHttp "github.com/tkahng/playground/internal/tools/http"
 )
@@ -494,7 +495,7 @@ func TeamCanDelete(app core.App) HTTPMiddlewareFunc {
 				return
 			}
 			if !can {
-				appHttp.WriteErr(w, r, http.StatusConflict, "cancel the plan first", nil)
+				appHttp.WriteErr(w, r, http.StatusConflict, services.ErrPlanNotEnded.Error(), nil)
 				return
 			}
 			next.ServeHTTP(w, r)
