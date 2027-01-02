@@ -60,7 +60,7 @@ func TestStripeService_CreateCheckoutSession_ChecksPriceAgainstProduct(t *testin
 				require.NoError(t, adapter.Product().UpsertProduct(ctx, tt.product))
 				require.NoError(t, adapter.Price().UpsertPrice(ctx, tt.price))
 				calls := 0
-				client.CreateCheckoutSessionFunc = func(context.Context, string, string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+				client.CreateCheckoutSessionFunc = func(context.Context, string, *models.Team, string, int64, *int64) (*stripe.CheckoutSession, error) {
 					calls++
 					return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
 				}

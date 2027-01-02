@@ -79,29 +79,27 @@ type PaymentService interface {
 
 	VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, teamId uuid.UUID) error
 
-	TeamCanAddMembers(ctx context.Context, teamId uuid.UUID) (bool, error)
-
 	RefreshCustomerBillingAccess(ctx context.Context, teamId uuid.UUID) error
 }
 
 type PaymentClient interface {
 	Config() *conf.StripeConfig
-	CreateBillingPortalSession(customerId string, configurationId string, retunrUrl string) (*stripe.BillingPortalSession, error)
-	CreateCheckoutSession(ctx context.Context, customerId, teamID, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error)
+	CreateBillingPortalSession(ctx context.Context, customerId string, configurationId string, retunrUrl string) (*stripe.BillingPortalSession, error)
+	CreateCheckoutSession(ctx context.Context, customerId string, team *models.Team, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error)
 	// CreatePointsCheckoutSession creates a one-time payment checkout session for purchasing points.
 	// userID and pointsAmount are stored as session metadata for fulfillment in the webhook.
 	CreatePointsCheckoutSession(ctx context.Context, customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error)
 	CreateCustomer(ctx context.Context, email string, name *string, metadata *map[string]string) (*stripe.Customer, error)
-	CreatePortalConfiguration(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error)
-	FindAllPrices() ([]*stripe.Price, error)
-	FindAllProducts() ([]*stripe.Product, error)
-	FindCheckoutSessionByStripeId(stripeId string) (*stripe.CheckoutSession, error)
-	FindPriceByStripeId(stripeId string) (*stripe.Price, error)
-	FindProductByStripeId(stripeId string) (*stripe.Product, error)
+	CreatePortalConfiguration(ctx context.Context, input ...*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams) (string, error)
+	FindAllPrices(ctx context.Context) ([]*stripe.Price, error)
+	FindAllProducts(ctx context.Context) ([]*stripe.Product, error)
+	FindCheckoutSessionByStripeId(ctx context.Context, stripeId string) (*stripe.CheckoutSession, error)
+	FindPriceByStripeId(ctx context.Context, stripeId string) (*stripe.Price, error)
+	FindProductByStripeId(ctx context.Context, stripeId string) (*stripe.Product, error)
 	FindSubscriptionByStripeId(ctx context.Context, stripeId string) (*stripe.Subscription, error)
 	ExpireOpenCheckoutSessions(ctx context.Context, customerId string) error
 	ListSubscriptions(ctx context.Context, customerId string) ([]*stripe.Subscription, error)
-	UpdateCustomer(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
+	UpdateCustomer(ctx context.Context, customerId string, params *stripe.CustomerUpdateParams) (*stripe.Customer, error)
 	UpdateItemQuantity(ctx context.Context, itemId string, count int64, status models.StripeSubscriptionStatus) (*stripe.SubscriptionItem, error)
 }
 
@@ -133,7 +131,7 @@ func (s *StripeService) RefreshCustomerBillingAccess(ctx context.Context, teamId
 	if err != nil {
 		return err
 	}
-	_, err = s.client.UpdateCustomer(customer.ID, &stripe.CustomerParams{
+	_, err = s.client.UpdateCustomer(ctx, customer.ID, &stripe.CustomerUpdateParams{
 		Email: types.Pointer(user.Email),
 	})
 	if err != nil {
@@ -382,17 +380,6 @@ func (srv *StripeService) FindCustomerByUserId(ctx context.Context, userId uuid.
 	)
 }
 
-func (srv *StripeService) TeamCanAddMembers(ctx context.Context, teamId uuid.UUID) (bool, error) {
-	subscriptions, err := srv.adapter.Subscription().FindActiveSubscriptionsByTeamIds(ctx, teamId)
-	if err != nil {
-		return false, err
-	}
-	if len(subscriptions) > 0 {
-		return true, nil
-	}
-	return false, nil
-}
-
 // VerifyAndUpdateTeamSubscriptionQuantity implements PaymentService.
 func (srv *StripeService) VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, teamId uuid.UUID) error {
 	return srv.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
@@ -464,18 +451,38 @@ func (srv *StripeService) SyncPerms(ctx context.Context) error {
 }
 
 func (srv *StripeService) UpsertPriceProductFromStripe(ctx context.Context) error {
+	var errs []error
 	if err := srv.FindAndUpsertAllProducts(ctx); err != nil {
-		return fmt.Errorf("sync products: %w", err)
+		err = fmt.Errorf("sync products: %w", err)
+		// Without Stripe's list something is wrong with the connection or the API key, so leave
+		// the prices alone. A single product that failed doesn't stop them.
+		if !errors.Is(err, errItemsNotSynced) {
+			return err
+		}
+		errs = append(errs, err)
 	}
 	if err := srv.FindAndUpsertAllPrices(ctx); err != nil {
-		return fmt.Errorf("sync prices: %w", err)
+		errs = append(errs, fmt.Errorf("sync prices: %w", err))
 	}
-	return nil
+	return errors.Join(errs...)
+}
+
+// errItemsNotSynced is returned by a sync that went through the whole list, but couldn't save
+// some of the items.
+var errItemsNotSynced = errors.New("some items were not synced")
+
+// itemsNotSynced returns nil if no item failed.
+func itemsNotSynced(errs []error) error {
+	if len(errs) == 0 {
+		return nil
+	}
+	return fmt.Errorf("%w: %w", errItemsNotSynced, errors.Join(errs...))
 }
 
 // FindAndUpsertAllProducts syncs products from Stripe and deactivates local
 // ones that Stripe no longer returns. Rows are deactivated, not deleted,
-// because subscriptions and permissions may still reference them.
+// because subscriptions and permissions may still reference them. If a product
+// can't be saved, the others still are, and the error names the failed ones.
 func (srv *StripeService) FindAndUpsertAllProducts(ctx context.Context) error {
 	// Read the active rows before calling Stripe: a product inserted by a
 	// webhook after Stripe built its list is missing from the list but not
@@ -484,7 +491,7 @@ func (srv *StripeService) FindAndUpsertAllProducts(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	products, err := srv.client.FindAllProducts()
+	products, err := srv.client.FindAllProducts(ctx)
 	if err != nil {
 		return fmt.Errorf("list Stripe products: %w", err)
 	}
@@ -492,13 +499,13 @@ func (srv *StripeService) FindAndUpsertAllProducts(ctx context.Context) error {
 	if len(products) == 0 && len(active) > 0 {
 		return fmt.Errorf("stripe returned no products but %d are active locally: check the Stripe API key", len(active))
 	}
+	var errs []error
 	seen := make(map[string]struct{}, len(products))
 	for _, product := range products {
 		seen[product.ID] = struct{}{}
 		err = srv.UpsertProductFromStripe(ctx, product)
 		if err != nil {
-			srv.logger.Error("error upserting product", "product", product.ID, "error", err)
-			continue
+			errs = append(errs, fmt.Errorf("save product %s: %w", product.ID, err))
 		}
 	}
 	for _, p := range active {
@@ -508,10 +515,10 @@ func (srv *StripeService) FindAndUpsertAllProducts(ctx context.Context) error {
 		srv.logger.Info("deactivating product missing from stripe", "product", p.ID)
 		p.Active = false
 		if err := srv.adapter.Product().UpsertProduct(ctx, p); err != nil {
-			return err
+			errs = append(errs, fmt.Errorf("deactivate product %s: %w", p.ID, err))
 		}
 	}
-	return nil
+	return itemsNotSynced(errs)
 }
 
 // syncPageSize is the page size used when scanning local products/prices
@@ -552,7 +559,7 @@ func isMissingInStripe(err error) bool {
 
 // UpsertProductById implements PaymentService.
 func (srv *StripeService) UpsertProductById(ctx context.Context, productId string) error {
-	product, err := srv.client.FindProductByStripeId(productId)
+	product, err := srv.client.FindProductByStripeId(ctx, productId)
 	if isMissingInStripe(err) {
 		return srv.deactivateProduct(ctx, productId)
 	}
@@ -564,7 +571,7 @@ func (srv *StripeService) UpsertProductById(ctx context.Context, productId strin
 
 // UpsertPriceById implements PaymentService.
 func (srv *StripeService) UpsertPriceById(ctx context.Context, priceId string) error {
-	price, err := srv.client.FindPriceByStripeId(priceId)
+	price, err := srv.client.FindPriceByStripeId(ctx, priceId)
 	if isMissingInStripe(err) {
 		return srv.deactivatePrice(ctx, priceId)
 	}
@@ -582,7 +589,7 @@ func (srv *StripeService) upsertPriceWithProduct(ctx context.Context, price *str
 		return err
 	}
 	if existing == nil {
-		product, err := srv.client.FindProductByStripeId(price.Product.ID)
+		product, err := srv.client.FindProductByStripeId(ctx, price.Product.ID)
 		if err != nil {
 			return fmt.Errorf("fetch product %s for price %s from stripe: %w", price.Product.ID, price.ID, err)
 		}
@@ -601,7 +608,7 @@ func (srv *StripeService) ensurePrice(ctx context.Context, priceId string) error
 	if err != nil || existing != nil {
 		return err
 	}
-	price, err := srv.client.FindPriceByStripeId(priceId)
+	price, err := srv.client.FindPriceByStripeId(ctx, priceId)
 	if err != nil {
 		return fmt.Errorf("fetch price %s from stripe: %w", priceId, err)
 	}
@@ -692,26 +699,26 @@ func (s *StripeService) UpsertPriceFromStripe(ctx context.Context, price *stripe
 }
 
 // FindAndUpsertAllPrices is the price counterpart of FindAndUpsertAllProducts,
-// with the same snapshot and empty-list rules.
+// with the same rules for the snapshot, an empty list and failed items.
 func (srv *StripeService) FindAndUpsertAllPrices(ctx context.Context) error {
 	active, err := srv.listActivePrices(ctx)
 	if err != nil {
 		return err
 	}
-	prices, err := srv.client.FindAllPrices()
+	prices, err := srv.client.FindAllPrices(ctx)
 	if err != nil {
 		return fmt.Errorf("list Stripe prices: %w", err)
 	}
 	if len(prices) == 0 && len(active) > 0 {
 		return fmt.Errorf("stripe returned no prices but %d are active locally: check the Stripe API key", len(active))
 	}
+	var errs []error
 	seen := make(map[string]struct{}, len(prices))
 	for _, price := range prices {
 		seen[price.ID] = struct{}{}
 		err = srv.UpsertPriceFromStripe(ctx, price)
 		if err != nil {
-			srv.logger.Error("error upserting price", "price", price.ID, "error", err)
-			continue
+			errs = append(errs, fmt.Errorf("save price %s: %w", price.ID, err))
 		}
 	}
 	for _, p := range active {
@@ -721,10 +728,10 @@ func (srv *StripeService) FindAndUpsertAllPrices(ctx context.Context) error {
 		srv.logger.Info("deactivating price missing from stripe", "price", p.ID)
 		p.Active = false
 		if err := srv.adapter.Price().UpsertPrice(ctx, p); err != nil {
-			return err
+			errs = append(errs, fmt.Errorf("deactivate price %s: %w", p.ID, err))
 		}
 	}
-	return nil
+	return itemsNotSynced(errs)
 }
 
 // listActivePrices returns every locally active price, paged by primary key.
@@ -749,7 +756,7 @@ func (srv *StripeService) listActivePrices(ctx context.Context) ([]*models.Strip
 }
 
 func (srv *StripeService) FindSubscriptionWithPriceProductBySessionId(ctx context.Context, sessionId string) (*models.StripeSubscription, error) {
-	checkoutSession, err := srv.client.FindCheckoutSessionByStripeId(sessionId)
+	checkoutSession, err := srv.client.FindCheckoutSessionByStripeId(ctx, sessionId)
 	if err != nil {
 		return nil, err
 	}
@@ -833,6 +840,13 @@ func (srv *StripeService) createCheckoutSession(ctx context.Context, stripeCusto
 	if customer.TeamID == nil {
 		return "", apierrors.BadRequest("Plans are only available to teams.")
 	}
+	team, err := srv.adapter.TeamGroup().FindTeamByID(ctx, *customer.TeamID)
+	if err != nil {
+		return "", err
+	}
+	if team == nil {
+		return "", apierrors.NotFound("team not found")
+	}
 	count, err := srv.adapter.TeamMember().CountTeamMembers(ctx, &stores.TeamMemberFilter{
 		TeamIds: []uuid.UUID{*customer.TeamID},
 		Active:  types.OptionalParam[bool]{IsSet: true, Value: true},
@@ -869,7 +883,7 @@ func (srv *StripeService) createCheckoutSession(ctx context.Context, stripeCusto
 			trialDays = types.Pointer(int64(14))
 		}
 	}
-	sesh, err := srv.client.CreateCheckoutSession(ctx, stripeCustomerId, customer.TeamID.String(), price.ID, count, trialDays)
+	sesh, err := srv.client.CreateCheckoutSession(ctx, stripeCustomerId, team, price.ID, count, trialDays)
 	if err != nil {
 		return "", err
 	}
@@ -918,7 +932,7 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 	}
 	grouped := mapper.MapToMany(prices, prodIds, func(p *models.StripePrice) string { return p.ProductID })
 
-	configurations := make([]*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams, 0)
+	configurations := make([]*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams, 0)
 	for i, id := range prods {
 		price := grouped[i]
 		// Stripe rejects a portal product with an empty price list, so a plan
@@ -926,7 +940,7 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 		if len(price) == 0 {
 			continue
 		}
-		con := &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams{
+		con := &stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams{
 			Product: &id.ID,
 			Prices: mapper.Map(price, func(p *models.StripePrice) *string {
 				return &p.ID
@@ -935,11 +949,11 @@ func (srv *StripeService) CreateBillingPortalSession(ctx context.Context, stripe
 		configurations = append(configurations, con)
 	}
 
-	config, err := srv.client.CreatePortalConfiguration(configurations...)
+	config, err := srv.client.CreatePortalConfiguration(ctx, configurations...)
 	if err != nil {
 		return "", err
 	}
-	url, err := srv.client.CreateBillingPortalSession(stripeCustomerId, config, returnUrl)
+	url, err := srv.client.CreateBillingPortalSession(ctx, stripeCustomerId, config, returnUrl)
 	if err != nil {
 		return "", fmt.Errorf("create billing portal session: %w", err)
 	}

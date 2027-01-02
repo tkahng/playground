@@ -131,7 +131,7 @@ func TestDeletionService_DeleteTeam_DuringCheckout(t *testing.T) {
 
 			// The deletion starts while Stripe is still creating the checkout.
 			deleted := make(chan error, 1)
-			client.CreateCheckoutSessionFunc = func(context.Context, string, string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+			client.CreateCheckoutSessionFunc = func(context.Context, string, *models.Team, string, int64, *int64) (*stripe.CheckoutSession, error) {
 				go func() { deleted <- deletion.DeleteTeam(ctx, *customer.TeamID) }()
 				assert.True(t, testdb.WaitUntilBlocked(t, db, 1))
 				created.Store(true)
@@ -219,7 +219,7 @@ func TestDeletionService_MarkCustomerDeleted(t *testing.T) {
 
 	// Stripe gets the time in UTC.
 	var got map[string]string
-	client.UpdateCustomerFunc = func(id string, params *stripe.CustomerParams) (*stripe.Customer, error) {
+	client.UpdateCustomerFunc = func(id string, params *stripe.CustomerUpdateParams) (*stripe.Customer, error) {
 		assert.Equal(t, "cus_1", id)
 		got = params.Metadata
 		return &stripe.Customer{ID: id}, nil
@@ -228,13 +228,13 @@ func TestDeletionService_MarkCustomerDeleted(t *testing.T) {
 	assert.Equal(t, map[string]string{"deleted_at": "2026-12-30T11:15:00Z"}, got)
 
 	// Stripe doesn't have the customer.
-	client.UpdateCustomerFunc = func(string, *stripe.CustomerParams) (*stripe.Customer, error) {
+	client.UpdateCustomerFunc = func(string, *stripe.CustomerUpdateParams) (*stripe.Customer, error) {
 		return nil, &stripe.Error{HTTPStatusCode: http.StatusNotFound, Code: stripe.ErrorCodeResourceMissing}
 	}
 	assert.NoError(t, deletion.MarkCustomerDeleted(t.Context(), "cus_1", deletedAt))
 
 	// Any other error makes the job try again.
-	client.UpdateCustomerFunc = func(string, *stripe.CustomerParams) (*stripe.Customer, error) {
+	client.UpdateCustomerFunc = func(string, *stripe.CustomerUpdateParams) (*stripe.Customer, error) {
 		return nil, errors.New("timeout")
 	}
 	assert.Error(t, deletion.MarkCustomerDeleted(t.Context(), "cus_1", deletedAt))

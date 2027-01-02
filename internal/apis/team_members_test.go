@@ -1276,7 +1276,7 @@ func TestApi_BillingReassignment_DuringMemberChange(t *testing.T) {
 				header := core.CreateTokenHeader(t, app, from.User.Email)
 				second := make(chan *httptest.ResponseRecorder, 1)
 				// Runs near the end of the handover, before it commits.
-				core.ExtractTestPaymentClient(t, app).UpdateCustomerFunc = func(string, *stripe.CustomerParams) (*stripe.Customer, error) {
+				core.ExtractTestPaymentClient(t, app).UpdateCustomerFunc = func(string, *stripe.CustomerUpdateParams) (*stripe.Customer, error) {
 					go func() { second <- tt.call(t, testApi, from, to, other) }()
 					testdb.WaitUntilBlocked(t, db, 1)
 					return nil, nil

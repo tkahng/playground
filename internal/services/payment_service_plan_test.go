@@ -133,7 +133,7 @@ func TestStripeService_CreateCheckoutSession_AsksStripe(t *testing.T) {
 					}
 					return []*stripe.Subscription{stripePlan("sub_1", customer.ID, tt.inStripe)}, tt.listErr
 				}
-				client.CreateCheckoutSessionFunc = func(_ context.Context, _, _, _ string, _ int64, days *int64) (*stripe.CheckoutSession, error) {
+				client.CreateCheckoutSessionFunc = func(_ context.Context, _ string, _ *models.Team, _ string, _ int64, days *int64) (*stripe.CheckoutSession, error) {
 					calls = append(calls, "create")
 					trial = days
 					return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil

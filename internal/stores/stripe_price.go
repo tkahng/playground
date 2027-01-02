@@ -193,37 +193,9 @@ func (s *DbPriceStore) loadPricesByProductIds(ctx context.Context, activeOnly bo
 	}), nil
 }
 
-func (s *DbPriceStore) LoadPricesByIds(ctx context.Context, priceIds ...string) ([]*models.StripePrice, error) {
-	if len(priceIds) == 0 {
-		return nil, nil
-	}
-	prices, err := repository.StripePrice.Get(
-		ctx,
-		s.db,
-		&map[string]any{
-			models.StripePriceTable.ID: map[string]any{
-				"_in": priceIds,
-			},
-		},
-		nil,
-		nil,
-		nil,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return mapper.MapToPointer(prices, priceIds, func(t *models.StripePrice) string {
-		if t == nil {
-			return ""
-		}
-		return t.ID
-	}), nil
-}
-
 var _ DbPriceStoreInterface = (*DbPriceStore)(nil)
 
 type DbPriceStoreInterface interface {
-	LoadPricesByIds(ctx context.Context, priceIds ...string) ([]*models.StripePrice, error)
 	LoadPricesByProductIds(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error)
 	LoadActivePricesByProductIds(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error)
 	UpsertPrice(ctx context.Context, price *models.StripePrice) error
