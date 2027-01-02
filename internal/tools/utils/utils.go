@@ -26,11 +26,6 @@ func UnmarshalJSON[T any](r []byte) (T, error) {
 	return v, nil
 }
 
-func PrettyPrintJSON[T any](v T) {
-	jsonData, _ := json.MarshalIndent(v, "", "  ")
-	println(string(jsonData))
-}
-
 func ParseValidUUIDs(ids ...string) []uuid.UUID {
 	uuids := []uuid.UUID{}
 	for _, id := range ids {
