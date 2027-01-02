@@ -160,3 +160,33 @@ func TestDbUserReactionStore_CountByCountry(t *testing.T) {
 		}
 	})
 }
+
+// The top countries list only countries with a name. Hellos from an unknown country are saved with
+// an empty one, and they must not take one of the few places in the list either.
+func TestDbUserReactionStore_CountByCountry_SkipsUnknownCountries(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		store := NewDbUserReactionStore(db)
+
+		// The empty country has the most hellos, so it would come first. One hello has no country at all.
+		for _, country := range []*string{
+			types.Pointer(""), types.Pointer(""), nil, types.Pointer("FR"),
+		} {
+			_, err := store.CreateUserReaction(ctx, &models.UserReaction{Type: "hello", Country: country})
+			if err != nil {
+				t.Fatalf("Failed to create user reaction: %v", err)
+			}
+		}
+
+		// Ask for one country only. France must get that place.
+		got, err := store.CountByCountry(ctx, &UserReactionFilter{PaginatedInput: PaginatedInput{PerPage: 1}})
+		if err != nil {
+			t.Fatalf("Failed to count user reactions: %v", err)
+		}
+		want := []*ReactionByCountry{{Country: "FR", TotalReactions: 1}}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("Expected only France, got %+v", got)
+		}
+	})
+}
