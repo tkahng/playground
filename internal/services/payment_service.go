@@ -861,7 +861,13 @@ func (srv *StripeService) createCheckoutSession(ctx context.Context, stripeCusto
 	}
 	var trialDays *int64
 	if len(subscriptions) == 0 {
-		trialDays = types.Pointer(int64(14))
+		available, err := srv.claimTrial(ctx, customer)
+		if err != nil {
+			return "", err
+		}
+		if available {
+			trialDays = types.Pointer(int64(14))
+		}
 	}
 	sesh, err := srv.client.CreateCheckoutSession(ctx, stripeCustomerId, customer.TeamID.String(), price.ID, count, trialDays)
 	if err != nil {

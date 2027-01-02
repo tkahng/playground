@@ -91,6 +91,22 @@ func (s *StripeSubscriptionStoreDecorator) FindSubscriptionsWithPriceProductById
 	return s.Delegate.FindSubscriptionsWithPriceProductByIds(ctx, subscriptionIds...)
 }
 
+// FindPlanTrialCustomerID implements DbSubscriptionStoreInterface.
+func (s *StripeSubscriptionStoreDecorator) FindPlanTrialCustomerID(ctx context.Context, userID uuid.UUID) (string, error) {
+	if s.Delegate == nil {
+		return "", ErrDelegateNil
+	}
+	return s.Delegate.FindPlanTrialCustomerID(ctx, userID)
+}
+
+// SavePlanTrial implements DbSubscriptionStoreInterface.
+func (s *StripeSubscriptionStoreDecorator) SavePlanTrial(ctx context.Context, userID uuid.UUID, customerID string) error {
+	if s.Delegate == nil {
+		return ErrDelegateNil
+	}
+	return s.Delegate.SavePlanTrial(ctx, userID, customerID)
+}
+
 // ListSubscriptions implements DbSubscriptionStoreInterface.
 func (s *StripeSubscriptionStoreDecorator) ListSubscriptions(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error) {
 	if s.ListSubscriptionsFunc != nil {

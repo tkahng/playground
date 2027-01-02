@@ -43,6 +43,8 @@ type DbTeamMemberStoreInterface interface {
 	FindTeamMembers(ctx context.Context, filter *TeamMemberFilter) ([]*models.TeamMember, error)
 	// FindActiveTeamMemberIDs returns everyone who is in the team now, without a page size.
 	FindActiveTeamMemberIDs(ctx context.Context, teamID uuid.UUID) ([]uuid.UUID, error)
+	// FindTeamCreatorID returns the user who created the team, or nil if their account is gone.
+	FindTeamCreatorID(ctx context.Context, teamID uuid.UUID) (*uuid.UUID, error)
 	CountTeamMembers(ctx context.Context, filter *TeamMemberFilter) (int64, error)
 	CreateTeamFromUser(ctx context.Context, user *models.User) (*models.TeamMember, error)
 	CreateTeamMember(ctx context.Context, model *models.TeamMember) (*models.TeamMember, error)
@@ -211,6 +213,17 @@ func (s *DbTeamMemberStore) FindTeamMembers(ctx context.Context, filter *TeamMem
 		return nil, err
 	}
 	return members, nil
+}
+
+// FindTeamCreatorID implements DbTeamMemberStoreInterface. The creator is the team's first member.
+// People who leave keep their row, so that stays true.
+func (s *DbTeamMemberStore) FindTeamCreatorID(ctx context.Context, teamID uuid.UUID) (*uuid.UUID, error) {
+	ids, err := database.QueryManySingleColumn[*uuid.UUID](ctx, s.db,
+		"SELECT user_id FROM org.team_members WHERE team_id = $1 ORDER BY created_at, id LIMIT 1", teamID)
+	if err != nil || len(ids) == 0 {
+		return nil, err
+	}
+	return ids[0], nil
 }
 
 // FindActiveTeamMemberIDs implements DbTeamMemberStoreInterface.
