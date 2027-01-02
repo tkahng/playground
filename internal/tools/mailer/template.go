@@ -16,7 +16,6 @@ const (
 	EmailTypeVerify                EmailType = "verify"
 	EmailTypeConfirmPasswordReset  EmailType = "confirm-password-reset"
 	EmailTypeSecurityPasswordReset EmailType = "security-password-reset"
-	EmailTypeAccountExists         EmailType = "account-exists"
 	EmailTypeTeamInvite            EmailType = "team-invite"
 	RpsGameInvite                  EmailType = "rps-game-invite"
 	EmailTypeInvite                EmailType = "invite"
@@ -86,13 +85,6 @@ func (p *SendMailParams) GeneratePath(baseUrl string, token string, tokenType st
 
 func (p *SendMailParams) GetSubject(args ...string) string {
 	return fmt.Sprintf(p.Subject, args)
-}
-
-type AccountExistsParams struct {
-	AppName   string
-	SigninURL string
-	ResetURL  string
-	Verified  bool
 }
 
 type CommonParams struct {
@@ -165,16 +157,6 @@ const DefaultSecurityPasswordResetMail = `<h2>Your password has been reset due t
 <p>For your security, we have reset your password to a temporary password.</p>
 <p>If you wish to sign in with your email/password account, please reset your password by clicking the link below:</p>
 <p><a href="{{ .ConfirmationURL }}">Reset password</a></p>
-`
-
-const DefaultAccountExistsMail = `<h2>You already have an account</h2>
-<p>Someone tried to sign up for {{ .AppName }} with this email address. You already have an account, and nothing about it has changed.</p>
-<p><a href="{{ .SigninURL }}">Sign in</a> the way you did before: with your password, Google or GitHub.</p>
-<p>If you don't know your password, you can <a href="{{ .ResetURL }}">reset it</a>.</p>
-{{- if not .Verified }}
-<p>This email address isn't verified yet. After you sign in, you can ask for a new code in your account settings.</p>
-{{- end }}
-<p>If this wasn't you, you can ignore this email.</p>
 `
 
 const DefaultRecoveryMail = `<h2>Reset password</h2>

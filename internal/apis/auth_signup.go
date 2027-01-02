@@ -39,16 +39,18 @@ func (a *Api) bindSingup(api huma.API) {
 		a.SignUp,
 	)
 }
-func (api *Api) SignUp(ctx context.Context, input *struct{ Body SignupInput }) (*struct{}, error) {
-	err := api.App().Auth().RequestSignup(ctx, &auth.SignupInput{
+func (api *Api) SignUp(ctx context.Context, input *struct{ Body SignupInput }) (*AuthenticatedInfoResponse, error) {
+	dto, err := api.App().Auth().Signup(ctx, &auth.SignupInput{
 		Email:    input.Body.Email,
 		Name:     input.Body.Name,
 		Password: input.Body.Password.String(),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("error signing up: %w", err)
+		return nil, fmt.Errorf("error creating auth dto: %w", err)
 	}
-	return nil, nil
+	return &AuthenticatedInfoResponse{
+		Body: *ToApiUserInfoTokens(dto),
+	}, nil
 }
 
 // func (api *Api) SignUp(ctx context.Context, input *struct{ Body SignupInput }) (*AuthenticatedInfoResponse, error) {

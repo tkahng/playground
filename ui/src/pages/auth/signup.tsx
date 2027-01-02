@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { ApiError } from "@/lib/error";
 import { SignupInput } from "@/schema.types";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -30,7 +30,7 @@ export default function SignupPage() {
     name: "",
   });
   const [loading, setLoading] = useState(false);
-  const [sentTo, setSentTo] = useState<string>();
+  const navigate = useNavigate();
   const { signUp } = useAuthProvider();
 
   const location = useRouterState({ select: (s) => s.location });
@@ -49,7 +49,10 @@ export default function SignupPage() {
         name: input.name,
       });
       setLoading(false);
-      setSentTo(email || input.email);
+      navigate({
+        to: RouteMap.VERIFY_EMAIL,
+        search: redirectTo ? { redirect_to: redirectTo } : {},
+      });
     } catch (error) {
       if (ApiError.isApiError(error)) {
         toast.error(error.detail, {
@@ -90,39 +93,6 @@ export default function SignupPage() {
             <CardContent className="flex flex-col">
               <Button asChild>
                 <Link to={RouteMap.ACCOUNT_DASHBOARD}>Go to Dashboard</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    );
-  }
-  if (sentTo) {
-    // After signing in, people enter the code, and then go to the page they came for.
-    const verifyEmail = redirectTo
-      ? `${RouteMap.VERIFY_EMAIL}?${new URLSearchParams({ redirect_to: redirectTo })}`
-      : RouteMap.VERIFY_EMAIL;
-    return (
-      <div className="flex min-h-screen flex-col">
-        <div className="flex flex-1 items-center justify-center">
-          <Card className="w-full max-w-md">
-            <CardHeader>
-              <CardTitle className="text-center text-2xl font-bold">
-                Check your email to continue
-              </CardTitle>
-              <CardDescription className="text-center">
-                We sent an email to {sentTo}. It tells you what to do next. If it
-                contains a code, sign in to enter it.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col">
-              <Button asChild>
-                <Link
-                  to={RouteMap.SIGNIN}
-                  search={{ redirect_to: verifyEmail, email: sentTo }}
-                >
-                  Sign in
-                </Link>
               </Button>
             </CardContent>
           </Card>

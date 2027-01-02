@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/url"
-	"sync"
-	"time"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -34,15 +32,7 @@ type DbOtpMailService struct {
 	token   token.TokenService
 	jwt     JwtService
 	hash    HashService
-
-	// accountExistsSent holds when each user last got the "account exists" email.
-	accountExistsSent   map[uuid.UUID]time.Time
-	accountExistsSentMu sync.Mutex
 }
-
-// accountExistsInterval is the shortest time between two "account exists" emails to a user,
-// however often someone signs up. The times are kept in memory, so a restart starts again.
-const accountExistsInterval = time.Hour
 
 func NewOtpMailService(
 	opts *conf.EnvConfig,
@@ -59,8 +49,6 @@ func NewOtpMailService(
 		jwt:     jwt,
 		hash:    hash,
 		token:   token,
-
-		accountExistsSent: make(map[uuid.UUID]time.Time),
 	}
 }
 
@@ -95,10 +83,6 @@ func (app *DbOtpMailService) SendOtpEmail(ctx context.Context, emailType mailer.
 	}
 	if user == nil {
 		return fmt.Errorf("user is nil")
-	}
-
-	if emailType == mailer.EmailTypeAccountExists {
-		return app.sendAccountExistsEmail(user)
 	}
 
 	var tokenOpts conf.TokenOption
@@ -136,46 +120,6 @@ func (app *DbOtpMailService) SendOtpEmail(ctx context.Context, emailType mailer.
 	}
 
 	return app.mail.Send(sendMailParams)
-}
-
-// sendAccountExistsEmail tells a user that someone signed up with their email. It does nothing if
-// they got the same email in the last accountExistsInterval.
-func (app *DbOtpMailService) sendAccountExistsEmail(user *models.User) error {
-	appUrl, err := url.Parse(app.options.AppUrl)
-	if err != nil {
-		return err
-	}
-
-	// Saved before sending, so that two jobs at the same time send one email.
-	app.accountExistsSentMu.Lock()
-	last := app.accountExistsSent[user.ID]
-	recent := time.Since(last) < accountExistsInterval
-	if !recent {
-		app.accountExistsSent[user.ID] = time.Now()
-	}
-	app.accountExistsSentMu.Unlock()
-	if recent {
-		return nil
-	}
-
-	err = app.mail.Send(&mailer.Message{
-		From:    app.options.SenderAddress,
-		To:      user.Email,
-		Subject: fmt.Sprintf("%s - You already have an account", app.options.AppName),
-		Body: mailer.GenerateBody("body", mailer.DefaultAccountExistsMail, &mailer.AccountExistsParams{
-			AppName:   app.options.AppName,
-			SigninURL: appUrl.JoinPath("/signin").String(),
-			ResetURL:  appUrl.JoinPath("/forgot-password").String(),
-			Verified:  user.EmailVerifiedAt != nil,
-		}),
-	})
-	if err != nil {
-		// Not sent, so the next attempt may send it.
-		app.accountExistsSentMu.Lock()
-		app.accountExistsSent[user.ID] = last
-		app.accountExistsSentMu.Unlock()
-	}
-	return err
 }
 
 func (app *DbOtpMailService) getSendMailParams(emailType mailer.EmailType, tokenHash string, claims OtpClaims) (*mailer.Message, error) {
