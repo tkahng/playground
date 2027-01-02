@@ -12,7 +12,7 @@ FROM golang:1.27.5-alpine AS builder
 WORKDIR /go/src/app
 COPY . .
 COPY --from=react-build /app/ui/dist ./ui/dist
-# The modules and compiled packages stay in caches that all builds share.
+# The modules and compiled packages stay in caches that all builds on the same machine share.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     go build -o /go/bin/app -v .
 

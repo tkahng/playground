@@ -41,7 +41,16 @@ type received struct {
 	plain, encrypted []string
 }
 
-func startFakeServer(t *testing.T, offersTLS bool) *fakeServer {
+// encryption is how a fake server encrypts its connection.
+type encryption int
+
+const (
+	noEncryption encryption = iota
+	startTLS                // once the client asks for it
+	fromTheStart
+)
+
+func startFakeServer(t *testing.T, encryption encryption) *fakeServer {
 	t.Helper()
 
 	// Borrow the certificate for 127.0.0.1 that the standard library has for tests.
@@ -66,7 +75,11 @@ func startFakeServer(t *testing.T, offersTLS bool) *fakeServer {
 			return
 		}
 		defer func() { _ = conn.Close() }()
-		server.received <- talk(conn, offersTLS, &tls.Config{Certificates: web.TLS.Certificates})
+		config := &tls.Config{Certificates: web.TLS.Certificates}
+		if encryption == fromTheStart {
+			conn = tls.Server(conn, config)
+		}
+		server.received <- talk(conn, encryption == startTLS, config)
 	}()
 	return server
 }
@@ -75,6 +88,9 @@ func startFakeServer(t *testing.T, offersTLS bool) *fakeServer {
 func talk(conn net.Conn, offersTLS bool, config *tls.Config) received {
 	var got received
 	lines := &got.plain
+	if _, ok := conn.(*tls.Conn); ok {
+		lines = &got.encrypted
+	}
 	text := textproto.NewConn(conn)
 	_ = text.PrintfLine("220 ready")
 	for {
@@ -115,7 +131,7 @@ func talk(conn net.Conn, offersTLS bool, config *tls.Config) received {
 // account's password, so all of that must be encrypted.
 func TestNewMailer_SendsEncryptedToConfiguredPort(t *testing.T) {
 	t.Parallel()
-	server := startFakeServer(t, true)
+	server := startFakeServer(t, startTLS)
 
 	// The mailer as the app makes it. It only has to trust the fake server's certificate as well.
 	mailer, ok := NewMailer(conf.SmtpConfig{
@@ -139,10 +155,32 @@ func TestNewMailer_SendsEncryptedToConfiguredPort(t *testing.T) {
 	assert.Contains(t, encrypted, "123456")
 }
 
+// Mail servers expect encryption from the start on port 465, and don't offer STARTTLS there.
+func TestNewMailer_EncryptsFromTheStartOnPort465(t *testing.T) {
+	t.Parallel()
+	server := startFakeServer(t, fromTheStart)
+	mailer, ok := NewMailer(conf.SmtpConfig{
+		Host: "127.0.0.1", Port: 465, Username: "user", EmailPass: "password", SmtpEnabled: true,
+	}).(*SmtpMailer)
+	require.True(t, ok)
+	require.NoError(t, mailer.client.SetTLSConfig(server.clientTLS))
+
+	// A test can't use port 465. The mailer has already chosen how to encrypt, so move it to the
+	// fake server's port.
+	require.NoError(t, mail.WithPort(server.port)(mailer.client))
+
+	require.NoError(t, mailer.Send(testMessage))
+
+	// Everything was encrypted, also the greeting, and the email arrived.
+	got := <-server.received
+	assert.Empty(t, got.plain)
+	assert.Contains(t, strings.Join(got.encrypted, "\n"), "123456")
+}
+
 // If the mail server can't encrypt, sending must fail. Nothing may be sent in plain text instead.
 func TestNewMailer_RefusesUnencryptedServer(t *testing.T) {
 	t.Parallel()
-	server := startFakeServer(t, false)
+	server := startFakeServer(t, noEncryption)
 
 	mailer := NewMailer(conf.SmtpConfig{
 		Host: "127.0.0.1", Port: server.port, Username: "user", EmailPass: "password", SmtpEnabled: true,
@@ -176,13 +214,13 @@ func TestNewMailer_LogsEmailsWhenOff(t *testing.T) {
 	assert.Contains(t, logs.String(), "http://localhost/confirm?token=abc&token_type=verify")
 }
 
-// These are the values in production. Email must go out on port 587, encrypted with STARTTLS. An
-// SMTP_TLS that is still set must not change that, for example to encryption from the start as on
-// port 465. Not parallel: it changes environment variables.
-func TestNewMailer_ProductionSettings(t *testing.T) {
-	server := startFakeServer(t, true)
+// A server that was set up earlier can still have SMTP_TLS, which is no longer used. It must not
+// change how emails go out on port 587, for example to encryption from the start as on port 465.
+// Not parallel: it changes environment variables.
+func TestNewMailer_IgnoresOldTLSSetting(t *testing.T) {
+	server := startFakeServer(t, startTLS)
 
-	// The settings are read as the app reads them, with the capitals. Only the host is not the real one.
+	// The settings are read as the app reads them, also with capitals.
 	t.Setenv("SMTP_HOST", "127.0.0.1")
 	t.Setenv("SMTP_PORT", "587")
 	t.Setenv("SMTP_TLS", "TRUE")
