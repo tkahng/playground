@@ -29,12 +29,13 @@ func (s *DBGisStore) CreatePopulatedPlace(ctx context.Context, country *models.P
 }
 
 func (s *DBGisStore) FindPopulatedPlaceByPoint(ctx context.Context, point *geom.Point) (*models.PopulatedPlace, error) {
+	// geography measures in metres on the globe. The expression must match populated_places_geography_idx.
 	query := `
 SELECT
     *
 FROM
     gis.populated_places
-ORDER BY gis.ST_Distance(geom::gis.geometry, $1) ASC
+ORDER BY geom::gis.geography <-> $1::gis.geometry::gis.geography
 LIMIT 1;
 	`
 

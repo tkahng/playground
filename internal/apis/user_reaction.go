@@ -22,8 +22,8 @@ import (
 )
 
 type GeolocationCoordinate struct {
-	Latitude  float64 `json:"latitude" required:"true"`
-	Longitude float64 `json:"longitude" required:"true"`
+	Latitude  float64 `json:"latitude" required:"true" minimum:"-90" maximum:"90"`
+	Longitude float64 `json:"longitude" required:"true" minimum:"-180" maximum:"180"`
 }
 
 type UserReactionDto struct {
