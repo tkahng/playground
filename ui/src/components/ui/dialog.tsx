@@ -9,6 +9,18 @@ import { cn } from "@/lib/utils"
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+  // Radix returns the focus to the DialogTrigger, and a dialog opened from a menu has none. The
+  // menu item is gone when the dialog closes, so return to the button that the menu belongs to.
+  const { open } = props
+  React.useEffect(() => {
+    if (!open) return
+    const menu = document.activeElement?.closest("[role=menu]")
+    const menuButton = document.getElementById(
+      menu?.getAttribute("aria-labelledby") ?? ""
+    )
+    return () => menuButton?.focus()
+  }, [open])
+
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
 }
 
