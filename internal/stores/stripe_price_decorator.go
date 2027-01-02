@@ -7,33 +7,13 @@ import (
 )
 
 type StripePriceStoreDecorator struct {
-	Delegate                   *DbPriceStore
-	CountPricesFunc            func(ctx context.Context, filter *StripePriceFilter) (int64, error)
-	FindActivePriceByIdFunc    func(ctx context.Context, priceId string) (*models.StripePrice, error)
-	FindPriceFunc              func(ctx context.Context, filter *StripePriceFilter) (*models.StripePrice, error)
-	ListPricesFunc             func(ctx context.Context, input *StripePriceFilter) ([]*models.StripePrice, error)
-	UpsertPriceFunc            func(ctx context.Context, price *models.StripePrice) error
-	LoadPricesByProductIdsFunc func(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error)
-	LoadPricesByIdsFunc        func(ctx context.Context, priceIds ...string) ([]*models.StripePrice, error)
-
-	LoadActivePricesByProductIdsFunc func(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error)
-}
-
-func (s *StripePriceStoreDecorator) LoadPricesByIds(ctx context.Context, priceIds ...string) ([]*models.StripePrice, error) {
-	if s.LoadPricesByIdsFunc != nil {
-		return s.LoadPricesByIdsFunc(ctx, priceIds...)
-	}
-	if s.Delegate == nil {
-		return nil, ErrDelegateNil
-	}
-	return s.Delegate.LoadPricesByIds(ctx, priceIds...)
+	Delegate        *DbPriceStore
+	ListPricesFunc  func(ctx context.Context, input *StripePriceFilter) ([]*models.StripePrice, error)
+	UpsertPriceFunc func(ctx context.Context, price *models.StripePrice) error
 }
 
 // LoadPricesByProductIds implements DbPriceStoreInterface.
 func (s *StripePriceStoreDecorator) LoadPricesByProductIds(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error) {
-	if s.LoadPricesByProductIdsFunc != nil {
-		return s.LoadPricesByProductIdsFunc(ctx, productIds...)
-	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}
@@ -42,9 +22,6 @@ func (s *StripePriceStoreDecorator) LoadPricesByProductIds(ctx context.Context, 
 
 // LoadActivePricesByProductIds implements DbPriceStoreInterface.
 func (s *StripePriceStoreDecorator) LoadActivePricesByProductIds(ctx context.Context, productIds ...string) ([][]*models.StripePrice, error) {
-	if s.LoadActivePricesByProductIdsFunc != nil {
-		return s.LoadActivePricesByProductIdsFunc(ctx, productIds...)
-	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}
@@ -52,32 +29,20 @@ func (s *StripePriceStoreDecorator) LoadActivePricesByProductIds(ctx context.Con
 }
 
 func (s *StripePriceStoreDecorator) Cleanup() {
-	s.CountPricesFunc = nil
-	s.FindActivePriceByIdFunc = nil
-	s.FindPriceFunc = nil
 	s.ListPricesFunc = nil
 	s.UpsertPriceFunc = nil
-	s.LoadActivePricesByProductIdsFunc = nil
 }
 
 // CountPrices implements DbPriceStoreInterface.
 func (s *StripePriceStoreDecorator) CountPrices(ctx context.Context, filter *StripePriceFilter) (int64, error) {
-	if s.CountPricesFunc != nil {
-		return s.CountPricesFunc(ctx, filter)
-	}
 	if s.Delegate == nil {
 		return 0, ErrDelegateNil
 	}
 	return s.Delegate.CountPrices(ctx, filter)
 }
 
-// FindActivePriceById implements DbPriceStoreInterface.
-
 // FindPrice implements DbPriceStoreInterface.
 func (s *StripePriceStoreDecorator) FindPrice(ctx context.Context, filter *StripePriceFilter) (*models.StripePrice, error) {
-	if s.FindPriceFunc != nil {
-		return s.FindPriceFunc(ctx, filter)
-	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}

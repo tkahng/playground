@@ -212,7 +212,7 @@ func TestApi_TeamBillingBeforeTheCustomerExists(t *testing.T) {
 		teamID, header := teamWithoutCustomer(t, ctx, api.App)
 		client := core.ExtractTestPaymentClient(t, api.App)
 		var checkoutCustomer string
-		client.CreateCheckoutSessionFunc = func(_ context.Context, customerID, _, _ string, _ int64, _ *int64) (*stripe.CheckoutSession, error) {
+		client.CreateCheckoutSessionFunc = func(_ context.Context, customerID string, _ *models.Team, _ string, _ int64, _ *int64) (*stripe.CheckoutSession, error) {
 			checkoutCustomer = customerID
 			return &stripe.CheckoutSession{URL: "https://checkout.example/session"}, nil
 		}

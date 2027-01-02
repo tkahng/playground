@@ -31,7 +31,7 @@ func newTrialStripe(client *services.MockPaymentClient) *trialStripe {
 	client.ListSubscriptionsFunc = func(_ context.Context, customerID string) ([]*stripe.Subscription, error) {
 		return s.plans[customerID], nil
 	}
-	client.CreateCheckoutSessionFunc = func(_ context.Context, customerID, _, _ string, _ int64, days *int64) (*stripe.CheckoutSession, error) {
+	client.CreateCheckoutSessionFunc = func(_ context.Context, customerID string, _ *models.Team, _ string, _ int64, days *int64) (*stripe.CheckoutSession, error) {
 		s.open[customerID] = true
 		s.trial = days != nil
 		return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil

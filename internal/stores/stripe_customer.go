@@ -11,20 +11,16 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
-	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/types"
 	"github.com/tkahng/playground/internal/tools/utils"
 )
 
 type DbCustomerStoreInterface interface {
 	ListCustomers(ctx context.Context, input *StripeCustomerFilter) ([]*models.StripeCustomer, error)
-	CountCustomers(ctx context.Context, filter *StripeCustomerFilter) (int64, error)
 	CreateCustomer(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error)
 	UpdateCustomer(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error)
-	UpsertCustomer(ctx context.Context, customer *models.StripeCustomer) error
 	FindCustomer(ctx context.Context, customer *StripeCustomerFilter) (*models.StripeCustomer, error)
 	FindCustomerForUpdate(ctx context.Context, filter *StripeCustomerFilter) (*models.StripeCustomer, error)
-	LoadCustomersByIds(ctx context.Context, ids ...string) ([]*models.StripeCustomer, error)
 	// LockCustomerOwner makes other callers for the same user or team wait until the
 	// transaction ends. It gives up after 10 seconds.
 	LockCustomerOwner(ctx context.Context, ownerID uuid.UUID) error
@@ -34,50 +30,6 @@ type DbCustomerStore struct {
 	db database.Dbx
 }
 
-// UpsertCustomer implements [DbCustomerStoreInterface].
-func (s *DbCustomerStore) UpsertCustomer(ctx context.Context, customer *models.StripeCustomer) error {
-	dbx := s.db
-	q := squirrel.Insert("billing.stripe_customers").
-		Columns(
-			"id",
-			"email",
-			"name",
-			"user_id",
-			"team_id",
-			"customer_type",
-			"billing_address",
-			"payment_method",
-			"created_at",
-			"updated_at",
-		).
-		Values(
-			customer.ID,
-			customer.Email,
-			customer.Name,
-			customer.UserID,
-			customer.TeamID,
-			customer.CustomerType,
-			customer.BillingAddress,
-			customer.PaymentMethod,
-			customer.CreatedAt,
-			customer.UpdatedAt,
-		).
-		Suffix(`
-		ON CONFLICT(id) DO UPDATE SET 
-			email = EXCLUDED.email, 
-			name = EXCLUDED.name, 
-			user_id = EXCLUDED.user_id, 
-			team_id = EXCLUDED.team_id, 
-			customer_type = EXCLUDED.customer_type, 
-			billing_address = EXCLUDED.billing_address, 
-			payment_method = EXCLUDED.payment_method,
-			created_at = EXCLUDED.created_at,
-			updated_at = EXCLUDED.updated_at
-		`)
-	_, err := database.ExecWithBuilder(ctx, dbx, q.PlaceholderFormat(squirrel.Dollar))
-	return err
-}
-
 // UpdateCustomer implements [DbCustomerStoreInterface].
 func (s *DbCustomerStore) UpdateCustomer(ctx context.Context, customer *models.StripeCustomer) (*models.StripeCustomer, error) {
 	return repository.StripeCustomer.PutOne(
@@ -85,34 +37,6 @@ func (s *DbCustomerStore) UpdateCustomer(ctx context.Context, customer *models.S
 		s.db,
 		customer,
 	)
-}
-
-// LoadCustomersByIds implements DbCustomerStoreInterface.
-func (s *DbCustomerStore) LoadCustomersByIds(ctx context.Context, ids ...string) ([]*models.StripeCustomer, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-	prices, err := repository.StripeCustomer.Get(
-		ctx,
-		s.db,
-		&map[string]any{
-			models.StripeCustomerTable.ID: map[string]any{
-				"_in": ids,
-			},
-		},
-		nil,
-		nil,
-		nil,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return mapper.MapToPointer(prices, ids, func(t *models.StripeCustomer) string {
-		if t == nil {
-			return ""
-		}
-		return t.ID
-	}), nil
 }
 
 var _ DbCustomerStoreInterface = (*DbCustomerStore)(nil)
@@ -143,14 +67,6 @@ func (s *DbCustomerStore) ListCustomers(ctx context.Context, input *StripeCustom
 	)
 	if err != nil {
 		return nil, err
-	}
-	return data, nil
-}
-func (s *DbCustomerStore) CountCustomers(ctx context.Context, filter *StripeCustomerFilter) (int64, error) {
-	where := s.filter(filter)
-	data, err := repository.StripeCustomer.Count(ctx, s.db, where)
-	if err != nil {
-		return 0, err
 	}
 	return data, nil
 }

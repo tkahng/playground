@@ -10,19 +10,15 @@ import (
 	"time"
 
 	"github.com/stripe/stripe-go/v87"
-	"github.com/stripe/stripe-go/v87/billingportal/configuration"
-	bs "github.com/stripe/stripe-go/v87/billingportal/session"
-	"github.com/stripe/stripe-go/v87/checkout/session"
-	"github.com/stripe/stripe-go/v87/customer"
 	"github.com/stripe/stripe-go/v87/form"
-	"github.com/stripe/stripe-go/v87/price"
-	"github.com/stripe/stripe-go/v87/product"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/models"
 )
 
 type StripeClient struct {
 	config *conf.StripeConfig
+	// client retries a failed call, as Stripe does by default.
+	client *stripe.Client
 	// txClient is for calls made inside a database transaction. It doesn't retry, because a
 	// slow call holds locks and a database connection.
 	txClient *stripe.Client
@@ -55,11 +51,12 @@ func itemQuantityParams(count int64, status models.StripeSubscriptionStatus) *st
 }
 
 func NewPaymentClient(bld conf.StripeConfig) *StripeClient {
-	stripe.Key = bld.ApiKey
 	// Some calls are made inside a database transaction. Stripe's default of 80 seconds would
 	// hold the connection for too long.
 	httpClient := &http.Client{Timeout: 10 * time.Second}
-	stripe.SetHTTPClient(httpClient)
+	client := stripe.NewClient(bld.ApiKey, stripe.WithBackends(stripe.NewBackendsWithConfig(&stripe.BackendConfig{
+		HTTPClient: httpClient,
+	})))
 	// The seat job retries by itself, and a person can try again. Stripe's own retries would
 	// use up the job's time limit and hold the locks longer.
 	txClient := stripe.NewClient(bld.ApiKey, stripe.WithBackends(stripe.NewBackendsWithConfig(&stripe.BackendConfig{
@@ -68,12 +65,13 @@ func NewPaymentClient(bld conf.StripeConfig) *StripeClient {
 	})))
 	return &StripeClient{
 		config:   &bld,
+		client:   client,
 		txClient: txClient,
 	}
 }
 
-func (c *StripeClient) UpdateCustomer(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error) {
-	return customer.Update(customerId, params)
+func (c *StripeClient) UpdateCustomer(ctx context.Context, customerId string, params *stripe.CustomerUpdateParams) (*stripe.Customer, error) {
+	return c.client.V1Customers.Update(ctx, customerId, params)
 }
 
 func (c *StripeClient) Config() *conf.StripeConfig {
@@ -81,57 +79,46 @@ func (c *StripeClient) Config() *conf.StripeConfig {
 }
 
 func (c *StripeClient) CreateCustomer(ctx context.Context, email string, name *string, metadata *map[string]string) (*stripe.Customer, error) {
-	params := &stripe.CustomerParams{
+	params := &stripe.CustomerCreateParams{
 		Name:  name,
 		Email: stripe.String(email),
 	}
-	params.Context = ctx
 	if metadata != nil {
 		params.Metadata = *metadata
 	}
-	return customer.New(params)
+	return c.client.V1Customers.Create(ctx, params)
 }
 
-func (c *StripeClient) FindAllProducts() ([]*stripe.Product, error) {
+func (c *StripeClient) FindAllProducts(ctx context.Context) ([]*stripe.Product, error) {
 	var data []*stripe.Product
-	params := &stripe.ProductListParams{}
-	list := product.List(params)
-	for list.Next() {
-		prod := list.Product()
-		if prod != nil {
-			data = append(data, prod)
+	for prod, err := range c.client.V1Products.List(ctx, nil).All(ctx) {
+		// Surface paging errors: callers treat this list as the full set of
+		// products in Stripe, so a silently truncated list would be wrong.
+		if err != nil {
+			return nil, err
 		}
-	}
-	// Surface paging errors: callers treat this list as the full set of
-	// products in Stripe, so a silently truncated list would be wrong.
-	if err := list.Err(); err != nil {
-		return nil, err
+		data = append(data, prod)
 	}
 	return data, nil
 }
 
-func (c *StripeClient) FindAllPrices() ([]*stripe.Price, error) {
+func (c *StripeClient) FindAllPrices(ctx context.Context) ([]*stripe.Price, error) {
 	var data []*stripe.Price
-	params := &stripe.PriceListParams{}
-	list := price.List(params)
-	for list.Next() {
-		prod := list.Price()
-		if prod != nil {
-			data = append(data, prod)
+	for price, err := range c.client.V1Prices.List(ctx, nil).All(ctx) {
+		if err != nil {
+			return nil, err
 		}
-	}
-	if err := list.Err(); err != nil {
-		return nil, err
+		data = append(data, price)
 	}
 	return data, nil
 }
 
-func (c *StripeClient) FindProductByStripeId(stripeId string) (*stripe.Product, error) {
-	return product.Get(stripeId, nil)
+func (c *StripeClient) FindProductByStripeId(ctx context.Context, stripeId string) (*stripe.Product, error) {
+	return c.client.V1Products.Retrieve(ctx, stripeId, nil)
 }
 
-func (c *StripeClient) FindPriceByStripeId(stripeId string) (*stripe.Price, error) {
-	return price.Get(stripeId, nil)
+func (c *StripeClient) FindPriceByStripeId(ctx context.Context, stripeId string) (*stripe.Price, error) {
+	return c.client.V1Prices.Retrieve(ctx, stripeId, nil)
 }
 
 // FindSubscriptionByStripeId is called inside a database transaction.
@@ -140,9 +127,8 @@ func (c *StripeClient) FindSubscriptionByStripeId(ctx context.Context, stripeId 
 }
 
 // find stripe subscription by stripe id
-func (c *StripeClient) FindCheckoutSessionByStripeId(stripeId string) (*stripe.CheckoutSession, error) {
-	params := &stripe.CheckoutSessionParams{}
-	return session.Get(stripeId, params)
+func (c *StripeClient) FindCheckoutSessionByStripeId(ctx context.Context, stripeId string) (*stripe.CheckoutSession, error) {
+	return c.client.V1CheckoutSessions.Retrieve(ctx, stripeId, nil)
 }
 
 // ExpireOpenCheckoutSessions closes every checkout the customer could still pay. It fails if
@@ -200,8 +186,9 @@ func isUnknownCustomer(err error) bool {
 }
 
 // CreateCheckoutSession starts a subscription checkout. The team ID goes on the subscription,
-// and Stripe copies it to each invoice, under parent.subscription_details.
-func (c *StripeClient) CreateCheckoutSession(ctx context.Context, customerId, teamID, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
+// and Stripe copies it to each invoice, under parent.subscription_details. Going back from the
+// checkout opens the team's billing page, which offers the plans again.
+func (c *StripeClient) CreateCheckoutSession(ctx context.Context, customerId string, team *models.Team, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
 	lineParams := []*stripe.CheckoutSessionCreateLineItemParams{
 		{
 			Price:    stripe.String(priceId),
@@ -212,7 +199,7 @@ func (c *StripeClient) CreateCheckoutSession(ctx context.Context, customerId, te
 		Address: stripe.String("auto"),
 	}
 	subscriptionParams := &stripe.CheckoutSessionCreateSubscriptionDataParams{
-		Metadata:        map[string]string{models.StripeMetadataTeamID: teamID},
+		Metadata:        map[string]string{models.StripeMetadataTeamID: team.ID.String()},
 		TrialPeriodDays: trialDays,
 	}
 
@@ -225,6 +212,7 @@ func (c *StripeClient) CreateCheckoutSession(ctx context.Context, customerId, te
 		CustomerUpdate:            customerUpdateParams,
 		Mode:                      stripe.String(string(stripe.CheckoutSessionModeSubscription)),
 		SuccessURL:                stripe.String(c.config.StripeAppUrl + "/payment/success?sessionId={CHECKOUT_SESSION_ID}"),
+		CancelURL:                 stripe.String(c.config.StripeAppUrl + "/teams/" + team.Slug + "/settings/billing"),
 		LineItems:                 lineParams,
 		SubscriptionData:          subscriptionParams,
 	}
@@ -263,24 +251,24 @@ func (c *StripeClient) CreatePointsCheckoutSession(ctx context.Context, customer
 // CreatePortalConfiguration returns the ID of a portal configuration with our settings and the
 // given plans. It reuses one made earlier with the same settings, because Stripe keeps every
 // configuration and can't delete them. A changed plan or setting gets a new one.
-func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error) {
-	prods := []*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams{}
+func (c *StripeClient) CreatePortalConfiguration(ctx context.Context, input ...*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams) (string, error) {
+	prods := make([]*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams, 0, len(input))
 	for _, i := range input {
-		prods = append(prods, &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams{
+		prods = append(prods, &stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams{
 			Product: i.Product,
 			Prices:  i.Prices,
 		})
 	}
-	config := &stripe.BillingPortalConfigurationParams{
-		BusinessProfile: &stripe.BillingPortalConfigurationBusinessProfileParams{
+	config := &stripe.BillingPortalConfigurationCreateParams{
+		BusinessProfile: &stripe.BillingPortalConfigurationCreateBusinessProfileParams{
 			Headline: stripe.String("Manage your subscription"),
 		},
-		Features: &stripe.BillingPortalConfigurationFeaturesParams{
+		Features: &stripe.BillingPortalConfigurationCreateFeaturesParams{
 			SubscriptionUpdate: portalSubscriptionUpdateParams(prods),
-			SubscriptionCancel: &stripe.BillingPortalConfigurationFeaturesSubscriptionCancelParams{
+			SubscriptionCancel: &stripe.BillingPortalConfigurationCreateFeaturesSubscriptionCancelParams{
 				Enabled: stripe.Bool(true),
 				Mode:    stripe.String("at_period_end"),
-				CancellationReason: &stripe.BillingPortalConfigurationFeaturesSubscriptionCancelCancellationReasonParams{
+				CancellationReason: &stripe.BillingPortalConfigurationCreateFeaturesSubscriptionCancelCancellationReasonParams{
 					Enabled: stripe.Bool(true),
 					Options: stripe.StringSlice([]string{
 						"too_expensive",
@@ -293,31 +281,31 @@ func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalC
 			},
 			// Lets customers pay an open invoice. A new card alone doesn't pay the
 			// invoice of an unpaid subscription.
-			InvoiceHistory: &stripe.BillingPortalConfigurationFeaturesInvoiceHistoryParams{
+			InvoiceHistory: &stripe.BillingPortalConfigurationCreateFeaturesInvoiceHistoryParams{
 				Enabled: stripe.Bool(true),
 			},
-			PaymentMethodUpdate: &stripe.BillingPortalConfigurationFeaturesPaymentMethodUpdateParams{
+			PaymentMethodUpdate: &stripe.BillingPortalConfigurationCreateFeaturesPaymentMethodUpdateParams{
 				Enabled: stripe.Bool(true),
 			},
 		},
 	}
 	settingsHash := portalSettingsHash(config)
 	// Stripe lists the newest first, so the one in use is normally on the first page.
-	existing := configuration.List(&stripe.BillingPortalConfigurationListParams{
+	existing := c.client.V1BillingPortalConfigurations.List(ctx, &stripe.BillingPortalConfigurationListParams{
 		ListParams: stripe.ListParams{Limit: stripe.Int64(100)},
 		Active:     stripe.Bool(true),
 	})
-	for existing.Next() {
-		if found := existing.BillingPortalConfiguration(); found.Metadata[models.StripeMetadataSettingsHash] == settingsHash {
+	for found, err := range existing.All(ctx) {
+		if err != nil {
+			return "", fmt.Errorf("list billing portal configurations: %w", err)
+		}
+		if found.Metadata[models.StripeMetadataSettingsHash] == settingsHash {
 			return found.ID, nil
 		}
 	}
-	if err := existing.Err(); err != nil {
-		return "", fmt.Errorf("list billing portal configurations: %w", err)
-	}
 
 	config.AddMetadata(models.StripeMetadataSettingsHash, settingsHash)
-	result, err := configuration.New(config)
+	result, err := c.client.V1BillingPortalConfigurations.Create(ctx, config)
 	if err != nil {
 		return "", err
 	}
@@ -329,7 +317,7 @@ func (c *StripeClient) CreatePortalConfiguration(input ...*stripe.BillingPortalC
 }
 
 // portalSettingsHash identifies the settings by what would be sent to Stripe.
-func portalSettingsHash(config *stripe.BillingPortalConfigurationParams) string {
+func portalSettingsHash(config *stripe.BillingPortalConfigurationCreateParams) string {
 	values := &form.Values{}
 	form.AppendTo(values, config)
 	sum := sha256.Sum256([]byte(values.Encode()))
@@ -342,13 +330,13 @@ func portalSettingsHash(config *stripe.BillingPortalConfigurationParams) string 
 // The price difference of a switch is invoiced at once, as for seats. Otherwise an upgrade
 // would be paid with the next invoice, which can be months away on a yearly plan. A switch to
 // a cheaper plan becomes a credit for later invoices, not a refund.
-func portalSubscriptionUpdateParams(prods []*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) *stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams {
+func portalSubscriptionUpdateParams(prods []*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams) *stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateParams {
 	if len(prods) == 0 {
-		return &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams{
+		return &stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateParams{
 			Enabled: stripe.Bool(false),
 		}
 	}
-	return &stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateParams{
+	return &stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateParams{
 		Enabled:               stripe.Bool(true),
 		ProrationBehavior:     stripe.String("always_invoice"),
 		DefaultAllowedUpdates: stripe.StringSlice([]string{"price", "promotion_code"}),
@@ -356,11 +344,11 @@ func portalSubscriptionUpdateParams(prods []*stripe.BillingPortalConfigurationFe
 	}
 }
 
-func (c *StripeClient) CreateBillingPortalSession(customerId string, configurationId string, retunrUrl string) (*stripe.BillingPortalSession, error) {
-	params := &stripe.BillingPortalSessionParams{
+func (c *StripeClient) CreateBillingPortalSession(ctx context.Context, customerId string, configurationId string, retunrUrl string) (*stripe.BillingPortalSession, error) {
+	params := &stripe.BillingPortalSessionCreateParams{
 		Configuration: stripe.String(configurationId),
 		Customer:      stripe.String(customerId),
 		ReturnURL:     stripe.String(retunrUrl),
 	}
-	return bs.New(params)
+	return c.client.V1BillingPortalSessions.Create(ctx, params)
 }

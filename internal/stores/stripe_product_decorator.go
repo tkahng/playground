@@ -7,38 +7,18 @@ import (
 )
 
 type StripeProductStoreDecorator struct {
-	Delegate              *DbProductStore
-	CountProductsFunc     func(ctx context.Context, filter *StripeProductFilter) (int64, error)
-	FindProductFunc       func(ctx context.Context, filter *StripeProductFilter) (*models.StripeProduct, error)
-	FindProductByIdFunc   func(ctx context.Context, productId string) (*models.StripeProduct, error)
-	ListProductsFunc      func(ctx context.Context, input *StripeProductFilter) ([]*models.StripeProduct, error)
-	UpsertProductFunc     func(ctx context.Context, product *models.StripeProduct) error
-	LoadProductsByIdsFunc func(ctx context.Context, productIds ...string) ([]*models.StripeProduct, error)
+	Delegate          *DbProductStore
+	ListProductsFunc  func(ctx context.Context, input *StripeProductFilter) ([]*models.StripeProduct, error)
+	UpsertProductFunc func(ctx context.Context, product *models.StripeProduct) error
 }
 
 func (s *StripeProductStoreDecorator) Cleanup() {
-	s.CountProductsFunc = nil
-	s.FindProductFunc = nil
-	s.FindProductByIdFunc = nil
 	s.ListProductsFunc = nil
 	s.UpsertProductFunc = nil
 }
 
-func (s *StripeProductStoreDecorator) LoadProductsByIds(ctx context.Context, productIds ...string) ([]*models.StripeProduct, error) {
-	if s.LoadProductsByIdsFunc != nil {
-		return s.LoadProductsByIdsFunc(ctx, productIds...)
-	}
-	if s.Delegate == nil {
-		return nil, ErrDelegateNil
-	}
-	return s.Delegate.LoadProductsByIds(ctx, productIds...)
-}
-
 // CountProducts implements DbProductStoreInterface.
 func (s *StripeProductStoreDecorator) CountProducts(ctx context.Context, filter *StripeProductFilter) (int64, error) {
-	if s.CountProductsFunc != nil {
-		return s.CountProductsFunc(ctx, filter)
-	}
 	if s.Delegate == nil {
 		return 0, ErrDelegateNil
 	}
@@ -47,9 +27,6 @@ func (s *StripeProductStoreDecorator) CountProducts(ctx context.Context, filter 
 
 // FindProduct implements DbProductStoreInterface.
 func (s *StripeProductStoreDecorator) FindProduct(ctx context.Context, filter *StripeProductFilter) (*models.StripeProduct, error) {
-	if s.FindProductFunc != nil {
-		return s.FindProductFunc(ctx, filter)
-	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}
@@ -58,9 +35,6 @@ func (s *StripeProductStoreDecorator) FindProduct(ctx context.Context, filter *S
 
 // FindProductById implements DbProductStoreInterface.
 func (s *StripeProductStoreDecorator) FindProductById(ctx context.Context, productId string) (*models.StripeProduct, error) {
-	if s.FindProductByIdFunc != nil {
-		return s.FindProductByIdFunc(ctx, productId)
-	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}

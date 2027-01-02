@@ -3,7 +3,10 @@ package services
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +58,47 @@ func TestStripeClient_UpdateItemQuantity_TriesOnce(t *testing.T) {
 
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 	assert.Equal(t, 1, requests)
+}
+
+// A call that holds no locks gets through a short failure of Stripe, because it is tried again.
+func TestStripeClient_FindPriceByStripeId_Retries(t *testing.T) {
+	// Not parallel: it replaces http.DefaultTransport.
+	requests := 0
+	client := stubStripe(t, func(string, url.Values) (int, string) {
+		requests++
+		if requests == 1 {
+			return http.StatusServiceUnavailable, `{"error": {"type": "api_error"}}`
+		}
+		return http.StatusOK, `{"id": "price_1"}`
+	})
+
+	price, err := client.FindPriceByStripeId(t.Context(), "price_1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "price_1", price.ID)
+	assert.Equal(t, 2, requests)
+}
+
+// Each client uses the key it was made with, also after another one was made.
+func TestStripeClient_UsesItsOwnKey(t *testing.T) {
+	// Not parallel: it replaces http.DefaultTransport.
+	transport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = transport })
+	var keys []string
+	http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		keys = append(keys, r.Header.Get("Authorization"))
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{}`)), Request: r}, nil
+	})
+	first := NewPaymentClient(conf.StripeConfig{ApiKey: "sk_first"})
+	NewPaymentClient(conf.StripeConfig{ApiKey: "sk_second"})
+
+	// One call that retries, and one that doesn't.
+	_, err := first.FindPriceByStripeId(t.Context(), "price_1")
+	require.NoError(t, err)
+	_, err = first.FindSubscriptionByStripeId(t.Context(), "sub_1")
+	require.NoError(t, err)
+
+	assert.Equal(t, []string{"Bearer sk_first", "Bearer sk_first"}, keys)
 }
 
 func TestStripeClient_UpdateItemQuantity_StopsWithContext(t *testing.T) {
