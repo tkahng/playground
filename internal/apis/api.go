@@ -107,9 +107,10 @@ func AddBaseMiddlewares(app core.App, r chi.Router, mw ...func(http.Handler) htt
 	r.Use(chimiddleware.RequestID)
 	r.Use(middleware.SetRequestIDAttrsMiddleware)
 	r.Use(RequestLogger(app.Logger()))
+	r.Use(middleware.SecurityHeaders)
 	r.Use(cors.Handler(cors.Options{
 		AllowOriginFunc: func(r *http.Request, origin string) bool { return true },
-		AllowedMethods: []string{"GET", "PUT", "POST", "DELETE", "HEAD", "OPTION"},
+		AllowedMethods:  []string{"GET", "PUT", "POST", "PATCH", "DELETE", "HEAD", "OPTIONS"},
 		AllowedHeaders: []string{
 			"User-Agent",
 			"Content-Type",
