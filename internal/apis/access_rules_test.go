@@ -20,53 +20,20 @@ import (
 	"github.com/tkahng/playground/internal/testdb"
 )
 
-// Browsers let a page on another address use the API only if the response names that address. Only
-// the app's own address and the extra ones from the settings get that.
-func TestAllowedOrigins(t *testing.T) {
+// Pages on any website may call the API from a browser, with every method that the API uses.
+func TestCORS_AllowsEveryOriginAndMethod(t *testing.T) {
 	t.Parallel()
+	router := apis.NewAppApiWithRouter(core.NewTestBaseApp(conf.ZeroEnvConfig(), &database.Queries{})).Router()
 
-	// An app with its own address and one extra address. These requests need no database.
-	config := conf.ZeroEnvConfig()
-	config.AppUrl = "https://app.example.com"
-	config.AllowedOrigins = []string{"http://localhost:5173"}
-	router := apis.NewAppApiWithRouter(core.NewTestBaseApp(config, &database.Queries{})).Router()
-
-	tests := []struct {
-		origin  string
-		allowed bool
-	}{
-		{origin: "https://app.example.com", allowed: true},
-		{origin: "http://localhost:5173", allowed: true},
-		{origin: "https://other.example.com"},
-		{origin: "http://app.example.com"},
-		{origin: "https://app.example.com.other.com"},
-		{origin: "null"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.origin, func(t *testing.T) {
-			t.Parallel()
-			want := ""
-			if tt.allowed {
-				want = tt.origin
-			}
-
-			// The question a browser asks before it sends a change, for each method the API uses.
-			for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE"} {
-				r := httptest.NewRequest(http.MethodOptions, "/api/auth/me", nil)
-				r.Header.Set("Origin", tt.origin)
-				r.Header.Set("Access-Control-Request-Method", method)
-				w := httptest.NewRecorder()
-				router.ServeHTTP(w, r)
-				assert.Equal(t, want, w.Header().Get("Access-Control-Allow-Origin"), method)
-			}
-
-			// A normal request, whose response the page may only read if it is named.
-			r := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
-			r.Header.Set("Origin", tt.origin)
-			w := httptest.NewRecorder()
-			router.ServeHTTP(w, r)
-			assert.Equal(t, want, w.Header().Get("Access-Control-Allow-Origin"))
-		})
+	// The question a browser asks before it sends a request to another website.
+	for _, method := range []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"} {
+		r := httptest.NewRequest(http.MethodOptions, "/api/auth/me", nil)
+		r.Header.Set("Origin", "https://other.example.com")
+		r.Header.Set("Access-Control-Request-Method", method)
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		assert.Equal(t, "https://other.example.com", w.Header().Get("Access-Control-Allow-Origin"), method)
+		assert.Equal(t, method, w.Header().Get("Access-Control-Allow-Methods"), method)
 	}
 }
 

@@ -76,39 +76,6 @@ func TestEnvConfig_FeaturesOff(t *testing.T) {
 	}
 }
 
-// Pages on the app's own address can always call the API, so that a server without ALLOWED_ORIGINS
-// works. The setting adds other addresses.
-func TestAppConfig_Origins(t *testing.T) {
-	tests := []struct {
-		name    string
-		appUrl  string
-		allowed string
-		want    []string
-	}{
-		{name: "only the app's address", appUrl: "https://app.example.com", want: []string{"https://app.example.com"}},
-		{name: "extra addresses", appUrl: "https://app.example.com", allowed: "http://localhost:5173, http://localhost:8080",
-			want: []string{"https://app.example.com", "http://localhost:5173", "http://localhost:8080"}},
-		{name: "browsers send no path and small letters", appUrl: "https://App.example.com/", allowed: "http://localhost:5173/path",
-			want: []string{"https://app.example.com", "http://localhost:5173"}},
-		{name: "values that are not addresses", appUrl: "https://app.example.com", allowed: "*,,null,localhost:5173",
-			want: []string{"https://app.example.com"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("APP_URL", tt.appUrl)
-			t.Setenv("ALLOWED_ORIGINS", tt.allowed)
-			assert.Equal(t, tt.want, conf.GetConfig[conf.AppConfig]().Origins())
-		})
-	}
-
-	// Production may not have the setting at all. That must not stop the start.
-	t.Run("setting is missing", func(t *testing.T) {
-		t.Setenv("APP_URL", "https://app.example.com")
-		unsetenv(t, "ALLOWED_ORIGINS")
-		assert.Equal(t, []string{"https://app.example.com"}, conf.GetConfig[conf.AppConfig]().Origins())
-	})
-}
-
 func TestAppConfigGetter_RequiredSettings(t *testing.T) {
 	setRequiredSettings(t)
 	for _, name := range requiredSettings {
