@@ -140,6 +140,14 @@ func (t *TeamMemberStoreDecorator) CreateTeamFromUser(ctx context.Context, user 
 	return t.Delegate.CreateTeamFromUser(ctx, user)
 }
 
+// FindTeamCreatorID implements DbTeamMemberStoreInterface.
+func (t *TeamMemberStoreDecorator) FindTeamCreatorID(ctx context.Context, teamID uuid.UUID) (*uuid.UUID, error) {
+	if t.Delegate == nil {
+		return nil, ErrDelegateNil
+	}
+	return t.Delegate.FindTeamCreatorID(ctx, teamID)
+}
+
 // DeleteTeamMember implements DbTeamMemberStoreInterface.
 func (t *TeamMemberStoreDecorator) DeleteTeamMember(ctx context.Context, teamId uuid.UUID, userId uuid.UUID) error {
 	if t.DeleteTeamMemberFunc != nil {

@@ -267,6 +267,22 @@ func (s *DbSubscriptionStore) CountSubscriptions(ctx context.Context, filter *St
 	return data, nil
 }
 
+// FindPlanTrialCustomerID implements DbSubscriptionStoreInterface.
+func (s *DbSubscriptionStore) FindPlanTrialCustomerID(ctx context.Context, userID uuid.UUID) (string, error) {
+	ids, err := database.QueryManySingleColumn[string](ctx, s.db, "SELECT stripe_customer_id FROM billing.plan_trials WHERE user_id = $1", userID)
+	if err != nil || len(ids) == 0 {
+		return "", err
+	}
+	return ids[0], nil
+}
+
+// SavePlanTrial implements DbSubscriptionStoreInterface.
+func (s *DbSubscriptionStore) SavePlanTrial(ctx context.Context, userID uuid.UUID, customerID string) error {
+	_, err := database.Exec(ctx, s.db, `INSERT INTO billing.plan_trials (user_id, stripe_customer_id) VALUES ($1, $2)
+		ON CONFLICT (user_id) DO UPDATE SET stripe_customer_id = EXCLUDED.stripe_customer_id`, userID, customerID)
+	return err
+}
+
 func (s *DbSubscriptionStore) DeleteSubscriptionsByCustomerId(ctx context.Context, customerId string) error {
 	_, err := repository.StripeSubscription.Delete(ctx, s.db, &map[string]any{
 		models.StripeSubscriptionTable.StripeCustomerID: map[string]any{"_eq": customerId},
@@ -309,6 +325,10 @@ type DbSubscriptionStoreInterface interface {
 	FindActiveSubscriptionsByTeamIds(ctx context.Context, teamIds ...uuid.UUID) ([]*models.StripeSubscription, error)
 	FindSubscriptionsWithPriceProductByIds(ctx context.Context, subscriptionIds ...string) ([]*models.StripeSubscription, error)
 	UpsertSubscription(ctx context.Context, sub *models.StripeSubscription) error
+	// FindPlanTrialCustomerID returns the customer that the user's free trial belongs to, or "".
+	FindPlanTrialCustomerID(ctx context.Context, userID uuid.UUID) (string, error)
+	// SavePlanTrial gives the user's free trial to a customer.
+	SavePlanTrial(ctx context.Context, userID uuid.UUID, customerID string) error
 	ListSubscriptions(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error)
 	CountSubscriptions(ctx context.Context, filter *StripeSubscriptionListFilter) (int64, error)
 	DeleteSubscriptionsByCustomerId(ctx context.Context, customerId string) error
