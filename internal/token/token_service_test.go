@@ -125,7 +125,7 @@ func TestTokenService_ValidateToken_AtTheSameTime(t *testing.T) {
 	}
 }
 
-// An email holds a code and a link, and both stand for one token. Either can be used, once, and
+// A code and the link made from it stand for one token. Either can be used, once, and
 // only for the purpose and the address that the email was sent for.
 func TestTokenService_CodeAndLink(t *testing.T) {
 	t.Parallel()
@@ -188,5 +188,24 @@ func TestTokenService_LinkNeedsTheSecret(t *testing.T) {
 		var saved int
 		require.NoError(t, db.QueryRow(ctx, "select count(distinct token) from auth.tokens").Scan(&saved))
 		assert.Equal(t, 2, saved, "the saved values")
+	})
+}
+
+// Each purpose gets its own link, even if the email and the code are the same. Otherwise the
+// second one couldn't be saved, because a saved token is unique.
+func TestTokenService_LinkDiffersForEachPurpose(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		tokenService := token.NewTokenService(conf.ZeroEnvConfig(), stores.NewPostgresTokenStore(db))
+		options := token.GenerateTokenOptions{Email: "user@example.com", Otp: "123456"}
+
+		options.Type = models.TokenTypesVerificationToken
+		verification, err := tokenService.GenerateToken(ctx, &options)
+		require.NoError(t, err)
+		options.Type = models.TokenTypesPasswordResetToken
+		reset, err := tokenService.GenerateToken(ctx, &options)
+		require.NoError(t, err)
+
+		assert.NotEqual(t, verification, reset)
 	})
 }

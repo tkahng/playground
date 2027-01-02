@@ -32,9 +32,10 @@ func (t *TokenServiceImpl) CheckToken(ctx context.Context, token string, tokenTy
 	return err
 }
 
-// emailToken is the token in the link of an email that also holds the code otp. Only the server
-// can make it, because it is keyed with the secret. The type comes first, so that it differs for
-// each purpose and is never the signature of a JWT, which uses the same secret.
+// emailToken is the token in an emailed link, made from the code otp. Only the verification email
+// also shows the code. Only the server can make the token, because it is keyed with the secret.
+// The type comes first, so that it differs for each purpose and is never the signature of a JWT,
+// which uses the same secret.
 func (t *TokenServiceImpl) emailToken(tokenType models.TokenTypes, email, otp string) string {
 	return security.HS256(fmt.Sprintf("%s:%s:%s", tokenType, email, otp), t.opts.VerificationToken.Secret)
 }
