@@ -8,31 +8,18 @@ import (
 )
 
 type StripeSubscriptionStoreDecorator struct {
-	Delegate                                   *DbSubscriptionStore
-	CountSubscriptionsFunc                     func(ctx context.Context, filter *StripeSubscriptionListFilter) (int64, error)
-	FindActiveSubscriptionByCustomerIdFunc     func(ctx context.Context, customerId string) (*models.StripeSubscription, error)
-	FindActiveSubscriptionsByTeamIdsFunc       func(ctx context.Context, teamIds ...uuid.UUID) ([]*models.StripeSubscription, error)
-	FindSubscriptionsWithPriceProductByIdsFunc func(ctx context.Context, subscriptionIds ...string) ([]*models.StripeSubscription, error)
-	FindUnendedSubscriptionByCustomerIdFunc    func(ctx context.Context, customerId string) (*models.StripeSubscription, error)
-	ListSubscriptionsFunc                      func(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error)
-	UpsertSubscriptionFunc                     func(ctx context.Context, sub *models.StripeSubscription) error
+	Delegate                                *DbSubscriptionStore
+	FindUnendedSubscriptionByCustomerIdFunc func(ctx context.Context, customerId string) (*models.StripeSubscription, error)
+	UpsertSubscriptionFunc                  func(ctx context.Context, sub *models.StripeSubscription) error
 }
 
 func (s *StripeSubscriptionStoreDecorator) Cleanup() {
-	s.CountSubscriptionsFunc = nil
-	s.FindActiveSubscriptionByCustomerIdFunc = nil
-	s.FindActiveSubscriptionsByTeamIdsFunc = nil
-	s.FindSubscriptionsWithPriceProductByIdsFunc = nil
 	s.FindUnendedSubscriptionByCustomerIdFunc = nil
-	s.ListSubscriptionsFunc = nil
 	s.UpsertSubscriptionFunc = nil
 }
 
 // CountSubscriptions implements DbSubscriptionStoreInterface.
 func (s *StripeSubscriptionStoreDecorator) CountSubscriptions(ctx context.Context, filter *StripeSubscriptionListFilter) (int64, error) {
-	if s.CountSubscriptionsFunc != nil {
-		return s.CountSubscriptionsFunc(ctx, filter)
-	}
 	if s.Delegate == nil {
 		return 0, ErrDelegateNil
 	}
@@ -49,9 +36,6 @@ func (s *StripeSubscriptionStoreDecorator) DeleteSubscriptionsByCustomerId(ctx c
 
 // FindActiveSubscriptionByCustomerId implements DbSubscriptionStoreInterface.
 func (s *StripeSubscriptionStoreDecorator) FindActiveSubscriptionByCustomerId(ctx context.Context, customerId string) (*models.StripeSubscription, error) {
-	if s.FindActiveSubscriptionByCustomerIdFunc != nil {
-		return s.FindActiveSubscriptionByCustomerIdFunc(ctx, customerId)
-	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}
@@ -71,9 +55,6 @@ func (s *StripeSubscriptionStoreDecorator) FindUnendedSubscriptionByCustomerId(c
 
 // FindActiveSubscriptionsByTeamIds implements DbSubscriptionStoreInterface.
 func (s *StripeSubscriptionStoreDecorator) FindActiveSubscriptionsByTeamIds(ctx context.Context, teamIds ...uuid.UUID) ([]*models.StripeSubscription, error) {
-	if s.FindActiveSubscriptionsByTeamIdsFunc != nil {
-		return s.FindActiveSubscriptionsByTeamIdsFunc(ctx, teamIds...)
-	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}
@@ -82,9 +63,6 @@ func (s *StripeSubscriptionStoreDecorator) FindActiveSubscriptionsByTeamIds(ctx 
 
 // FindSubscriptionsWithPriceProductByIds implements DbSubscriptionStoreInterface.
 func (s *StripeSubscriptionStoreDecorator) FindSubscriptionsWithPriceProductByIds(ctx context.Context, subscriptionIds ...string) ([]*models.StripeSubscription, error) {
-	if s.FindSubscriptionsWithPriceProductByIdsFunc != nil {
-		return s.FindSubscriptionsWithPriceProductByIdsFunc(ctx, subscriptionIds...)
-	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}
@@ -109,9 +87,6 @@ func (s *StripeSubscriptionStoreDecorator) SavePlanTrial(ctx context.Context, us
 
 // ListSubscriptions implements DbSubscriptionStoreInterface.
 func (s *StripeSubscriptionStoreDecorator) ListSubscriptions(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error) {
-	if s.ListSubscriptionsFunc != nil {
-		return s.ListSubscriptionsFunc(ctx, input)
-	}
 	if s.Delegate == nil {
 		return nil, ErrDelegateNil
 	}

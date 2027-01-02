@@ -162,7 +162,7 @@ func TestStripeService_CreateCheckoutSession_RejectsUserCustomer(t *testing.T) {
 		userInfo := stores.CreateUserWithOptions(t, adapter)
 		customer := services.TestHelperCreateUserCustomer(t, service, &userInfo.User)
 		called := false
-		client.CreateCheckoutSessionFunc = func(context.Context, string, string, string, int64, *int64) (*stripe.CheckoutSession, error) {
+		client.CreateCheckoutSessionFunc = func(context.Context, string, *models.Team, string, int64, *int64) (*stripe.CheckoutSession, error) {
 			called = true
 			return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
 		}
@@ -265,7 +265,7 @@ func TestStripeService_RefreshCustomerBillingAccess(t *testing.T) {
 			}
 
 			sentEmails := map[string]string{}
-			client.UpdateCustomerFunc = func(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error) {
+			client.UpdateCustomerFunc = func(customerId string, params *stripe.CustomerUpdateParams) (*stripe.Customer, error) {
 				sentEmails[customerId] = *params.Email
 				return &stripe.Customer{ID: customerId}, nil
 			}
@@ -656,8 +656,9 @@ func TestStripeService_CreateCheckoutSession_CountsActiveMembersOnly(t *testing.
 		assert.NoError(t, err)
 
 		var got int64
-		client.CreateCheckoutSessionFunc = func(_ context.Context, _, _, _ string, quantity int64, _ *int64) (*stripe.CheckoutSession, error) {
+		client.CreateCheckoutSessionFunc = func(_ context.Context, _ string, team *models.Team, _ string, quantity int64, _ *int64) (*stripe.CheckoutSession, error) {
 			got = quantity
+			assert.Equal(t, teamInfo.Team.Slug, team.Slug, "the way back from the checkout needs the team's address")
 			return &stripe.CheckoutSession{URL: "https://checkout.example"}, nil
 		}
 		_, err = service.CreateCheckoutSession(ctx, customer.ID, services.ProMonthlyPrice.ID)

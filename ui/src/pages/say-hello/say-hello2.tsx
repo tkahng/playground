@@ -90,6 +90,11 @@ export default function SayHelloPage() {
             description: "Please make sure to allow location permissions",
           });
           break;
+        case 422:
+          toast.error("We are having trouble locating you", {
+            description: "Your device sent a position that doesn't exist.",
+          });
+          break;
         case 429:
           toast.error("Too many hellos!", {
             description: "Please try again after a breather or two.",

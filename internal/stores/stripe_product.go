@@ -9,7 +9,6 @@ import (
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/database/repository"
 	"github.com/tkahng/playground/internal/models"
-	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/types"
 	"github.com/tkahng/playground/internal/tools/utils"
 )
@@ -176,37 +175,9 @@ type StripeProductFilter struct {
 	MetadataType types.OptionalParam[models.StripeProductType] `query:"metadata_type,omitempty" required:"false" enum:"subscription,points"`
 }
 
-func (s *DbProductStore) LoadProductsByIds(ctx context.Context, productIds ...string) ([]*models.StripeProduct, error) {
-	if len(productIds) == 0 {
-		return nil, nil
-	}
-	products, err := repository.StripeProduct.Get(
-		ctx,
-		s.db,
-		&map[string]any{
-			models.StripeProductTable.ID: map[string]any{
-				"_in": productIds,
-			},
-		},
-		nil,
-		nil,
-		nil,
-	)
-	if err != nil {
-		return nil, err
-	}
-	return mapper.MapToPointer(products, productIds, func(t *models.StripeProduct) string {
-		if t == nil {
-			return ""
-		}
-		return t.ID
-	}), nil
-}
-
 var _ DbProductStoreInterface = (*DbProductStore)(nil)
 
 type DbProductStoreInterface interface {
-	LoadProductsByIds(ctx context.Context, productIds ...string) ([]*models.StripeProduct, error)
 	ListProducts(ctx context.Context, input *StripeProductFilter) ([]*models.StripeProduct, error)
 	CountProducts(ctx context.Context, filter *StripeProductFilter) (int64, error)
 	FindProduct(ctx context.Context, filter *StripeProductFilter) (*models.StripeProduct, error)

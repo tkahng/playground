@@ -8,10 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/stripe/stripe-go/v87"
 	"github.com/tkahng/playground/internal/conf"
+	"github.com/tkahng/playground/internal/models"
 )
 
 // stubStripe answers every request to Stripe with handle, which gets the path and the sent
@@ -119,9 +121,10 @@ func TestStripeClient_CheckoutMetadata(t *testing.T) {
 	})
 
 	// A plan names its team.
-	_, err := client.CreateCheckoutSession(t.Context(), "cus_1", "team-1", "price_1", 2, nil)
+	team := &models.Team{ID: uuid.New()}
+	_, err := client.CreateCheckoutSession(t.Context(), "cus_1", team, "price_1", 2, nil)
 	require.NoError(t, err)
-	assert.Equal(t, "team-1", sent.Get("subscription_data[metadata][team_id]"))
+	assert.Equal(t, team.ID.String(), sent.Get("subscription_data[metadata][team_id]"))
 
 	// A points payment says who bought how many. The webhook reads the same from the checkout.
 	_, err = client.CreatePointsCheckoutSession(t.Context(), "cus_2", "user-1", 500, "price_2")
@@ -131,4 +134,20 @@ func TestStripeClient_CheckoutMetadata(t *testing.T) {
 		assert.Equal(t, "user-1", sent.Get(prefix+"[user_id]"))
 		assert.Equal(t, "500", sent.Get(prefix+"[points_amount]"))
 	}
+}
+
+// Someone who goes back from Stripe's page has to land in the app, on the page where they can
+// choose a plan again. Without an address, Stripe shows no way back.
+func TestStripeClient_CreateCheckoutSession_ReturnsToBillingPage(t *testing.T) {
+	var sent url.Values
+	client := stubStripe(t, func(_ string, values url.Values) (int, string) {
+		sent = values
+		return http.StatusOK, `{}`
+	})
+	client.config.StripeAppUrl = "https://app.example"
+
+	_, err := client.CreateCheckoutSession(t.Context(), "cus_1", &models.Team{ID: uuid.New(), Slug: "my-team"}, "price_1", 1, nil)
+
+	require.NoError(t, err)
+	assert.Equal(t, "https://app.example/teams/my-team/settings/billing", sent.Get("cancel_url"))
 }

@@ -4,11 +4,13 @@ import (
 	"context"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/test"
 	"github.com/tkahng/playground/internal/testdb"
+	"github.com/tkahng/playground/internal/tools/geocoder"
 )
 
 func TestFindPopulatedPlaceByPoint(t *testing.T) {
@@ -89,5 +91,26 @@ func TestFindPopulatedPlaceByPoint(t *testing.T) {
 				}
 			})
 		}
+	})
+}
+
+// Nearest means the fewest metres, not the fewest degrees. Far from the equator a degree of
+// longitude is much shorter than a degree of latitude, so the two give different places.
+func TestFindPopulatedPlaceByPoint_FarFromTheEquator(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		gisStore := NewGisStore(db)
+
+		// From 68° N, 22.5° E, Kiruna is 97 km away and Alta 221 km.
+		// In degrees it is the other way round: 2.3 to Kiruna and 2.1 to Alta.
+		require.NoError(t, gisStore.CreateManyPopulatedPlaces(ctx, []*models.PopulatedPlace{
+			{Name: "Alta", Geom: geocoder.PointFromLonLat(23.2416715, 69.9666453)},
+			{Name: "Kiruna", Geom: geocoder.PointFromLonLat(20.2166365, 67.8500045)},
+		}))
+
+		got, err := gisStore.FindPopulatedPlaceByPoint(ctx, geocoder.PointFromLonLat(22.5, 68))
+		require.NoError(t, err)
+		require.NotNil(t, got)
+		assert.Equal(t, "Kiruna", got.Name)
 	})
 }

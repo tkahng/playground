@@ -244,6 +244,110 @@ func TestStripeService_UpsertPriceProductFromStripe(t *testing.T) {
 	})
 }
 
+// A product that can't be saved must be reported, but must not keep the rest of the catalog from
+// being synced, and must not be taken for one that was deleted in Stripe.
+func TestStripeService_UpsertPriceProductFromStripe_ReportsFailedProduct(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		adpt := stores.NewDbAdapterDecorators(db)
+		client := services.NewMockPaymentClient()
+		svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
+
+		// The whole catalog is saved, along with two products that Stripe no longer has.
+		require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
+		for _, id := range []string{"prod_gone_1", "prod_gone_2"} {
+			require.NoError(t, adpt.Product().UpsertProduct(ctx, &models.StripeProduct{ID: id, Active: true, Name: "gone", Metadata: map[string]string{}}))
+		}
+
+		// Everything was renamed in Stripe, and one price was archived.
+		renamedPro, renamedAdvanced := *services.ProProduct, *services.AdvancedProduct
+		renamedPro.Name, renamedAdvanced.Name = "New Pro", "New Advanced"
+		client.FindAllProductsFunc = func() ([]*stripe.Product, error) {
+			return []*stripe.Product{&renamedPro, &renamedAdvanced}, nil
+		}
+		archived := *services.ProMonthlyPrice
+		archived.Active = false
+		client.FindAllPricesFunc = func() ([]*stripe.Price, error) {
+			return append([]*stripe.Price{&archived}, services.Prices[1:]...), nil
+		}
+
+		// The first product to update and the first one to deactivate can't be saved. Turning off
+		// the first one would work, so that it stays active only if the sync doesn't try.
+		adpt.ProductFunc.UpsertProductFunc = func(ctx context.Context, product *models.StripeProduct) error {
+			if product.ID == renamedPro.ID && product.Active || product.ID == "prod_gone_1" {
+				return errors.New("not saved")
+			}
+			return adpt.ProductFunc.Delegate.UpsertProduct(ctx, product)
+		}
+		err := svc.UpsertPriceProductFromStripe(ctx)
+
+		// The error names both products.
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "save product prod_pro: not saved")
+		assert.ErrorContains(t, err, "deactivate product prod_gone_1: not saved")
+
+		// The failed product keeps its old name and stays active.
+		failed, err := adpt.Product().FindProductById(ctx, renamedPro.ID)
+		require.NoError(t, err)
+		assert.Equal(t, services.ProProduct.Name, failed.Name)
+		assert.True(t, failed.Active)
+
+		// The products after the failed ones are synced, and so are the prices.
+		synced, err := adpt.Product().FindProductById(ctx, renamedAdvanced.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "New Advanced", synced.Name)
+		gone, err := adpt.Product().FindProductById(ctx, "prod_gone_2")
+		require.NoError(t, err)
+		assert.False(t, gone.Active)
+		price, err := adpt.Price().FindPrice(ctx, &stores.StripePriceFilter{Ids: []string{archived.ID}})
+		require.NoError(t, err)
+		assert.False(t, price.Active)
+	})
+}
+
+// The same for prices. A price that is wrongly taken for a deleted one could no longer be bought.
+func TestStripeService_UpsertPriceProductFromStripe_ReportsFailedPrice(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		adpt := stores.NewDbAdapterDecorators(db)
+		client := services.NewMockPaymentClient()
+		svc := services.NewPaymentService(client, adpt, services.NewDbLedgerService(adpt))
+
+		// The whole catalog is saved, along with two prices that Stripe no longer has.
+		require.NoError(t, svc.UpsertPriceProductFromStripe(ctx))
+		for _, id := range []string{"price_gone_1", "price_gone_2"} {
+			require.NoError(t, adpt.Price().UpsertPrice(ctx, &models.StripePrice{
+				ID: id, ProductID: services.ProProduct.ID, Active: true,
+				Currency: "usd", Type: models.StripePricingTypeOneTime, Metadata: map[string]string{},
+			}))
+		}
+		before, beforePrices := countActive(t, ctx, adpt)
+
+		// The first price to update and the first one to deactivate can't be saved. Turning off
+		// the first one would work, so that it stays active only if the sync doesn't try.
+		adpt.PriceFunc.UpsertPriceFunc = func(ctx context.Context, price *models.StripePrice) error {
+			if price.ID == services.Prices[0].ID && price.Active || price.ID == "price_gone_1" {
+				return errors.New("not saved")
+			}
+			return adpt.PriceFunc.Delegate.UpsertPrice(ctx, price)
+		}
+		err := svc.UpsertPriceProductFromStripe(ctx)
+
+		// The error names both prices.
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "save price "+services.Prices[0].ID+": not saved")
+		assert.ErrorContains(t, err, "deactivate price price_gone_1: not saved")
+
+		// Only the second deleted price was deactivated.
+		gone, err := adpt.Price().FindPrice(ctx, &stores.StripePriceFilter{Ids: []string{"price_gone_2"}})
+		require.NoError(t, err)
+		assert.False(t, gone.Active)
+		after, afterPrices := countActive(t, ctx, adpt)
+		assert.Equal(t, before, after)
+		assert.Equal(t, beforePrices-1, afterPrices)
+	})
+}
+
 func countActive(t *testing.T, ctx context.Context, adpt stores.StorageAdapterInterface) (products, prices int64) {
 	t.Helper()
 	active := types.OptionalParam[bool]{IsSet: true, Value: true}

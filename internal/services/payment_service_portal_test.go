@@ -13,7 +13,7 @@ import (
 	"github.com/tkahng/playground/internal/stores"
 )
 
-func setupPortalTest(t *testing.T, products []*models.StripeProduct, prices []*models.StripePrice) (*services.MockPaymentClient, services.PaymentService, *[][]*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) {
+func setupPortalTest(t *testing.T, products []*models.StripeProduct, prices []*models.StripePrice) (*services.MockPaymentClient, services.PaymentService, *[][]*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams) {
 	t.Helper()
 	adapter := stores.NewAdapterDecorators()
 	client := services.NewMockPaymentClient()
@@ -34,8 +34,8 @@ func setupPortalTest(t *testing.T, products []*models.StripeProduct, prices []*m
 	client.ConfigFunc = func() *conf.StripeConfig {
 		return &conf.StripeConfig{StripeAppUrl: "http://localhost"}
 	}
-	calls := &[][]*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams{}
-	client.CreatePortalConfigurationFunc = func(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error) {
+	calls := &[][]*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams{}
+	client.CreatePortalConfigurationFunc = func(input ...*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams) (string, error) {
 		*calls = append(*calls, input)
 		return "bpc_123", nil
 	}

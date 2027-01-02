@@ -146,10 +146,9 @@ func subscriptionHasEnded(sub *stripe.Subscription) bool {
 
 // MarkCustomerDeleted implements DeletionService.
 func (s *StripeDeletionService) MarkCustomerDeleted(ctx context.Context, customerID string, deletedAt time.Time) error {
-	params := &stripe.CustomerParams{}
-	params.Context = ctx
+	params := &stripe.CustomerUpdateParams{}
 	params.AddMetadata(models.StripeMetadataDeletedAt, deletedAt.UTC().Format(time.RFC3339))
-	_, err := s.client.UpdateCustomer(customerID, params)
+	_, err := s.client.UpdateCustomer(ctx, customerID, params)
 	if isMissingInStripe(err) {
 		slog.WarnContext(ctx, "customer to mark as deleted is not in Stripe", slog.String("customer_id", customerID))
 		return nil

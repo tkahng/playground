@@ -25,7 +25,7 @@ func bindMediaApi(appApi *Api) {
 			}},
 			Errors:       []int{http.StatusUnauthorized, http.StatusBadRequest, http.StatusInternalServerError},
 			MaxBodyBytes: maxUploadRequestBytes,
-			Middlewares:  huma.Middlewares{humamiddleware.RemoveMultipartFiles},
+			Middlewares:  huma.Middlewares{humamiddleware.RemoveMultipartFiles, humamiddleware.RequestLimit(uploadLimit)},
 		},
 		appApi.UploadMedia,
 	)

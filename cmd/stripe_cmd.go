@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"errors"
+
 	"github.com/spf13/cobra"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/database"
@@ -35,10 +37,8 @@ var stripeSyncCmd = &cobra.Command{
 		client := services.NewPaymentClient(stripeconfig)
 		service := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 
-		if err := service.UpsertPriceProductFromStripe(ctx); err != nil {
-				return err
-			}
-			return services.SyncPlanFeatures(ctx, adapter)
+		// A product that couldn't be synced doesn't keep the others from getting their plan features.
+		return errors.Join(service.UpsertPriceProductFromStripe(ctx), services.SyncPlanFeatures(ctx, adapter))
 	},
 }
 

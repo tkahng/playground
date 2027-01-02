@@ -55,7 +55,7 @@ func TestApi_TeamCheckoutSession_RequiresBillingAccess(t *testing.T) {
 				client := core.ExtractTestPaymentClient(t, testApi.App)
 				core.CreateProductsAndPrices(t, testApi.App)
 				calls := 0
-				client.CreateCheckoutSessionFunc = func(_ context.Context, customerId, _, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
+				client.CreateCheckoutSessionFunc = func(_ context.Context, customerId string, _ *models.Team, priceId string, quantity int64, trialDays *int64) (*stripe.CheckoutSession, error) {
 					calls++
 					return &stripe.CheckoutSession{URL: "https://checkout.example/session"}, nil
 				}
@@ -94,7 +94,7 @@ func TestApi_TeamBillingPortal_RequiresBillingAccess(t *testing.T) {
 					return &conf.StripeConfig{StripeAppUrl: "http://localhost"}
 				}
 				calls := 0
-				client.CreatePortalConfigurationFunc = func(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error) {
+				client.CreatePortalConfigurationFunc = func(input ...*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams) (string, error) {
 					calls++
 					return "bpc_123", nil
 				}

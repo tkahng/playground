@@ -15,7 +15,7 @@ import (
 func TestPortalSubscriptionUpdateParams(t *testing.T) {
 	t.Parallel()
 	t.Run("plans present: switching enabled with those plans", func(t *testing.T) {
-		prods := []*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams{
+		prods := []*stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams{
 			{Product: stripe.String("prod_pro"), Prices: stripe.StringSlice([]string{"price_month"})},
 		}
 		params := portalSubscriptionUpdateParams(prods)
@@ -67,7 +67,7 @@ func TestStripeClient_CreatePortalConfiguration_ReusesSameSettings(t *testing.T)
 	})
 	open := func(prices ...string) string {
 		t.Helper()
-		id, err := client.CreatePortalConfiguration(&stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams{
+		id, err := client.CreatePortalConfiguration(t.Context(), &stripe.BillingPortalConfigurationCreateFeaturesSubscriptionUpdateProductParams{
 			Product: stripe.String("prod_pro"), Prices: stripe.StringSlice(prices),
 		})
 		require.NoError(t, err)
