@@ -124,3 +124,88 @@ func TestTokenService_ValidateToken_AtTheSameTime(t *testing.T) {
 		})
 	}
 }
+
+// A code and the link made from it stand for one token. Either can be used, once, and
+// only for the purpose and the address that the email was sent for.
+func TestTokenService_CodeAndLink(t *testing.T) {
+	t.Parallel()
+	const email, code = "user@example.com", "123456"
+	for _, tokenType := range []models.TokenTypes{models.TokenTypesVerificationToken, models.TokenTypesPasswordResetToken} {
+		for _, use := range []string{"code", "link"} {
+			t.Run(string(tokenType)+"/"+use, func(t *testing.T) {
+				t.Parallel()
+				testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+					tokenService := token.NewTokenService(conf.ZeroEnvConfig(), stores.NewPostgresTokenStore(db))
+					link, err := tokenService.GenerateToken(ctx, &token.GenerateTokenOptions{Email: email, Otp: code, Type: tokenType})
+					require.NoError(t, err)
+					valid := token.ValidateTokenOptions{Token: link, Type: tokenType}
+					if use == "code" {
+						valid = token.ValidateTokenOptions{Email: email, Otp: code, Type: tokenType}
+					}
+
+					// It is refused for the other purpose.
+					otherPurpose := valid
+					otherPurpose.Type = models.TokenTypesPasswordResetToken
+					if tokenType == models.TokenTypesPasswordResetToken {
+						otherPurpose.Type = models.TokenTypesVerificationToken
+					}
+					_, err = tokenService.ValidateToken(ctx, &otherPurpose)
+					assert.ErrorIs(t, err, shared.ErrTokenNotFound)
+
+					// The code is refused for another address.
+					_, err = tokenService.ValidateToken(ctx, &token.ValidateTokenOptions{Email: "other@example.com", Otp: code, Type: tokenType})
+					assert.ErrorIs(t, err, shared.ErrTokenNotFound)
+
+					// The refused attempts didn't use it up. It works once.
+					got, err := tokenService.ValidateToken(ctx, &valid)
+					require.NoError(t, err)
+					assert.Equal(t, email, got)
+					_, err = tokenService.ValidateToken(ctx, &valid)
+					assert.ErrorIs(t, err, shared.ErrTokenNotFound)
+				})
+			})
+		}
+	}
+}
+
+// The link and the saved value depend on the server's secret, so the email and the code alone
+// aren't enough to make either of them.
+func TestTokenService_LinkNeedsTheSecret(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		options := &token.GenerateTokenOptions{Email: "user@example.com", Otp: "123456", Type: models.TokenTypesPasswordResetToken}
+
+		// The same email and code on two servers that differ only in their secret.
+		store := stores.NewPostgresTokenStore(db)
+		first, err := token.NewTokenService(conf.ZeroEnvConfig(), store).GenerateToken(ctx, options)
+		require.NoError(t, err)
+		otherConfig := conf.ZeroEnvConfig()
+		otherConfig.AuthOptions = conf.NewTokenOptions("another-secret-another-secret-another")
+		second, err := token.NewTokenService(otherConfig, store).GenerateToken(ctx, options)
+		require.NoError(t, err)
+
+		assert.NotEqual(t, first, second, "the links")
+		var saved int
+		require.NoError(t, db.QueryRow(ctx, "select count(distinct token) from auth.tokens").Scan(&saved))
+		assert.Equal(t, 2, saved, "the saved values")
+	})
+}
+
+// Each purpose gets its own link, even if the email and the code are the same. Otherwise the
+// second one couldn't be saved, because a saved token is unique.
+func TestTokenService_LinkDiffersForEachPurpose(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		tokenService := token.NewTokenService(conf.ZeroEnvConfig(), stores.NewPostgresTokenStore(db))
+		options := token.GenerateTokenOptions{Email: "user@example.com", Otp: "123456"}
+
+		options.Type = models.TokenTypesVerificationToken
+		verification, err := tokenService.GenerateToken(ctx, &options)
+		require.NoError(t, err)
+		options.Type = models.TokenTypesPasswordResetToken
+		reset, err := tokenService.GenerateToken(ctx, &options)
+		require.NoError(t, err)
+
+		assert.NotEqual(t, verification, reset)
+	})
+}

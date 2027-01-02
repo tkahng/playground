@@ -91,7 +91,8 @@ func (api *Api) Me(ctx context.Context, input *struct{}) (*MeOutput, error) {
 }
 
 type UpdateMeInput struct {
-	Name  *string `json:"name"`
+	// Stripe accepts names of at most 256 characters for a customer.
+	Name  *string `json:"name" maxLength:"256"`
 	Image *string `json:"image"`
 }
 
@@ -120,8 +121,7 @@ func (api *Api) MeUpdate(ctx context.Context, input *struct {
 	if claims == nil {
 		return nil, huma.Error404NotFound("User not found")
 	}
-	adapter := api.App().Adapter()
-	user, err := adapter.User().FindUserByID(ctx, claims.User.ID)
+	user, err := api.App().Adapter().User().FindUserByID(ctx, claims.User.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +130,7 @@ func (api *Api) MeUpdate(ctx context.Context, input *struct {
 	}
 	user.Name = input.Body.Name
 	user.Image = input.Body.Image
-	err = adapter.User().UpdateUser(ctx, user)
+	err = api.App().User().UpdateUser(ctx, user)
 	if err != nil {
 		return nil, err
 	}

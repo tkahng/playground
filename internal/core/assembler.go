@@ -129,7 +129,6 @@ func (a *Assembler) setBasicServices(app *BaseApp) {
 	app.jwt = services.NewJwtService()
 
 	app.rbac = services.NewRBACService(adapter)
-	app.team = services.NewTeamService(adapter)
 	app.checker = services.NewConstraintCheckerService(adapter)
 
 	app.eventManager = events.NewEventManager(logger)
@@ -138,6 +137,7 @@ func (a *Assembler) setBasicServices(app *BaseApp) {
 
 	app.jobManager = jobs.NewDbJobManager(dbx)
 	app.jobService = services.NewJobService(app.jobManager)
+	app.team = services.NewTeamService(adapter, app.jobService)
 	app.notifierPublisher = services.NewDbNotificationPublisher(
 		app.sseManager,
 		app.team,

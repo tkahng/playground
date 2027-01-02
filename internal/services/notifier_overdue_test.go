@@ -18,7 +18,7 @@ import (
 )
 
 func newTestNotifier(adapter stores.StorageAdapterInterface) services.Notifier {
-	return services.NewDbNotificationPublisher(sse.NewManager(slog.Default()), services.NewTeamService(adapter), adapter)
+	return services.NewDbNotificationPublisher(sse.NewManager(slog.Default()), services.NewTeamService(adapter, nil), adapter)
 }
 
 func TestNotifyTaskOverdue_SkipsCompletedTask(t *testing.T) {

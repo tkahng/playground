@@ -7,7 +7,8 @@ import (
 	"github.com/tkahng/playground/internal/jobs"
 )
 
-// CustomerJobArgs says who needs a Stripe customer: a user or a team. Set one of them.
+// CustomerJobArgs says whose Stripe customer to create or update: a user's or a team's. Set one
+// of them.
 type CustomerJobArgs struct {
 	UserID *uuid.UUID
 	TeamID *uuid.UUID
@@ -22,8 +23,8 @@ type CustomerService interface {
 	EnsureTeamCustomer(ctx context.Context, teamID uuid.UUID) error
 }
 
-// CustomerWorker creates the Stripe customer of a user or team. Repeated jobs find the
-// customer and do nothing.
+// CustomerWorker creates the Stripe customer of a user or team, or gives it their current email
+// and name. It reads them when it runs, so repeated and late jobs do no harm.
 type CustomerWorker struct {
 	service CustomerService
 }

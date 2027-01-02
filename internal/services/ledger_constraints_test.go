@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/stores"
@@ -215,50 +217,51 @@ func TestLedgerService_DbConstraint_RejectsOverdraft(t *testing.T) {
 	})
 }
 
-// TestLedgerService_IssuanceAccount_CreditsMustNotExceedDebits_IsNotEnforced documents
-// that the AccountConstraintCreditsMustNotExceedDebits constraint on the issuance account
-// is never enforced by checkDebitConstraint (which only checks DebitsMustNotExceedCredits).
-// The issuance account starts with CreditsPosted=0, so if enforced, no points could ever
-// be issued without first crediting the issuance account.
-// Remove the t.Skip when the enforcement bug is fixed.
-func TestLedgerService_IssuanceAccount_CreditsMustNotExceedDebits_IsNotEnforced(t *testing.T) {
+// The issuance account never takes back more points than it issued, or the ledger would say that
+// fewer than zero points exist. Issuing points is always allowed.
+func TestLedgerService_IssuanceAccount_TakesBackOnlyWhatItIssued(t *testing.T) {
 	t.Parallel()
-	t.Skip("known bug: AccountConstraintCreditsMustNotExceedDebits is not enforced in checkDebitConstraint")
-
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		// The escrow account has no limit of its own, so only the issuance account can refuse.
 		adapter := stores.NewDbAdapterDecorators(db)
 		ledger := NewDbLedgerService(adapter)
-
 		issuance, err := ledger.GetSystemAccount(ctx, models.SystemAccountPointsIssuance)
-		if err != nil {
-			t.Fatalf("GetSystemAccount: %v", err)
-		}
-		// Verify the constraint is present.
-		found := false
-		for _, c := range issuance.Constraints {
-			if c == models.AccountConstraintCreditsMustNotExceedDebits {
-				found = true
+		require.NoError(t, err)
+		escrow, err := ledger.GetSystemAccount(ctx, models.SystemAccountGameEscrow)
+		require.NoError(t, err)
+
+		// giveBack is a transfer of points from escrow to the issuance account.
+		giveBack := func(amount int64) PostTransferInput {
+			return PostTransferInput{
+				DebitAccountID:  escrow.ID,
+				CreditAccountID: issuance.ID,
+				Amount:          amount,
+				TransferCode:    models.TransferCodeBetWin,
 			}
 		}
-		if !found {
-			t.Fatalf("issuance account missing CreditsMustNotExceedDebits constraint; test premise invalid")
-		}
 
-		wallet, err := ledger.GetOrCreateUserWallet(ctx, uuid.New())
-		if err != nil {
-			t.Fatalf("GetOrCreateUserWallet: %v", err)
-		}
+		// The account has issued nothing yet, and can issue 100 points.
+		mustFundWallet(t, ctx, adapter, ledger, uuid.New(), 100)
 
-		// Issuance account has CreditsPosted=0. If enforced, debiting it should fail.
-		_, err = ledger.PostTransfer(ctx, PostTransferInput{
-			LedgerCode:      "POINTS",
-			DebitAccountID:  issuance.ID,
-			CreditAccountID: wallet.ID,
-			Amount:          100,
-			TransferCode:    models.TransferCodePurchase,
-		})
-		if err == nil {
-			t.Error("PostTransfer from unconstrained issuance: want error (credits_must_not_exceed_debits), got nil — constraint is not enforced")
-		}
+		// It takes back a part of them, at once or as a hold.
+		_, err = ledger.PostTransfer(ctx, giveBack(60))
+		require.NoError(t, err)
+		hold, err := ledger.CreatePendingTransfer(ctx, giveBack(30))
+		require.NoError(t, err)
+
+		// 10 points are left, because the hold counts too. Neither kind of transfer can take 11.
+		_, err = ledger.PostTransfer(ctx, giveBack(11))
+		assert.ErrorContains(t, err, "exceeds what the account issued")
+		_, err = ledger.CreatePendingTransfer(ctx, giveBack(11))
+		assert.ErrorContains(t, err, "exceeds what the account issued")
+
+		// The last 10 are accepted, and so is the hold: everything that was issued is back.
+		_, err = ledger.PostTransfer(ctx, giveBack(10))
+		require.NoError(t, err)
+		_, err = ledger.PostPendingTransfer(ctx, hold.ID)
+		require.NoError(t, err)
+		issuance, err = ledger.GetSystemAccount(ctx, models.SystemAccountPointsIssuance)
+		require.NoError(t, err)
+		assert.Zero(t, issuance.Balance())
 	})
 }

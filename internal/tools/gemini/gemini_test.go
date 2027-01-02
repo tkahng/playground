@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"testing"
@@ -52,7 +53,8 @@ func TestGenerateProjectPlan_StopsWaiting(t *testing.T) {
 
 		_, err := client.GenerateProjectPlan(t.Context(), "plan")
 
-		require.ErrorContains(t, err, "Client.Timeout exceeded")
+		// The text of this error varies, so check its kind.
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 		assert.Equal(t, time.Minute, time.Since(start))
 	})
 }

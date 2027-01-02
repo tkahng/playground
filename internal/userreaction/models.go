@@ -22,7 +22,7 @@ type UserReactionStats struct {
 // so add a field only if the page shows it.
 type UserReaction struct {
 	ID        uuid.UUID `json:"id"`
-	Country   string    `json:"country"`
+	Country   string    `json:"country"` // empty if unknown
 	CreatedAt time.Time `json:"created_at"`
 }
 

@@ -188,7 +188,9 @@ export default function SayHelloPage() {
                 <motion.div layout className="space-y-2 relative">
                   <AnimatePresence initial={false}>
                     {stats.last_reactions?.map((hello) => {
-                      const countryName = getCountryName(hello.country);
+                      // The country is empty if the server couldn't find it
+                      const countryName =
+                        hello.country && getCountryName(hello.country);
                       return (
                         <motion.div
                           key={hello.id}
@@ -218,7 +220,9 @@ export default function SayHelloPage() {
                             <div className="flex items-center gap-3">
                               <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
                               <span className="font-medium text-secondary-foreground">
-                                Someone from {countryName}
+                                {countryName
+                                  ? `Someone from ${countryName}`
+                                  : "Someone said hello"}
                               </span>
                             </div>
                             <span className="text-sm text-muted-foreground">

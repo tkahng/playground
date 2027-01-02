@@ -32,6 +32,14 @@ func (t *TokenServiceImpl) CheckToken(ctx context.Context, token string, tokenTy
 	return err
 }
 
+// emailToken is the token in an emailed link, made from the code otp. Only the verification email
+// also shows the code. Only the server can make the token, because it is keyed with the secret.
+// The type comes first, so that it differs for each purpose and is never the signature of a JWT,
+// which uses the same secret.
+func (t *TokenServiceImpl) emailToken(tokenType models.TokenTypes, email, otp string) string {
+	return security.HS256(fmt.Sprintf("%s:%s:%s", tokenType, email, otp), t.opts.VerificationToken.Secret)
+}
+
 type ValidateTokenOptions struct {
 	Email string
 	Otp   string
@@ -43,7 +51,7 @@ type ValidateTokenOptions struct {
 func (t *TokenServiceImpl) ValidateToken(ctx context.Context, options *ValidateTokenOptions) (string, error) {
 	var tokenToValidate string
 	if options.Otp != "" && options.Email != "" {
-		tokenToValidate = security.GenerateTokenHash(options.Email, options.Otp)
+		tokenToValidate = t.emailToken(options.Type, options.Email, options.Otp)
 	} else {
 		tokenToValidate = options.Token
 	}
@@ -69,7 +77,7 @@ func (t *TokenServiceImpl) GenerateToken(ctx context.Context, options *GenerateT
 	var token string
 
 	if options.Otp != "" {
-		token = security.GenerateTokenHash(options.Email, options.Otp)
+		token = t.emailToken(options.Type, options.Email, options.Otp)
 	} else {
 		token = security.GenerateTokenKey()
 	}
