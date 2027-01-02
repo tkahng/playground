@@ -642,18 +642,20 @@ func (d *DbRpsGameService) ChallengeHouse(ctx context.Context, input *ChallengeH
 	var gameResult *RpsGameWithParticipants
 
 	txErr := d.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
-		// Re-read player inside the transaction and re-check both the cooldown
-		// and the active-game constraint to close the race window between the
-		// pre-flight checks and the DB write.
-		freshRequester, err := d.adapter.Gaming().FindPlayer(txCtx, &stores.PlayersFilter{
-			Ids: []uuid.UUID{input.RequestingPlayerID},
-		})
+		// Lock the player, then check the cooldown and the active game again, so that
+		// two requests at once can't both pass. The house player is not locked, or
+		// all house games would wait for each other.
+		lockedRequester, err := d.adapter.Gaming().FindPlayerForUpdate(txCtx, input.RequestingPlayerID)
 		if err != nil {
-			return fmt.Errorf("re-read player: %w", err)
+			return fmt.Errorf("lock player: %w", err)
 		}
-		if freshRequester != nil && freshRequester.LastHouseGameAt != nil {
-			if time.Since(*freshRequester.LastHouseGameAt) < HouseCooldown {
-				remaining := HouseCooldown - time.Since(*freshRequester.LastHouseGameAt)
+		if lockedRequester == nil {
+			return apierrors.NotFound("player not found")
+		}
+		requester = lockedRequester
+		if requester.LastHouseGameAt != nil {
+			if time.Since(*requester.LastHouseGameAt) < HouseCooldown {
+				remaining := HouseCooldown - time.Since(*requester.LastHouseGameAt)
 				return apierrors.TooManyRequests(fmt.Sprintf(
 					"house cooldown active — try again in %s", remaining.Truncate(time.Second),
 				))

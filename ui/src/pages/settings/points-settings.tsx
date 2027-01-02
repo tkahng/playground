@@ -6,11 +6,13 @@ import { StripeTestCardNotice } from "@/components/stripe-test-card-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
+import { usePlayer } from "@/hooks/use-current-player";
+import { usePlayerNotifications } from "@/hooks/use-player-notifications";
 import { createPointsCheckoutSession, getProductsWithPrices } from "@/lib/api";
 import { rpsGameQueries } from "@/lib/rps-game-queries";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 const CARD_LABELS = ["Starter", "Popular", "Value"];
@@ -31,6 +33,20 @@ export default function PointsSettingsPage() {
     queryFn: () => rpsGameQueries.getLedgerBalance({ token: token! }),
     enabled: !!token,
   });
+
+  // The balance changes live, which needs the player. After a sign-in only the games pages load it.
+  // Someone who has never played has no player, and then nothing is connected.
+  const { setPlayer } = usePlayer();
+  const playerQuery = useQuery({
+    queryKey: ["current-player"],
+    queryFn: () => rpsGameQueries.getUserPlayer({ token: token! }),
+    enabled: !!token,
+  });
+  useEffect(() => {
+    if (playerQuery.data) setPlayer(playerQuery.data.data);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerQuery.data]);
+  usePlayerNotifications();
 
   const [loadingPriceId, setLoadingPriceId] = useState<string | null>(null);
 

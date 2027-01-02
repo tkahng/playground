@@ -74,7 +74,7 @@ func (d *DbUserReactionStore) CountByCountry(ctx context.Context, filter *UserRe
 	const query = `
 	SELECT country, COUNT(*) AS total_reactions
 	FROM sayhello.user_reactions
-	WHERE country IS NOT NULL
+	WHERE country <> '' -- unknown countries are empty or NULL
 	GROUP BY country
 	ORDER BY total_reactions DESC
 	LIMIT $1;
