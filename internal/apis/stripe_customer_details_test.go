@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,6 +113,57 @@ func TestApi_UserChangesOwnName_UpdatesCustomer(t *testing.T) {
 		resp := api.TestApi.Put("/auth/me", header, apis.UpdateMeInput{Image: types.Pointer("https://example.com/new.png")})
 		require.Equal(t, http.StatusNoContent, resp.Code, resp.Body.String())
 		assert.Equal(t, before, countJobs(t, ctx, db))
+	})
+}
+
+// Someone changes their name again and again while Stripe is down. Only one job waits, so the jobs
+// of other people aren't held up, and Stripe gets the last name.
+func TestApi_RepeatedNameChanges_QueueOneJob(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		api := apis.SetupApi(t, ctx, db)
+		user := core.CreateUserWithOptions(t, api.App, core.UserWithEmail("user@example.com"), core.UserWithVerifiedNow()).User
+		other := core.CreateUserWithOptions(t, api.App, core.UserWithEmail("other@example.com"), core.UserWithVerifiedNow()).User
+		header := core.CreateTokenHeader(t, api.App, user.Email)
+
+		// The first job fails and waits for its next attempt. The later changes replace it.
+		restoreStripe := stripeIsDown(t, api.App)
+		for _, name := range []string{"First", "Second", "Third"} {
+			resp := api.TestApi.Put("/auth/me", header, apis.UpdateMeInput{Name: &name})
+			require.Equal(t, http.StatusNoContent, resp.Code, resp.Body.String())
+			runJobs(t, ctx, api.App)
+		}
+		assert.Equal(t, 1, countJobs(t, ctx, db))
+
+		// Another person's job is a separate one.
+		resp := api.TestApi.Put("/auth/me", core.CreateTokenHeader(t, api.App, other.Email), apis.UpdateMeInput{Name: types.Pointer("Other")})
+		require.Equal(t, http.StatusNoContent, resp.Code, resp.Body.String())
+		assert.Equal(t, 2, countJobs(t, ctx, db))
+
+		restoreStripe()
+		runJobs(t, ctx, api.App)
+		assertUserCustomer(t, ctx, api.App, &user, user.Email, "Third")
+		assertUserCustomer(t, ctx, api.App, &other, other.Email, "Other")
+	})
+}
+
+// Stripe refuses names over 256 characters, so a job with one would fail on every attempt. People
+// get an error at once instead. Characters count, not bytes.
+func TestApi_UserNameFitsInStripe(t *testing.T) {
+	t.Parallel()
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		api := apis.SetupApi(t, ctx, db)
+		user := core.CreateUserWithOptions(t, api.App, core.UserWithEmail("user@example.com"), core.UserWithVerifiedNow()).User
+		header := core.CreateTokenHeader(t, api.App, user.Email)
+		longest, tooLong := strings.Repeat("é", 256), strings.Repeat("é", 257)
+
+		// Changing the name.
+		assert.Equal(t, http.StatusNoContent, api.TestApi.Put("/auth/me", header, apis.UpdateMeInput{Name: &longest}).Code)
+		assert.Equal(t, http.StatusUnprocessableEntity, api.TestApi.Put("/auth/me", header, apis.UpdateMeInput{Name: &tooLong}).Code)
+
+		// Signing up.
+		resp := api.TestApi.Post("/auth/signup", apis.SignupInput{Email: "new@example.com", Password: "Password123!", Name: &tooLong})
+		assert.Equal(t, http.StatusUnprocessableEntity, resp.Code, resp.Body.String())
 	})
 }
 

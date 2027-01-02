@@ -117,12 +117,19 @@ func (d *DbJobService) EnqueueTeamSeatsJob(ctx context.Context, job *workers.Tea
 
 // EnqueueCustomerJob creates the Stripe customer of a user or team, or updates its email and
 // name. Call it in the transaction that verifies the user, creates the team, or changes one of
-// those values. The job has no unique key, so a change made while an earlier job runs gets a
-// job and attempts of its own.
+// those values. The job reads them when it runs, so one waiting job for each customer is enough,
+// and someone who changes their name again and again doesn't hold up the other jobs.
 func (d *DbJobService) EnqueueCustomerJob(ctx context.Context, job *workers.CustomerJobArgs) error {
+	var uniqueKey *string
+	if job.TeamID != nil {
+		uniqueKey = types.Pointer("customer:team:" + job.TeamID.String())
+	} else if job.UserID != nil {
+		uniqueKey = types.Pointer("customer:user:" + job.UserID.String())
+	}
 	return d.manager.Enqueue(ctx, &jobs.EnqueueParams{
-		Args:     job,
-		RunAfter: time.Now(),
+		Args:      job,
+		UniqueKey: uniqueKey,
+		RunAfter:  time.Now(),
 		// The delay doubles each time, so this keeps trying for about nine hours.
 		MaxAttempts: 15,
 	})

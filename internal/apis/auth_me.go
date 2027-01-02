@@ -91,7 +91,8 @@ func (api *Api) Me(ctx context.Context, input *struct{}) (*MeOutput, error) {
 }
 
 type UpdateMeInput struct {
-	Name  *string `json:"name"`
+	// Stripe accepts names of at most 256 characters for a customer.
+	Name  *string `json:"name" maxLength:"256"`
 	Image *string `json:"image"`
 }
 

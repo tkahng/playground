@@ -3,6 +3,7 @@ package services_test
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
@@ -14,6 +15,7 @@ import (
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/testdb"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 func TestTeamService_ProcessSlug_FirstAvailable(t *testing.T) {
@@ -182,5 +184,50 @@ func TestTeamService_UpdateTeam_TeamNotFound(t *testing.T) {
 
 		assert.Nil(t, team)
 		assert.EqualError(t, err, "team not found")
+	})
+}
+
+// countingJobs counts the jobs for Stripe customers.
+type countingJobs struct {
+	services.JobService
+	customerJobs atomic.Int32
+}
+
+func (c *countingJobs) EnqueueCustomerJob(ctx context.Context, job *workers.CustomerJobArgs) error {
+	c.customerJobs.Add(1)
+	return c.JobService.EnqueueCustomerJob(ctx, job)
+}
+
+// A team is renamed, and at the same time someone saves its old name again. The second request
+// waits, sees the new name, and so tells Stripe that the name changed back. Without waiting, it
+// would compare with the old name and tell Stripe nothing.
+func TestTeamService_UpdateTeam_AtTheSameTime(t *testing.T) {
+	t.Parallel()
+	// A clone, because the two requests need their own connections.
+	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
+		adapter := stores.NewDbAdapterDecorators(db)
+		jobService := &countingJobs{JobService: services.NewJobService(jobs.NewDbJobManager(db))}
+		service := services.NewTeamService(adapter, jobService)
+		team, err := adapter.TeamGroup().CreateTeam(ctx, "Old name", "my-team")
+		require.NoError(t, err)
+
+		// The second request starts after the first has saved the new name, but before it commits.
+		second := make(chan error, 1)
+		adapter.TeamGroupFunc.UpdateTeamFunc = func(txCtx context.Context, id uuid.UUID, name string) (*models.Team, error) {
+			updated, err := adapter.TeamGroupFunc.Delegate.UpdateTeam(txCtx, id, name)
+			if name == "New name" {
+				go func() {
+					_, err := service.UpdateTeam(ctx, id, "Old name")
+					second <- err
+				}()
+				assert.True(t, testdb.WaitUntilBlocked(t, db, 1), "the second request waits")
+			}
+			return updated, err
+		}
+		_, err = service.UpdateTeam(ctx, team.ID, "New name")
+		require.NoError(t, err)
+		require.NoError(t, <-second)
+
+		assert.Equal(t, int32(2), jobService.customerJobs.Load())
 	})
 }
