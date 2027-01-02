@@ -159,7 +159,8 @@ export default function SayHelloPage() {
                 className="text-2xl px-12 py-8 h-auto bg-gradient-to-r from-yellow-400 to-orange-500 hover:from-yellow-500 hover:to-orange-600 transform hover:scale-105 transition-all duration-200 shadow-xl"
                 asChild
               >
-                <motion.div
+                <motion.button
+                  type="button"
                   initial={{ opacity: 0 }}
                   whileHover={{ backgroundColor: "rgba(220, 220, 220, 1)" }}
                   whileTap={{ backgroundColor: "rgba(255, 255, 255, 1)" }}
@@ -167,7 +168,7 @@ export default function SayHelloPage() {
                 >
                   {/* 👋 Say Hello */}
                   Say Hello
-                </motion.div>
+                </motion.button>
               </Button>
             </div>
           </CardContent>

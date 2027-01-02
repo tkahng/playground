@@ -6,11 +6,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/tkahng/playground/internal/conf"
 )
 
 const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+
+// requestTimeout is the longest we wait for an answer, which normally takes less than 10 seconds.
+// It must end before the server stops answering a request (2 minutes, see cmd/serve_cmd.go).
+// Otherwise a project could still be created after the person saw an error.
+const requestTimeout = time.Minute
 
 const systemPrompt = `# System Prompt For ChatGPT
 
@@ -137,7 +143,7 @@ type Client struct {
 func NewClient(cfg conf.AiConfig) *Client {
 	return &Client{
 		apiKey: cfg.GoogleGeminiApiKey,
-		http:   &http.Client{},
+		http:   &http.Client{Timeout: requestTimeout},
 	}
 }
 
