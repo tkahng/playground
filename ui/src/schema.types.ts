@@ -101,9 +101,6 @@ export type TeamMemberNotification =
 
 export type JobsParams = operations["admin-jobs-get"]["parameters"]["query"];
 
-export type TaskCreateParams =
-  operations["task-project-tasks-create"]["requestBody"]["content"]["application/json"];
-
 export type Task = components["schemas"]["Task"];
 
 export type TaskStatus = components["schemas"]["Task"]["status"];
