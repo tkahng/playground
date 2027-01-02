@@ -85,7 +85,7 @@ func (s *DBGamingStore) playerFilterSelect(qs squirrel.SelectBuilder, filter *Pl
 		})
 	}
 	if filter.Emails != nil {
-		qs = qs.Where(squirrel.Eq{"gaming.players.email": filter.Emails})
+		qs = qs.Where(squirrel.Eq{"gaming.players.email": lowerEmails(filter.Emails)})
 	}
 	if filter.DisplayNames != nil {
 		qs = qs.Where(squirrel.Eq{"gaming.players.display_name": filter.DisplayNames})
@@ -123,7 +123,7 @@ func (s *DBGamingStore) playerFilterDelete(qs squirrel.DeleteBuilder, filter *Pl
 		})
 	}
 	if filter.Emails != nil {
-		qs = qs.Where(squirrel.Eq{"gaming.players.email": filter.Emails})
+		qs = qs.Where(squirrel.Eq{"gaming.players.email": lowerEmails(filter.Emails)})
 	}
 	if filter.DisplayNames != nil {
 		qs = qs.Where(squirrel.Eq{"gaming.players.display_name": filter.DisplayNames})
@@ -287,6 +287,7 @@ func (s *DBGamingStore) CreatePlayer(ctx context.Context, player *models.Player)
 	if player == nil {
 		return nil, errors.New("player is nil")
 	}
+	player.Email = lowerEmail(player.Email)
 	if player.Metadata == nil {
 		player.Metadata = []byte("{}")
 	}

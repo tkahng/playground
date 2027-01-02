@@ -62,7 +62,7 @@ func TestApi_CreateInvitation(t *testing.T) {
 				invitation := repository.MustFindOneCtx(t, ctx, repository.TeamInvitation, app.Db(), nil)
 				assert.NotNil(t, invitation)
 				assert.Equal(t, invitation.Token, stoken)
-				assert.Equal(t, invitation.Email, "VY7o1@example.com")
+				assert.Equal(t, "vy7o1@example.com", invitation.Email)
 				assert.Equal(t, invitation.Status, models.TeamInvitationStatusPending)
 				assert.Equal(t, invitation.Role, models.TeamMemberRoleMember)
 				assert.Equal(t, invitation.TeamID, team.ID)
@@ -159,7 +159,7 @@ func ExtractFistMessageTokenFromMailer(t testing.TB, app *core.BaseApp) string {
 }
 func TestApi_AcceptInvitation(t *testing.T) {
 	t.Parallel()
-	inviteeEmail := "VY7o1@example.com"
+	inviteeEmail := "vy7o1@example.com"
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: accept invitation",
@@ -364,7 +364,7 @@ func TestApi_AcceptInvitation(t *testing.T) {
 }
 func TestApi_CancelInvitation(t *testing.T) {
 	t.Parallel()
-	inviteeEmail := "VY7o1@example.com"
+	inviteeEmail := "vy7o1@example.com"
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: cancel invitation",
@@ -486,7 +486,7 @@ func TestApi_CancelInvitation(t *testing.T) {
 }
 func TestApi_RejectInvitation(t *testing.T) {
 	t.Parallel()
-	inviteeEmail := "VY7o1@example.com"
+	inviteeEmail := "vy7o1@example.com"
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: decline invitation",
@@ -604,7 +604,7 @@ func TestApi_RejectInvitation(t *testing.T) {
 }
 func TestApi_FindUserInvitations(t *testing.T) {
 	t.Parallel()
-	inviteeEmail := "VY7o1@example.com"
+	inviteeEmail := "vy7o1@example.com"
 	tests := []apis.ApiScenario{
 		{
 			Name:           "success: find user invitations 1 pending",

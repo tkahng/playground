@@ -317,7 +317,7 @@ func (s *DbTeamMemberStore) filterQuery(qs squirrel.SelectBuilder, filter *TeamM
 	if len(filter.UserEmails) > 0 {
 		qs = qs.Where(
 			squirrel.Eq{
-				"auth.users.email": filter.UserEmails,
+				"auth.users.email": lowerEmails(filter.UserEmails),
 			},
 		)
 	}
