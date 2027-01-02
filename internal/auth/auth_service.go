@@ -17,6 +17,7 @@ import (
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/token"
 	"github.com/tkahng/playground/internal/tools/mailer"
+	"github.com/tkahng/playground/internal/tools/security"
 	"github.com/tkahng/playground/internal/workers"
 )
 
@@ -66,6 +67,11 @@ func NewAuthService(
 	encrypter Encrypter,
 ) AuthService {
 	oauth.OAuth2ConfigFromEnv(*config)
+	// Made here and not saved in the code, so that it has the settings that new passwords get.
+	placeholderHash, err := hash.Hash(security.RandomString(20))
+	if err != nil {
+		panic(fmt.Errorf("error hashing placeholder password: %w", err))
+	}
 	return &AuthServiceImpl{
 		config:    config,
 		adapter:   adapter,
@@ -75,6 +81,8 @@ func NewAuthService(
 		job:       job,
 		logger:    logger,
 		encrypter: encrypter,
+
+		placeholderHash: placeholderHash,
 	}
 }
 
@@ -87,6 +95,9 @@ type AuthServiceImpl struct {
 	job       JobService
 	logger    *slog.Logger
 	encrypter Encrypter
+
+	// placeholderHash is what a sign-in checks the password against when there is no saved one.
+	placeholderHash string
 }
 
 var _ AuthService = (*AuthServiceImpl)(nil)

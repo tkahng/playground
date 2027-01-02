@@ -125,7 +125,7 @@ func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*mod
 		return nil, err
 	}
 	if user == nil {
-		return nil, shared.ErrCredentialsIncorrect
+		return nil, a.refuseWithoutSavedPassword(params.Password)
 	}
 	account, err := a.adapter.UserAccount().FindUserAccount(ctx, &stores.UserAccountFilter{
 		UserIds:   []uuid.UUID{user.ID},
@@ -135,7 +135,7 @@ func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*mod
 		return nil, err
 	}
 	if account == nil || account.Password == nil {
-		return nil, shared.ErrCredentialsIncorrect
+		return nil, a.refuseWithoutSavedPassword(params.Password)
 	}
 	match, err := a.hash.Verify(params.Password, *account.Password)
 	if err != nil {
@@ -172,6 +172,15 @@ func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*mod
 		return nil, err
 	}
 	return tokens, nil
+}
+
+// refuseWithoutSavedPassword returns the error for a sign-in that has no saved password to check.
+// It still checks the given one, so that every refused sign-in does the same work.
+func (a *AuthServiceImpl) refuseWithoutSavedPassword(password string) error {
+	if _, err := a.hash.Verify(password, a.placeholderHash); err != nil {
+		return err
+	}
+	return shared.ErrCredentialsIncorrect
 }
 
 // Signout implements AuthService.
