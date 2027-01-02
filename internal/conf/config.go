@@ -2,6 +2,8 @@ package conf
 
 import (
 	"fmt"
+	"net/url"
+	"strings"
 
 	"github.com/caarlos0/env/v11"
 	_ "github.com/joho/godotenv/autoload"
@@ -29,6 +31,22 @@ type AppConfig struct {
 	AppEnv        string `env:"APP_ENV" envDefault:"development"` // can be development, staging, production
 	Debug         bool   `env:"DEBUG" envDefault:"false"`
 	OtelEnabled   bool   `env:"OTEL_ENABLED" envDefault:"false"`
+	// AllowedOrigins are other addresses whose pages may call the API. AppUrl is always allowed.
+	AllowedOrigins []string `env:"ALLOWED_ORIGINS" envDefault:""`
+}
+
+// Origins lists the addresses whose pages may call the API, in the form that browsers send: only
+// the scheme, host and port. Values without a scheme and host are left out.
+func (c AppConfig) Origins() []string {
+	var origins []string
+	for _, address := range append([]string{c.AppUrl}, c.AllowedOrigins...) {
+		u, err := url.Parse(strings.TrimSpace(address))
+		if err != nil || u.Scheme == "" || u.Host == "" {
+			continue
+		}
+		origins = append(origins, strings.ToLower(u.Scheme+"://"+u.Host))
+	}
+	return origins
 }
 
 type DBConfig struct {

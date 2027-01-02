@@ -26,6 +26,9 @@ const maxUploadBytes = 50 * 1024 * 1024 // 50 MB
 // temp file before the per-file check runs.
 const maxUploadRequestBytes = 100 * 1024 * 1024 // 100 MB
 
+// uploadLimit is how long an upload may take. The largest one fits at about 1 Mbit/s.
+const uploadLimit = 15 * time.Minute
+
 func (api *Api) UploadMedia(ctx context.Context, input *struct {
 	RawBody huma.MultipartFormFiles[struct {
 		Files []huma.FormFile `form:"files" required:"false" description:"Files to upload"`

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -102,14 +103,17 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 }
 
 func AddBaseMiddlewares(app core.App, r chi.Router, mw ...func(http.Handler) http.Handler) {
+	allowedOrigins := app.Config().Origins()
 	r.Use(otelhttp.NewMiddleware("http.server"))
 	r.Use(middleware.InitContextAttrsMiddleware)
 	r.Use(chimiddleware.RequestID)
 	r.Use(middleware.SetRequestIDAttrsMiddleware)
 	r.Use(RequestLogger(app.Logger()))
+	r.Use(middleware.SecurityHeaders)
 	r.Use(cors.Handler(cors.Options{
-		AllowOriginFunc: func(r *http.Request, origin string) bool { return true },
-		AllowedMethods: []string{"GET", "PUT", "POST", "DELETE", "HEAD", "OPTION"},
+		// Not AllowedOrigins, because that allows every origin when its list is empty.
+		AllowOriginFunc: func(r *http.Request, origin string) bool { return slices.Contains(allowedOrigins, origin) },
+		AllowedMethods:  []string{"GET", "PUT", "POST", "PATCH", "DELETE", "HEAD", "OPTIONS"},
 		AllowedHeaders: []string{
 			"User-Agent",
 			"Content-Type",
