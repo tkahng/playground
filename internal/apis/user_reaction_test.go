@@ -94,6 +94,32 @@ func TestCreateUserReaction_SavesTheCountryOfThePosition(t *testing.T) {
 	})
 }
 
+// A hello still counts when the visitor's address belongs to no country, such as one in a private
+// network. It is the last hello, with an empty country, but not one of the top countries.
+func TestCreateUserReaction_KeepsAHelloFromAnUnknownCountry(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+
+		// Say hello without a position, from an address reserved for documentation.
+		w := testApi.TestApi.Post("/user-reactions", "X-Forwarded-For: "+visitorAddress, map[string]any{"type": "hello"})
+		require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+
+		// Read the stats as the page does.
+		w = testApi.TestApi.Get("/user-reactions/stats")
+		require.Equal(t, http.StatusOK, w.Code)
+		var stats userreaction.UserReactionStats
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &stats))
+
+		// The hello is counted and shown, and no country without a name is listed.
+		assert.EqualValues(t, 1, stats.TotalReactions)
+		require.NotNil(t, stats.LastCreated)
+		assert.Empty(t, stats.LastCreated.Country)
+		assert.Empty(t, stats.TopFiveCountries)
+	})
+}
+
 // A position that doesn't exist on Earth is refused, and the answer names the wrong field.
 // Otherwise it would be counted for whichever place happens to be nearest.
 func TestCreateUserReaction_RefusesImpossibleCoordinates(t *testing.T) {

@@ -39,7 +39,7 @@ import { z } from "zod";
 
 const formSchema = z.object({
   name: z.string().min(1),
-  description: z.string().min(1).optional(),
+  description: z.string(),
   status: z.enum(["todo", "in_progress", "done"]),
 });
 
@@ -59,7 +59,7 @@ export function CreateProjectDialog() {
       return await taskProjectCreate(
         user.tokens.access_token,
         currentTeam.id,
-        values,
+        { ...values, description: values.description || undefined },
       );
     },
     onSuccess: async (data) => {
@@ -80,6 +80,7 @@ export function CreateProjectDialog() {
     resolver: zodResolver(formSchema),
     defaultValues: {
       name: "",
+      description: "",
       status: "todo",
     },
   });

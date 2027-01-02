@@ -85,3 +85,21 @@ it.each(["{Enter}", " "])("says hello with the keyboard (%j)", async (key) => {
     expect(userReactionQueries.createReaction).toHaveBeenCalledOnce(),
   );
 });
+
+// Some visitors have an address that belongs to no country. Their hello must still read well, and
+// not end after "Someone from".
+it.each([
+  ["", "Someone said hello"],
+  ["FR", "Someone from France"],
+])("shows a hello from country %j as %j", async (country, text) => {
+  vi.mocked(userReactionQueries.getStats).mockResolvedValue({
+    top_five_countries: [],
+    total_reactions: 1,
+    last_created: { id: "hello-1", country, created_at: "2027-01-01T00:00:00Z" },
+  });
+
+  render(<SayHelloPage />);
+
+  // This matches the whole text, so "Someone from" with nothing after it fails.
+  expect(await screen.findByText(text)).toBeInTheDocument();
+});
