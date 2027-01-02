@@ -26,6 +26,7 @@ import { decodeRedirectTo } from "@/lib/url";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -127,6 +128,9 @@ export default function VerifyEmailPage() {
                             inputMode="numeric"
                             autoComplete="one-time-code"
                             maxLength={6}
+                            pattern={REGEXP_ONLY_DIGITS}
+                            // A code copied from an email can have spaces around it
+                            pasteTransformer={(text) => text.replace(/\D/g, "")}
                             id="otp"
                             required
                             aria-invalid={fieldState.invalid}

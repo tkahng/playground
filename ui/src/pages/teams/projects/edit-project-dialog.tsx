@@ -90,7 +90,6 @@ function EditProjectDialog({ project }: ProjectEditDialogProps) {
         queryClient.invalidateQueries({
           queryKey: taskQueryKeys.projectList(),
         }),
-        queryClient.invalidateQueries({ queryKey: ["recent-projects"] }),
       ]);
       toast.success("Project updated successfully");
     },

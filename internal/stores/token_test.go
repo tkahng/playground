@@ -100,36 +100,48 @@ func TestDbTokenStore_GetTokenByValueTypeExpires(t *testing.T) {
 	})
 }
 
-// The database holds only the hash of a refresh token. The other kinds are saved as they are.
-func TestDbTokenStore_RefreshTokensAreHashed(t *testing.T) {
+// The database holds only the hash of a refresh token and of the token in an email. So what it
+// holds can't be used as a token. The other kinds are saved as they are.
+func TestDbTokenStore_TokensAreHashed(t *testing.T) {
 	t.Parallel()
 	test.SkipIfShort(t)
-	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
-		store := stores.NewPostgresTokenStore(db)
-		save := func(value string, tokenType models.TokenTypes) {
-			require.NoError(t, store.SaveToken(ctx, &stores.CreateTokenDTO{
-				Type: tokenType, Token: value, Identifier: "a@example.com", Expires: time.Now().Add(time.Hour),
-			}))
-		}
-		save("refresh", models.TokenTypesRefreshToken)
-		save("code", models.TokenTypesVerificationToken)
+	tests := []struct {
+		tokenType models.TokenTypes
+		hashed    bool
+	}{
+		{models.TokenTypesRefreshToken, true},
+		{models.TokenTypesVerificationToken, true},
+		{models.TokenTypesPasswordResetToken, true},
+		{models.TokenTypesStateToken, false},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.tokenType), func(t *testing.T) {
+			t.Parallel()
+			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+				store := stores.NewPostgresTokenStore(db)
+				require.NoError(t, store.SaveToken(ctx, &stores.CreateTokenDTO{
+					Type: tt.tokenType, Token: "value", Identifier: "a@example.com", Expires: time.Now().Add(time.Hour),
+				}))
+				var saved string
+				require.NoError(t, db.QueryRow(ctx, "select token from auth.tokens").Scan(&saved))
 
-		// Saved: the SHA-256 of "refresh" in hexadecimal, and the code itself.
-		var hash string
-		require.NoError(t, db.QueryRow(ctx, "select token from auth.tokens where type = 'refresh_token'").Scan(&hash))
-		assert.Equal(t, security.SHA256("refresh"), hash)
-		var code string
-		require.NoError(t, db.QueryRow(ctx, "select token from auth.tokens where type = 'verification_token'").Scan(&code))
-		assert.Equal(t, "code", code)
+				if tt.hashed {
+					// Saved: the SHA-256 of the token in hexadecimal. It is refused as a token.
+					assert.Equal(t, security.SHA256("value"), saved)
+					_, err := store.GetTokenByValueTypeExpires(ctx, saved, tt.tokenType, time.Now())
+					assert.ErrorIs(t, err, shared.ErrTokenNotFound)
+					_, err = store.UseToken(ctx, saved, tt.tokenType)
+					assert.ErrorIs(t, err, shared.ErrTokenNotFound)
+				} else {
+					assert.Equal(t, "value", saved)
+				}
 
-		// What the database holds can't be used as a token. The token itself can, once.
-		_, err := store.GetTokenByValueTypeExpires(ctx, hash, models.TokenTypesRefreshToken, time.Now())
-		assert.ErrorIs(t, err, shared.ErrTokenNotFound)
-		_, err = store.UseToken(ctx, hash, models.TokenTypesRefreshToken)
-		assert.ErrorIs(t, err, shared.ErrTokenNotFound)
-		_, err = store.GetTokenByValueTypeExpires(ctx, "refresh", models.TokenTypesRefreshToken, time.Now())
-		assert.NoError(t, err)
-		_, err = store.UseToken(ctx, "refresh", models.TokenTypesRefreshToken)
-		assert.NoError(t, err)
-	})
+				// The token itself can be looked up and used.
+				_, err := store.GetTokenByValueTypeExpires(ctx, "value", tt.tokenType, time.Now())
+				assert.NoError(t, err)
+				_, err = store.UseToken(ctx, "value", tt.tokenType)
+				assert.NoError(t, err)
+			})
+		})
+	}
 }

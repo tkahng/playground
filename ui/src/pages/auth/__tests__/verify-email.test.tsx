@@ -1,7 +1,7 @@
 import { render } from "@/test/test-utils";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api", () => ({ confirmVerificationOtp: vi.fn() }));
 
@@ -21,6 +21,8 @@ beforeAll(() => {
   document.elementFromPoint = () => null;
 });
 
+beforeEach(() => vi.clearAllMocks());
+
 it("shows an error for a code that is too short", async () => {
   const user = userEvent.setup();
   render(<VerifyEmailPage />);
@@ -33,3 +35,34 @@ it("shows an error for a code that is too short", async () => {
   );
   expect(confirmVerificationOtp).not.toHaveBeenCalled();
 });
+
+// The code has only digits. A letter is a typing mistake, and must not take the place of a digit.
+it("ignores letters in the code", async () => {
+  const user = userEvent.setup();
+  render(<VerifyEmailPage />);
+  const code = screen.getByLabelText("Verification code");
+
+  await user.type(code, "1a2b3");
+
+  expect(code).toHaveValue("123");
+});
+
+// Most people paste the code, and copying it from an email often takes spaces along.
+it.each(["123456", " 123456 ", "123 456"])(
+  "sends the pasted code %j",
+  async (copied) => {
+    const user = userEvent.setup();
+    render(<VerifyEmailPage />);
+
+    await user.click(screen.getByLabelText("Verification code"));
+    await user.paste(copied);
+
+    // A complete code is sent without a click on Verify.
+    await waitFor(() =>
+      expect(confirmVerificationOtp).toHaveBeenCalledExactlyOnceWith(
+        "test-access-token",
+        "123456",
+      ),
+    );
+  },
+);
