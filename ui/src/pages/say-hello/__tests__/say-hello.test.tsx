@@ -49,9 +49,8 @@ it("says that the position is wrong when the server refuses it", async () => {
   );
 
   render(<SayHelloPage />);
-  // The button is a div, and the title has the same text.
   await userEvent.click(
-    await screen.findByText("Say Hello", { selector: "div" }),
+    await screen.findByRole("button", { name: "Say Hello" }),
   );
 
   await waitFor(() =>
@@ -61,4 +60,28 @@ it("says that the position is wrong when the server refuses it", async () => {
     ),
   );
   expect(toast.success).not.toHaveBeenCalled();
+});
+
+// Saying hello is the only thing to do on this page, so it must work without a mouse.
+it.each(["{Enter}", " "])("says hello with the keyboard (%j)", async (key) => {
+  vi.mocked(userReactionQueries.getStats).mockResolvedValue({
+    top_five_countries: [],
+    total_reactions: 0,
+  });
+  vi.mocked(userReactionQueries.createReaction)
+    .mockReset()
+    .mockResolvedValue(undefined);
+  render(<SayHelloPage />);
+  const button = await screen.findByRole("button", { name: "Say Hello" });
+
+  // Tab must reach the button. A page without it ends the loop, and the check fails.
+  for (let i = 0; i < 10 && document.activeElement !== button; i++) {
+    await userEvent.tab();
+  }
+  expect(button).toHaveFocus();
+  await userEvent.keyboard(key);
+
+  await waitFor(() =>
+    expect(userReactionQueries.createReaction).toHaveBeenCalledOnce(),
+  );
 });
