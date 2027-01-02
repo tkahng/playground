@@ -40,6 +40,7 @@ it("sends the name and description without a React warning", async () => {
   );
   // React reports such a field through console.error.
   expect(consoleError).not.toHaveBeenCalled();
+  consoleError.mockRestore();
 });
 
 // The description is optional. Left empty, it is not sent, so the project has none instead of an
