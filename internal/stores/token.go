@@ -44,14 +44,16 @@ type DbTokenStore struct {
 	db database.Dbx
 }
 
-// storedToken is what the database holds for a token. For a refresh token that is its hash, so
-// Token.Token of a loaded one is the hash too. A plain SHA-256 is enough, because the token is
-// random and can't be guessed like a password.
+// storedToken is what the database holds for a token. For a refresh token and the token in an
+// email that is its hash, so Token.Token of a loaded one is the hash too. A plain SHA-256 is
+// enough, because these tokens are random or keyed with a secret, and can't be guessed.
 func storedToken(value string, tokenType models.TokenTypes) string {
-	if tokenType == models.TokenTypesRefreshToken {
+	switch tokenType {
+	case models.TokenTypesRefreshToken, models.TokenTypesVerificationToken, models.TokenTypesPasswordResetToken:
 		return security.SHA256(value)
+	default:
+		return value
 	}
-	return value
 }
 
 // GetTokenByValueTypeExpires implements DbTokenStoreInterface.
