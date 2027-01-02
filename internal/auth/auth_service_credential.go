@@ -7,10 +7,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/tkahng/playground/internal/database"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/token"
+	"github.com/tkahng/playground/internal/tools/mailer"
 	"github.com/tkahng/playground/internal/workers"
 )
 
@@ -37,6 +39,9 @@ type CredentialsAuthenticator interface {
 	//
 	// - if user with email exists, and they have another credentials account or oauth account, it will return error.
 	Signup(ctx context.Context, params *SignupInput) (*models.UserInfoTokens, error)
+	// RequestSignup signs up a visitor. It returns no error if the email already has an account:
+	// that account doesn't change, and its owner gets an email instead.
+	RequestSignup(ctx context.Context, params *SignupInput) error
 	// Signin credentials user.
 	// If user with given email exists and has a credentials account, it will check password.
 	// A refused sign-in always returns the same error, whatever was wrong.
@@ -52,20 +57,51 @@ type CredentialsAuthenticator interface {
 //
 // - if user with email exists, and they have another credentials account or oauth account, it will return error.
 func (a *AuthServiceImpl) Signup(ctx context.Context, params *SignupInput) (*models.UserInfoTokens, error) {
+	if err := a.createCredentialsUser(ctx, params); err != nil {
+		return nil, err
+	}
+	return a.GenerateAuthTokens(ctx, params.Email)
+}
+
+// RequestSignup implements AuthService.
+func (a *AuthServiceImpl) RequestSignup(ctx context.Context, params *SignupInput) error {
+	err := a.createCredentialsUser(ctx, params)
+	if !errors.Is(err, shared.ErrUserExists) {
+		return err
+	}
+	user, err := a.adapter.User().FindUser(ctx, &stores.UserFilter{
+		Emails: []string{params.Email},
+	})
+	if err != nil {
+		return err
+	}
+	// The user was deleted in the meantime.
+	if user == nil {
+		return nil
+	}
+	return a.job.EnqueueOtpMailJob(ctx, &workers.OtpEmailJobArgs{
+		UserID: user.ID,
+		Type:   mailer.EmailTypeAccountExists,
+	})
+}
+
+// createCredentialsUser creates a user with a password, and queues the verification email. It
+// returns ErrUserExists if the email already has an account.
+func (a *AuthServiceImpl) createCredentialsUser(ctx context.Context, params *SignupInput) error {
+	// hash password. This is the slow part, so every sign-up does it.
+	hashedPassword, err := a.hash.Hash(params.Password)
+	if err != nil {
+		return err
+	}
 	// check if user with email exists.
 	existingUser, err := a.adapter.User().FindUser(ctx, &stores.UserFilter{
 		Emails: []string{params.Email},
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if existingUser != nil {
-		return nil, shared.ErrUserExists
-	}
-	// hash password
-	hashedPassword, err := a.hash.Hash(params.Password)
-	if err != nil {
-		return nil, err
+		return shared.ErrUserExists
 	}
 	// create user and account. these should run inside a transaction.
 	// if params.Verified is true, set email_verified_at and skip email verification
@@ -103,14 +139,11 @@ func (a *AuthServiceImpl) Signup(ctx context.Context, params *SignupInput) (*mod
 		}
 		return nil
 	})
-	if txErr != nil {
-		return nil, txErr
+	// Another sign-up with the same email was saved in the meantime.
+	if constraint, ok := database.IsConflict(txErr); ok && constraint == "users_email_key" {
+		return shared.ErrUserExists
 	}
-	tokens, err := a.GenerateAuthTokens(ctx, params.Email)
-	if err != nil {
-		return nil, err
-	}
-	return tokens, nil
+	return txErr
 }
 
 // Signin implements AuthService.
@@ -125,7 +158,7 @@ func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*mod
 		return nil, err
 	}
 	if user == nil {
-		return nil, shared.ErrCredentialsIncorrect
+		return nil, a.refuseWithoutSavedPassword(params.Password)
 	}
 	account, err := a.adapter.UserAccount().FindUserAccount(ctx, &stores.UserAccountFilter{
 		UserIds:   []uuid.UUID{user.ID},
@@ -135,7 +168,7 @@ func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*mod
 		return nil, err
 	}
 	if account == nil || account.Password == nil {
-		return nil, shared.ErrCredentialsIncorrect
+		return nil, a.refuseWithoutSavedPassword(params.Password)
 	}
 	match, err := a.hash.Verify(params.Password, *account.Password)
 	if err != nil {
@@ -172,6 +205,15 @@ func (a *AuthServiceImpl) Signin(ctx context.Context, params *SigninInput) (*mod
 		return nil, err
 	}
 	return tokens, nil
+}
+
+// refuseWithoutSavedPassword returns the error for a sign-in that has no saved password to check.
+// It still checks the given one, so that every refused sign-in does the same work.
+func (a *AuthServiceImpl) refuseWithoutSavedPassword(password string) error {
+	if _, err := a.hash.Verify(password, a.placeholderHash); err != nil {
+		return err
+	}
+	return shared.ErrCredentialsIncorrect
 }
 
 // Signout implements AuthService.

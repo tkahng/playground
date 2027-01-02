@@ -68,7 +68,7 @@ func TestPasswordLength(t *testing.T) {
 				user, err := testApi.App.Adapter().User().FindUser(ctx, &stores.UserFilter{Emails: []string{"new@example.com"}})
 				require.NoError(t, err)
 				if tt.accepted {
-					assert.Equal(t, http.StatusOK, res.Code, res.Body.String())
+					assert.Equal(t, http.StatusNoContent, res.Code, res.Body.String())
 					assert.NotNil(t, user)
 				} else {
 					assert.Equal(t, http.StatusUnprocessableEntity, res.Code, res.Body.String())

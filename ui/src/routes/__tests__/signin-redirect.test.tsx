@@ -131,3 +131,64 @@ describe("redirect to sign in", { timeout: 20_000 }, () => {
     });
   });
 });
+
+// Sign-up doesn't sign in, so the page someone came for has to survive three steps: sign up, sign
+// in and enter the code. Here that page is a team invitation, which needs a verified email.
+describe("from sign-up back to the invitation", { timeout: 20_000 }, () => {
+  const invitation = "/team-invitation?token=abc";
+
+  /** Signs up from the invitation, and then signs in from the page that follows. */
+  async function signUpAndSignIn() {
+    await open(
+      `/signup?${new URLSearchParams({ redirect_to: invitation, email: "new@example.com" })}`,
+      "/signup",
+    );
+    fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "New" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "Password123!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    // The same page for everyone. Nobody is signed in yet.
+    await screen.findByText("Check your email to continue");
+    expect(screen.getByText(/We sent an email to new@example.com/)).toBeInTheDocument();
+    expect(localStorage.getItem("currentUser")).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: "Sign in" }));
+    fireEvent.change(await screen.findByLabelText("Password"), { target: { value: "Password123!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
+  }
+
+  beforeEach(() => {
+    vi.spyOn(client, "GET").mockResolvedValue({
+      data: { email: "new@example.com", team: { name: "A", slug: "a" } },
+    } as never);
+  });
+
+  it("asks a new user for the code, and keeps the invitation", async () => {
+    await signUpAndSignIn();
+
+    await waitFor(() =>
+      expect(lastRouter.state.location).toMatchObject({
+        pathname: "/verify-email",
+        search: { redirect_to: invitation },
+      }),
+    );
+  });
+
+  // They used the link in the email, or had an account already.
+  it("takes someone with a verified email straight to the invitation", async () => {
+    vi.spyOn(client, "POST").mockResolvedValue({
+      data: {
+        ...signedInUser,
+        user: { ...signedInUser.user, email_verified_at: "2024-01-01T00:00:00Z" },
+      },
+    } as never);
+    await signUpAndSignIn();
+
+    await waitFor(() =>
+      expect(lastRouter.state.location).toMatchObject({
+        pathname: "/team-invitation",
+        search: { token: "abc" },
+      }),
+    );
+  });
+});

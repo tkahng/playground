@@ -37,7 +37,9 @@ const otpSchema = z.object({
 
 export default function VerifyEmailPage() {
   const { user, checkAuth } = useAuthProvider();
-  const rawSearch = useRouterState({ select: (s) => s.location.searchStr });
+  const { pathname, searchStr: rawSearch } = useRouterState({
+    select: (s) => s.location,
+  });
   const searchParams = new URLSearchParams(rawSearch);
   const redirectTo = searchParams.get("redirect_to");
   const [isPending, setIsPending] = useState(false);
@@ -95,8 +97,13 @@ export default function VerifyEmailPage() {
   }
 
   if (user.user.email_verified_at) {
+    // This page stays mounted until the next one has loaded, and redirect_to is already gone then.
+    if (pathname !== RouteMap.VERIFY_EMAIL) return null;
     toast.warning("Email already verified");
-    navigate({ to: RouteMap.ACCOUNT_DASHBOARD });
+    navigate({
+      to: navigateTo.pathname as "/",
+      search: Object.fromEntries(navigateTo.searchParams.entries()),
+    });
     return;
   }
 

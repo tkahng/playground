@@ -8094,15 +8094,12 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description No Content */
+            204: {
                 headers: {
-                    "Set-Cookie"?: string;
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ApiUserInfoTokens"];
-                };
+                content?: never;
             };
             /** @description Not Found */
             404: {

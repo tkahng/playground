@@ -1,4 +1,4 @@
-import { refreshToken, signIn, signUp as signUpApi } from "@/lib/api";
+import { refreshToken, signIn, signUp } from "@/lib/api";
 import {
   endSession,
   getSession,
@@ -15,7 +15,8 @@ import React from "react";
 export interface AuthContextType {
   user: UserInfoTokens | null;
   // setUser: (user: UserInfoTokens | null) => void;
-  signUp: (args: SignupInput) => Promise<UserInfoTokens>;
+  /** Creates an account, but doesn't sign in. */
+  signUp: (args: SignupInput) => Promise<void>;
   login: (args: SigninInput) => Promise<UserInfoTokens>;
   logout: () => Promise<void>;
   checkAuth: (refreshToken?: string) => Promise<void>;
@@ -60,11 +61,6 @@ export const AuthProvider: React.FC<{
     });
   }, [queryClient]);
 
-  const signUp2 = async (args: SignupInput): Promise<UserInfoTokens> => {
-    const data = await signUpApi(args);
-    setSession(data);
-    return data;
-  };
   const login = async (args: SigninInput): Promise<UserInfoTokens> => {
     const data = await signIn(args);
     setSession(data);
@@ -85,7 +81,7 @@ export const AuthProvider: React.FC<{
     <AuthContext.Provider
       value={{
         user,
-        signUp: signUp2,
+        signUp,
         login,
         logout: endSession,
         checkAuth,

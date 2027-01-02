@@ -62,18 +62,13 @@ export const refreshToken = async (
   return data;
 };
 
-export const signUp = async (args: SignupInput): Promise<UserInfoTokens> => {
-  const {
-    data,
-    error,
-    // response: { status },
-  } = await client.POST("/api/auth/signup", {
+export const signUp = async (args: SignupInput): Promise<void> => {
+  const { error } = await client.POST("/api/auth/signup", {
     body: args,
   });
   if (error) {
     throw ApiError.fromErrorModel(error);
   }
-  return data;
 };
 
 export const getMe = async (token: string): Promise<UserWithAccounts> => {
