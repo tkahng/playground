@@ -67,10 +67,3 @@ func GenerateOtp(digits int) string {
 
 	return otp
 }
-func GenerateTokenHash(emailOrPhone, otp string) string {
-	return fmt.Sprintf("%x", sha256.Sum224([]byte(emailOrPhone+otp)))
-}
-
-// func GenerateTokenHash2(emailOrPhone, otp string) string {
-// 	return fmt.Sprintf("%x", MustCreateHash(emailOrPhone+otp, argon2id.DefaultParams))
-// }
