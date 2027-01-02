@@ -14,7 +14,7 @@ const (
 	// Use on user-facing wallet accounts.
 	AccountConstraintDebitsMustNotExceedCredits AccountConstraint = "debits_must_not_exceed_credits"
 	// AccountConstraintCreditsMustNotExceedDebits prevents the account from
-	// issuing more than it has received. Use on system issuance accounts.
+	// taking back more than it has issued. Use on system issuance accounts.
 	AccountConstraintCreditsMustNotExceedDebits AccountConstraint = "credits_must_not_exceed_debits"
 )
 

@@ -180,6 +180,18 @@ func checkAvailableBalanceConstraint(account *models.LedgerAccount, amount int64
 	return nil
 }
 
+// checkCreditConstraint verifies that a credit to `account` by `amount` will not violate constraints.
+// Pending credits count too, because they can be posted later without another check.
+func checkCreditConstraint(account *models.LedgerAccount, amount int64) error {
+	if slices.Contains(account.Constraints, models.AccountConstraintCreditsMustNotExceedDebits) {
+		if account.CreditsPosted+account.CreditsPending+amount > account.DebitsPosted {
+			return fmt.Errorf("credit to account %s exceeds what the account issued: issued %d, returned %d, pending %d, requested %d",
+				account.Code, account.DebitsPosted, account.CreditsPosted, account.CreditsPending, amount)
+		}
+	}
+	return nil
+}
+
 // PostTransfer creates a settled (posted) transfer atomically.
 // This must be called within a transaction (RunInTx or RunInTxCtx).
 func (s *DbLedgerService) PostTransfer(ctx context.Context, input PostTransferInput) (*models.LedgerTransfer, error) {
@@ -206,6 +218,9 @@ func (s *DbLedgerService) PostTransfer(ctx context.Context, input PostTransferIn
 
 	// Check constraints.
 	if err := checkDebitConstraint(debitAcc, input.Amount); err != nil {
+		return nil, err
+	}
+	if err := checkCreditConstraint(creditAcc, input.Amount); err != nil {
 		return nil, err
 	}
 
@@ -262,8 +277,18 @@ func (s *DbLedgerService) CreatePendingTransfer(ctx context.Context, input PostT
 	if debitAcc == nil {
 		return nil, apierrors.NotFound(fmt.Sprintf("debit account %s not found", input.DebitAccountID))
 	}
+	creditAcc, err := ledger.FindAccountByIDForUpdate(ctx, input.CreditAccountID)
+	if err != nil {
+		return nil, fmt.Errorf("find credit account: %w", err)
+	}
+	if creditAcc == nil {
+		return nil, apierrors.NotFound(fmt.Sprintf("credit account %s not found", input.CreditAccountID))
+	}
 
 	if err := checkAvailableBalanceConstraint(debitAcc, input.Amount); err != nil {
+		return nil, err
+	}
+	if err := checkCreditConstraint(creditAcc, input.Amount); err != nil {
 		return nil, err
 	}
 
