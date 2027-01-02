@@ -14,7 +14,6 @@ type StripeSubscriptionStoreDecorator struct {
 	FindActiveSubscriptionsByTeamIdsFunc       func(ctx context.Context, teamIds ...uuid.UUID) ([]*models.StripeSubscription, error)
 	FindSubscriptionsWithPriceProductByIdsFunc func(ctx context.Context, subscriptionIds ...string) ([]*models.StripeSubscription, error)
 	FindUnendedSubscriptionByCustomerIdFunc    func(ctx context.Context, customerId string) (*models.StripeSubscription, error)
-	IsFirstSubscriptionFunc                    func(ctx context.Context, customerID string) (bool, error)
 	ListSubscriptionsFunc                      func(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error)
 	UpsertSubscriptionFunc                     func(ctx context.Context, sub *models.StripeSubscription) error
 }
@@ -25,7 +24,6 @@ func (s *StripeSubscriptionStoreDecorator) Cleanup() {
 	s.FindActiveSubscriptionsByTeamIdsFunc = nil
 	s.FindSubscriptionsWithPriceProductByIdsFunc = nil
 	s.FindUnendedSubscriptionByCustomerIdFunc = nil
-	s.IsFirstSubscriptionFunc = nil
 	s.ListSubscriptionsFunc = nil
 	s.UpsertSubscriptionFunc = nil
 }
@@ -91,17 +89,6 @@ func (s *StripeSubscriptionStoreDecorator) FindSubscriptionsWithPriceProductById
 		return nil, ErrDelegateNil
 	}
 	return s.Delegate.FindSubscriptionsWithPriceProductByIds(ctx, subscriptionIds...)
-}
-
-// IsFirstSubscription implements DbSubscriptionStoreInterface.
-func (s *StripeSubscriptionStoreDecorator) IsFirstSubscription(ctx context.Context, customerID string) (bool, error) {
-	if s.IsFirstSubscriptionFunc != nil {
-		return s.IsFirstSubscriptionFunc(ctx, customerID)
-	}
-	if s.Delegate == nil {
-		return false, ErrDelegateNil
-	}
-	return s.Delegate.IsFirstSubscription(ctx, customerID)
 }
 
 // ListSubscriptions implements DbSubscriptionStoreInterface.

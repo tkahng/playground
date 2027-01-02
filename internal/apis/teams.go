@@ -327,7 +327,6 @@ func (api *Api) DeleteTeamBind(humaApi huma.API) {
 			Middlewares: humamiddleware.HumaChiMiddlewares(
 				middleware.RequireTeamInfo(),
 				middleware.RequireTeamPermission(api.App(), shared.TeamPermissionDelete),
-				middleware.TeamCanDelete(api.App()),
 			),
 		},
 		func(ctx context.Context, input *struct {

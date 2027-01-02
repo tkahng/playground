@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -72,6 +73,9 @@ type PaymentService interface {
 	FindSubscriptionWithPriceProductBySessionId(ctx context.Context, sessionId string) (*models.StripeSubscription, error)
 
 	UpsertSubscriptionByIds(ctx context.Context, cutomerId string, subscriptionId string) error
+	// SyncTeamPlans corrects our copy of the plans of one page of teams, and reports whether
+	// there are more pages.
+	SyncTeamPlans(ctx context.Context, page int64) (more bool, err error)
 
 	VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, teamId uuid.UUID) error
 
@@ -94,7 +98,7 @@ type PaymentClient interface {
 	FindCheckoutSessionByStripeId(stripeId string) (*stripe.CheckoutSession, error)
 	FindPriceByStripeId(stripeId string) (*stripe.Price, error)
 	FindProductByStripeId(stripeId string) (*stripe.Product, error)
-	FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error)
+	FindSubscriptionByStripeId(ctx context.Context, stripeId string) (*stripe.Subscription, error)
 	ExpireOpenCheckoutSessions(ctx context.Context, customerId string) error
 	ListSubscriptions(ctx context.Context, customerId string) ([]*stripe.Subscription, error)
 	UpdateCustomer(customerId string, params *stripe.CustomerParams) (*stripe.Customer, error)
@@ -197,40 +201,46 @@ func (s *StripeService) UpsertSubscriptionFromStripe(ctx context.Context, sub *s
 	if sub == nil {
 		return nil
 	}
+	plan, err := subscriptionFromStripe(sub)
+	if err != nil {
+		return err
+	}
+	return s.saveSubscription(ctx, plan)
+}
+
+func (s *StripeService) saveSubscription(ctx context.Context, plan *models.StripeSubscription) error {
+	if err := s.ensurePrice(ctx, plan.PriceID); err != nil {
+		return err
+	}
+	return s.adapter.Subscription().UpsertSubscription(ctx, plan)
+}
+
+func subscriptionFromStripe(sub *stripe.Subscription) (*models.StripeSubscription, error) {
 	var item *stripe.SubscriptionItem
-	if len(sub.Items.Data) > 0 {
+	if sub.Items != nil && len(sub.Items.Data) > 0 {
 		item = sub.Items.Data[0]
 	}
 	if item == nil || item.Price == nil {
-		return apierrors.NotFound("price not found")
+		return nil, apierrors.NotFound("price not found")
 	}
-	if err := s.ensurePrice(ctx, item.Price.ID); err != nil {
-		return err
-	}
-
-	status := models.StripeSubscriptionStatus(sub.Status)
-	err := s.adapter.Subscription().UpsertSubscription(
-		ctx,
-		&models.StripeSubscription{
-			ID:                 sub.ID,
-			StripeCustomerID:   sub.Customer.ID,
-			Status:             models.StripeSubscriptionStatus(status),
-			Metadata:           sub.Metadata,
-			ItemID:             item.ID,
-			PriceID:            item.Price.ID,
-			Quantity:           item.Quantity,
-			CancelAtPeriodEnd:  sub.CancelAtPeriodEnd,
-			Created:            utils.Int64ToISODate(sub.Created),
-			CurrentPeriodStart: utils.Int64ToISODate(item.CurrentPeriodStart),
-			CurrentPeriodEnd:   utils.Int64ToISODate(item.CurrentPeriodEnd),
-			EndedAt:            utils.Int64ToOptionalISODate(sub.EndedAt),
-			CancelAt:           utils.Int64ToOptionalISODate(sub.CancelAt),
-			CanceledAt:         utils.Int64ToOptionalISODate(sub.CanceledAt),
-			TrialStart:         utils.Int64ToOptionalISODate(sub.TrialStart),
-			TrialEnd:           utils.Int64ToOptionalISODate(sub.TrialEnd),
-		},
-	)
-	return err
+	return &models.StripeSubscription{
+		ID:                 sub.ID,
+		StripeCustomerID:   sub.Customer.ID,
+		Status:             models.StripeSubscriptionStatus(sub.Status),
+		Metadata:           sub.Metadata,
+		ItemID:             item.ID,
+		PriceID:            item.Price.ID,
+		Quantity:           item.Quantity,
+		CancelAtPeriodEnd:  sub.CancelAtPeriodEnd,
+		Created:            utils.Int64ToISODate(sub.Created),
+		CurrentPeriodStart: utils.Int64ToISODate(item.CurrentPeriodStart),
+		CurrentPeriodEnd:   utils.Int64ToISODate(item.CurrentPeriodEnd),
+		EndedAt:            utils.Int64ToOptionalISODate(sub.EndedAt),
+		CancelAt:           utils.Int64ToOptionalISODate(sub.CancelAt),
+		CanceledAt:         utils.Int64ToOptionalISODate(sub.CanceledAt),
+		TrialStart:         utils.Int64ToOptionalISODate(sub.TrialStart),
+		TrialEnd:           utils.Int64ToOptionalISODate(sub.TrialEnd),
+	}, nil
 }
 
 // errCustomerExists is returned instead of creating a second customer for a team or user.
@@ -763,13 +773,21 @@ func (srv *StripeService) FindSubscriptionWithPriceProductBySessionId(ctx contex
 }
 
 func (srv *StripeService) UpsertSubscriptionByIds(ctx context.Context, cutomerId, subscriptionId string) error {
-	customer, err := srv.adapter.Customer().FindCustomer(ctx, &stores.StripeCustomerFilter{
+	return srv.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		return srv.upsertSubscriptionByIds(txCtx, cutomerId, subscriptionId)
+	})
+}
+
+func (srv *StripeService) upsertSubscriptionByIds(ctx context.Context, cutomerId, subscriptionId string) error {
+	// Lock the customer before asking Stripe, so that events for one customer wait for each
+	// other. Otherwise an older answer could be saved last.
+	customer, err := srv.adapter.Customer().FindCustomerForUpdate(ctx, &stores.StripeCustomerFilter{
 		Ids: []string{cutomerId},
 	})
 	if err != nil {
 		return err
 	}
-	sub, err := srv.client.FindSubscriptionByStripeId(subscriptionId)
+	sub, err := srv.client.FindSubscriptionByStripeId(ctx, subscriptionId)
 	if err != nil {
 		return err
 	}
@@ -784,12 +802,11 @@ func (srv *StripeService) UpsertSubscriptionByIds(ctx context.Context, cutomerId
 		}
 		return apierrors.NotFound("customer not found")
 	}
-	err = srv.UpsertSubscriptionFromStripe(ctx, sub)
-	if err != nil {
-		return err
-	}
-	return nil
+	return srv.UpsertSubscriptionFromStripe(ctx, sub)
 }
+
+// errPlanNotChecked is returned when Stripe can't confirm that the team has no plan yet.
+var errPlanNotChecked = apierrors.ServiceUnavailable("We couldn't check your team's plan, so no checkout was started. Try again in a few minutes.")
 
 func (srv *StripeService) CreateCheckoutSession(ctx context.Context, stripeCustomerId string, priceId string) (string, error) {
 	var url string
@@ -823,24 +840,28 @@ func (srv *StripeService) createCheckoutSession(ctx context.Context, stripeCusto
 	if err != nil {
 		return "", err
 	}
-	unended, err := srv.adapter.Subscription().FindUnendedSubscriptionByCustomerId(ctx, stripeCustomerId)
-	if err != nil {
-		return "", err
-	}
-	if unended != nil {
-		return "", apierrors.Conflict("There is already a subscription. Use the billing portal to change it or to fix a failed payment.")
-	}
-	firstSub, err := srv.adapter.Subscription().IsFirstSubscription(ctx, stripeCustomerId)
-	if err != nil {
-		return "", err
-	}
-	var trialDays *int64
-	if firstSub {
-		trialDays = types.Pointer(int64(14))
-	}
 	price, err := srv.findSellablePrice(ctx, priceId, models.StripeProductTypeSubscription)
 	if err != nil {
 		return "", err
+	}
+
+	// Ask Stripe and not our copy, which can be late. Close older checkouts first: one that was
+	// paid just before shows up as a subscription.
+	stripeCtx, cancel := context.WithTimeout(ctx, stripeCheckTimeout)
+	defer cancel()
+	if err := srv.client.ExpireOpenCheckoutSessions(stripeCtx, stripeCustomerId); err != nil {
+		return "", errPlanNotChecked.WithCause(err)
+	}
+	subscriptions, err := srv.client.ListSubscriptions(stripeCtx, stripeCustomerId)
+	if err != nil {
+		return "", errPlanNotChecked.WithCause(err)
+	}
+	if slices.ContainsFunc(subscriptions, isUnended) {
+		return "", apierrors.Conflict("There is already a subscription. Use the billing portal to change it or to fix a failed payment.")
+	}
+	var trialDays *int64
+	if len(subscriptions) == 0 {
+		trialDays = types.Pointer(int64(14))
 	}
 	sesh, err := srv.client.CreateCheckoutSession(ctx, stripeCustomerId, customer.TeamID.String(), price.ID, count, trialDays)
 	if err != nil {

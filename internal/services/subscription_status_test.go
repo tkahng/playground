@@ -38,7 +38,7 @@ func TestSubscriptionStatusRules(t *testing.T) {
 		trialEnd time.Time
 		access   bool // keeps the plan and its AI limit
 		unended  bool // blocks a second checkout, allows the portal
-		keeps    bool // blocks deleting the team or user
+		keeps    bool // blocks deleting the user
 	}{
 		{"active", models.StripeSubscriptionStatusActive, past, true, true, true},
 		{"trialing", models.StripeSubscriptionStatusTrialing, future, true, true, true},
@@ -90,13 +90,16 @@ func TestSubscriptionStatusRules(t *testing.T) {
 				require.NoError(t, err)
 				assert.Equal(t, tt.access, userSub != nil, "personal plan")
 
+				client.ListSubscriptionsFunc = func(context.Context, string) ([]*stripe.Subscription, error) {
+					return []*stripe.Subscription{{ID: "sub_team", Status: stripe.SubscriptionStatus(tt.status)}}, nil
+				}
 				_, err = payment.CreateCheckoutSession(ctx, teamCustomer.ID, services.ProMonthlyPrice.ID)
 				if tt.unended {
 					var appErr *apierrors.AppError
 					require.ErrorAs(t, err, &appErr)
 					assert.Equal(t, http.StatusConflict, appErr.GetStatus())
 					assert.Contains(t, appErr.Error(), "billing portal")
-					assert.Zero(t, checkouts, "Stripe must not be called")
+					assert.Zero(t, checkouts, "no checkout must be created")
 				} else {
 					assert.NoError(t, err)
 				}
@@ -109,13 +112,10 @@ func TestSubscriptionStatusRules(t *testing.T) {
 				}
 
 				checker := services.NewConstraintCheckerService(adapter)
-				_, teamErr := checker.TeamCannotHaveValidSubscription(ctx, team.ID)
 				_, userErr := checker.CannotHaveValidUserSubscription(ctx, user.ID)
 				if tt.keeps {
-					assert.ErrorContains(t, teamErr, "team whose plan hasn't ended yet")
 					assert.ErrorContains(t, userErr, "user whose plan hasn't ended yet")
 				} else {
-					assert.NoError(t, teamErr)
 					assert.NoError(t, userErr)
 				}
 			})

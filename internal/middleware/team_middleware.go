@@ -2,18 +2,15 @@ package middleware
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/tkahng/playground/internal/apierrors"
 	"github.com/tkahng/playground/internal/contextstore"
 	"github.com/tkahng/playground/internal/core"
 	"github.com/tkahng/playground/internal/models"
-	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
 	appHttp "github.com/tkahng/playground/internal/tools/http"
 )
@@ -470,32 +467,6 @@ func MemberIDBelongsToUser() HTTPMiddlewareFunc {
 			}
 			if userInfo.Member.ID != parsedTeamMemberID {
 				appHttp.WriteErr(w, r, http.StatusForbidden, "this team member is not you", nil)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
-// TeamCanDelete middleware checks whether the team can be deleted, i.e. it has no valid subscriptions
-func TeamCanDelete(app core.App) HTTPMiddlewareFunc {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			rawCtx := r.Context()
-			teamInfo := contextstore.GetContextTeamInfo(rawCtx)
-			if teamInfo == nil {
-				appHttp.WriteErr(w, r, http.StatusForbidden, "missing team membership", nil)
-				return
-			}
-			// The checker reports a subscription as a business error.
-			can, err := app.Checker().TeamCannotHaveValidSubscription(rawCtx, teamInfo.Team.ID)
-			var appErr *apierrors.AppError
-			if err != nil && !errors.As(err, &appErr) {
-				appHttp.WriteErr(w, r, http.StatusInternalServerError, "error checking if team can be deleted", err)
-				return
-			}
-			if !can {
-				appHttp.WriteErr(w, r, http.StatusConflict, services.ErrPlanNotEnded.Error(), nil)
 				return
 			}
 			next.ServeHTTP(w, r)

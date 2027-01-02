@@ -186,24 +186,6 @@ func (s *DbSubscriptionStore) FindUnendedSubscriptionByCustomerId(ctx context.Co
 	}, customerId)
 }
 
-// IsFirstSubscription implements PaymentStore.
-// It reports whether the customer has no subscription yet, in any status.
-func (s *DbSubscriptionStore) IsFirstSubscription(ctx context.Context, customerID string) (bool, error) {
-	data, err := repository.StripeSubscription.Count(
-		ctx,
-		s.db,
-		&map[string]any{
-			models.StripeSubscriptionTable.StripeCustomerID: map[string]any{
-				"_eq": customerID,
-			},
-		},
-	)
-	if err != nil {
-		return false, err
-	}
-	return data == 0, nil
-}
-
 func (s *DbSubscriptionStore) ListSubscriptions(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error) {
 	limit, offset := input.LimitOffset()
 	where := s.filter(input)
@@ -327,7 +309,6 @@ type DbSubscriptionStoreInterface interface {
 	FindActiveSubscriptionsByTeamIds(ctx context.Context, teamIds ...uuid.UUID) ([]*models.StripeSubscription, error)
 	FindSubscriptionsWithPriceProductByIds(ctx context.Context, subscriptionIds ...string) ([]*models.StripeSubscription, error)
 	UpsertSubscription(ctx context.Context, sub *models.StripeSubscription) error
-	IsFirstSubscription(ctx context.Context, customerID string) (bool, error)
 	ListSubscriptions(ctx context.Context, input *StripeSubscriptionListFilter) ([]*models.StripeSubscription, error)
 	CountSubscriptions(ctx context.Context, filter *StripeSubscriptionListFilter) (int64, error)
 	DeleteSubscriptionsByCustomerId(ctx context.Context, customerId string) error

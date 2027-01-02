@@ -288,7 +288,7 @@ func (t *MockPaymentClient) FindProductByStripeId(stripeId string) (*stripe.Prod
 }
 
 // FindSubscriptionByStripeId implements PaymentClient.
-func (t *MockPaymentClient) FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error) {
+func (t *MockPaymentClient) FindSubscriptionByStripeId(_ context.Context, stripeId string) (*stripe.Subscription, error) {
 	if t.FindSubscriptionByStripeIdFunc != nil {
 		return t.FindSubscriptionByStripeIdFunc(stripeId)
 	}

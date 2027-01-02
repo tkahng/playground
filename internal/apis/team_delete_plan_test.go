@@ -83,6 +83,31 @@ func TestApi_DeleteTeam_DeletesEndedPlan(t *testing.T) {
 	}
 }
 
+// The event that a plan has ended can arrive late or never. Stripe knows that it has ended, so the
+// owner can delete the team.
+func TestApi_DeleteTeam_PlanEndedOnlyInStripe(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		// Our copy still says that the plan is active.
+		testApi := apis.SetupApi(t, ctx, db)
+		app := testApi.App
+		core.CreateProductsAndPrices(t, app)
+		owner := CreateTeamAndOwner(t, app)
+		sub := CreateTeamSubscription(t, app, owner, core.SubscriptionWithStatus(models.StripeSubscriptionStatusActive))
+		core.ExtractTestPaymentClient(t, app).ListSubscriptionsFunc = func(context.Context, string) ([]*stripe.Subscription, error) {
+			return []*stripe.Subscription{{ID: sub.ID, Status: stripe.SubscriptionStatusCanceled}}, nil
+		}
+
+		// The owner deletes the team, and its billing data goes with it.
+		resp := testApi.TestApi.Delete("/teams/"+owner.Team.ID.String(), core.CreateTokenHeader(t, app, owner.User.Email))
+		require.Equal(t, http.StatusOK, resp.Code, resp.Body.String())
+		subscriptions, customers, _ := countRows(t, ctx, db)
+		assert.Zero(t, subscriptions)
+		assert.Zero(t, customers)
+	})
+}
+
 // Stripe has the last word on what it could still bill. Nothing may be deleted while a plan
 // runs there that we don't know yet, or while Stripe doesn't answer.
 func TestApi_DeleteTeam_RefusedByStripe(t *testing.T) {
@@ -188,7 +213,10 @@ func TestApi_DeleteTeam_RefusedUntilPlanEnds(t *testing.T) {
 				app := testApi.App
 				core.CreateProductsAndPrices(t, app)
 				owner := CreateTeamAndOwner(t, app)
-				CreateTeamSubscription(t, app, owner, core.SubscriptionWithStatus(tt.status), core.SubscriptionWithCancelAtPeriodEnd(tt.canceled))
+				sub := CreateTeamSubscription(t, app, owner, core.SubscriptionWithStatus(tt.status), core.SubscriptionWithCancelAtPeriodEnd(tt.canceled))
+				core.ExtractTestPaymentClient(t, app).ListSubscriptionsFunc = func(context.Context, string) ([]*stripe.Subscription, error) {
+					return []*stripe.Subscription{{ID: sub.ID, Status: stripe.SubscriptionStatus(tt.status)}}, nil
+				}
 
 				// The owner is refused with a reason.
 				resp := testApi.TestApi.Delete("/teams/"+owner.Team.ID.String(), core.CreateTokenHeader(t, app, owner.User.Email))

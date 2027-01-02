@@ -111,6 +111,7 @@ func (a *Assembler) registerWorkers(app *BaseApp) {
 		app.Payment(),
 		app.Payment(),
 		app.Deletion(),
+		app.Payment(),
 	)
 }
 

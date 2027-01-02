@@ -32,7 +32,6 @@ type ConstraintChecker interface {
 	CannotBeAdminOrBasicRoleAndPermissionName(ctx context.Context, roleName, permissionName string) (bool, error)
 	CannotBeSuperUserEmailAndRoleName(ctx context.Context, email, roleName string) (bool, error)
 	CannotHaveValidUserSubscription(ctx context.Context, userId uuid.UUID) (bool, error)
-	TeamCannotHaveValidSubscription(ctx context.Context, teamId uuid.UUID) (bool, error)
 	EmailMustBeVerified(ctx context.Context, email string) (bool, error)
 }
 
@@ -57,18 +56,6 @@ func (c *ConstraintCheckerService) EmailMustBeVerified(ctx context.Context, emai
 	return true, nil
 }
 
-// TeamCannotHaveValidSubscription implements ConstraintChecker.
-func (c *ConstraintCheckerService) TeamCannotHaveValidSubscription(ctx context.Context, teamId uuid.UUID) (bool, error) {
-	has, err := c.hasSubscriptionBlockingDeletion(ctx, &stores.StripeSubscriptionListFilter{TeamIDs: []uuid.UUID{teamId}})
-	if err != nil {
-		return false, err
-	}
-	if has {
-		return false, apierrors.BadRequest("Cannot perform this action on a team whose plan hasn't ended yet")
-	}
-	return true, nil
-}
-
 // CannotHaveValidUserSubscription implements ConstraintChecker.
 func (c *ConstraintCheckerService) CannotHaveValidUserSubscription(ctx context.Context, userId uuid.UUID) (bool, error) {
 	has, err := c.hasSubscriptionBlockingDeletion(ctx, &stores.StripeSubscriptionListFilter{UserIDs: []uuid.UUID{userId}})
@@ -82,7 +69,7 @@ func (c *ConstraintCheckerService) CannotHaveValidUserSubscription(ctx context.C
 }
 
 // hasSubscriptionBlockingDeletion includes subscriptions without access, because Stripe
-// could bill them after the team or user is gone.
+// could bill them after the user is gone.
 func (c *ConstraintCheckerService) hasSubscriptionBlockingDeletion(ctx context.Context, filter *stores.StripeSubscriptionListFilter) (bool, error) {
 	filter.Status = models.StripeSubscriptionBlocksDeletionStatuses
 	count, err := c.adapter.Subscription().CountSubscriptions(ctx, filter)
