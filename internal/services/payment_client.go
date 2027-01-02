@@ -17,7 +17,6 @@ import (
 	"github.com/stripe/stripe-go/v87/form"
 	"github.com/stripe/stripe-go/v87/price"
 	"github.com/stripe/stripe-go/v87/product"
-	"github.com/stripe/stripe-go/v87/subscription"
 	"github.com/tkahng/playground/internal/conf"
 	"github.com/tkahng/playground/internal/models"
 )
@@ -135,11 +134,9 @@ func (c *StripeClient) FindPriceByStripeId(stripeId string) (*stripe.Price, erro
 	return price.Get(stripeId, nil)
 }
 
-// find stripe subscription by stripe id
-func (c *StripeClient) FindSubscriptionByStripeId(stripeId string) (*stripe.Subscription, error) {
-	params := &stripe.SubscriptionParams{}
-	params.AddExpand("default_payment_method")
-	return subscription.Get(stripeId, params)
+// FindSubscriptionByStripeId is called inside a database transaction.
+func (c *StripeClient) FindSubscriptionByStripeId(ctx context.Context, stripeId string) (*stripe.Subscription, error) {
+	return c.txClient.V1Subscriptions.Retrieve(ctx, stripeId, nil)
 }
 
 // find stripe subscription by stripe id

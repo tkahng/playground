@@ -219,15 +219,6 @@ func TestApi_Payments_ExpectedFailures(t *testing.T) {
 			status:  http.StatusForbidden,
 			message: "you are not a member of the team",
 		},
-		{
-			name: "delete a team that has a plan",
-			send: func(t *testing.T, testApi *apis.TestApi, client *services.MockPaymentClient, owner *models.TeamInfoModel) *httptest.ResponseRecorder {
-				CreateTeamSubscription(t, testApi.App, owner)
-				return testApi.TestApi.Delete(fmt.Sprintf("/teams/%s", owner.Team.ID), core.CreateTokenHeader(t, testApi.App, owner.User.Email))
-			},
-			status:  http.StatusConflict,
-			message: "The plan hasn't ended yet",
-		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -30,7 +30,7 @@ type JobService interface {
 	EnqueueProjectStatusChangedJob(ctx context.Context, job *workers.ProjectStatusChangedJobArgs) error
 	EnqueueTaskCommentCreatedJob(ctx context.Context, job *workers.TaskCommentCreatedJobArgs) error
 	EnqueueTaskCommentMentionJob(ctx context.Context, job *workers.TaskCommentMentionJobArgs) error
-	RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerService, deletedCustomers workers.CustomerDeletedService)
+	RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerService, deletedCustomers workers.CustomerDeletedService, plans workers.PlanSyncService)
 }
 
 type DbJobService struct {
@@ -202,7 +202,7 @@ func (d *DbJobService) EnqueueTaskCommentMentionJob(ctx context.Context, job *wo
 }
 
 // RegisterWorkers implements JobService.
-func (d *DbJobService) RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerService, deletedCustomers workers.CustomerDeletedService) {
+func (d *DbJobService) RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerService, deletedCustomers workers.CustomerDeletedService, plans workers.PlanSyncService) {
 	jobs.RegisterWorker(d.manager, workers.NewOtpEmailWorker(mail))
 	jobs.RegisterWorker(d.manager, workers.NewTeamInvitationWorker(mail))
 	jobs.RegisterWorker(d.manager, workers.NewRpsGameInvitationWorker(mail))
@@ -222,6 +222,7 @@ func (d *DbJobService) RegisterWorkers(mail OtpMailService, notification Notifie
 	jobs.RegisterWorker(d.manager, workers.NewCustomerWorker(customers))
 	jobs.RegisterWorker(d.manager, workers.NewCustomerDeletedWorker(deletedCustomers))
 	jobs.RegisterWorker(d.manager, workers.NewOldJobsWorker(d.manager, d.manager))
+	jobs.RegisterWorker(d.manager, workers.NewPlanSyncWorker(plans, d.manager))
 }
 
 // EnqueueOtpMailJob implements JobService.
@@ -243,7 +244,7 @@ type JobServiceDecorator struct {
 	Delegate                                  JobService
 	EnqueueOtpMailJobFunc                     func(ctx context.Context, job *workers.OtpEmailJobArgs) error
 	EnqueueTeamInvitationFunc                 func(ctx context.Context, job *workers.TeamInvitationJobArgs) error
-	RegisterWorkersFunc                       func(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerService, deletedCustomers workers.CustomerDeletedService)
+	RegisterWorkersFunc                       func(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerService, deletedCustomers workers.CustomerDeletedService, plans workers.PlanSyncService)
 	EnqueueTeamMemberAddedJobFunc             func(ctx context.Context, job *workers.NewMemberNotificationJobArgs) error
 	WithTxFunc                                func(db database.Dbx) JobService
 	EnqueueAssignedToTaskJobFunc               func(ctx context.Context, job *workers.AssignedToTaskJobArgs) error
@@ -324,11 +325,11 @@ func (j *JobServiceDecorator) EnqueueTeamInvitationJob(ctx context.Context, args
 }
 
 // RegisterWorkers implements JobService.
-func (j *JobServiceDecorator) RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerService, deletedCustomers workers.CustomerDeletedService) {
+func (j *JobServiceDecorator) RegisterWorkers(mail OtpMailService, notification Notifier, rpsGame workers.RpsGameExpiryServiceInterface, adapter stores.StorageAdapterInterface, playerNotifier workers.RpsExpiryWarningSender, teamSeats workers.TeamSeatsService, customers workers.CustomerService, deletedCustomers workers.CustomerDeletedService, plans workers.PlanSyncService) {
 	if j.RegisterWorkersFunc != nil {
-		j.RegisterWorkersFunc(mail, notification, rpsGame, adapter, playerNotifier, teamSeats, customers, deletedCustomers)
+		j.RegisterWorkersFunc(mail, notification, rpsGame, adapter, playerNotifier, teamSeats, customers, deletedCustomers, plans)
 	}
-	j.Delegate.RegisterWorkers(mail, notification, rpsGame, adapter, playerNotifier, teamSeats, customers, deletedCustomers)
+	j.Delegate.RegisterWorkers(mail, notification, rpsGame, adapter, playerNotifier, teamSeats, customers, deletedCustomers, plans)
 }
 
 // EnqueueOtpMailJob implements JobService.
