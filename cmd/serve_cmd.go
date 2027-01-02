@@ -81,10 +81,7 @@ func Run2() error {
 		port = 8080
 	}
 
-	httpServer := &http.Server{
-		Addr:    fmt.Sprintf("0.0.0.0:%d", port),
-		Handler: appApi.Router(),
-	}
+	httpServer := newServer(fmt.Sprintf("0.0.0.0:%d", port), appApi.Router(), requestLimit)
 	serverShutdownErr := make(chan error, 1)
 
 	go func() {
@@ -114,6 +111,25 @@ func Run2() error {
 	}
 
 	return nil
+}
+
+// requestLimit is how long a request may take, from its headers to the end of the response. It is
+// long enough for AI answers. Uploads have their own limit, and notification streams stay open:
+// each message they send gets a new one.
+const requestLimit = 2 * time.Minute
+
+// newServer creates the HTTP server, which cuts off clients that are too slow.
+func newServer(addr string, handler http.Handler, limit time.Duration) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       limit,
+		WriteTimeout:      limit,
+		// Longer than the 90 seconds that proxies usually keep an unused connection, so that they
+		// don't send a request on one that is just being closed.
+		IdleTimeout: 2 * time.Minute,
+	}
 }
 
 // shutdownWait is how long open requests get to finish. Docker kills the app 10 seconds after
