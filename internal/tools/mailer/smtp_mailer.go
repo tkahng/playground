@@ -30,15 +30,22 @@ func (s *SmtpMailer) Send(message *Message) error {
 var _ Mailer = (*SmtpMailer)(nil)
 
 func NewSmtpMailer(cfg conf.SmtpConfig) *SmtpMailer {
+	// The connection is always encrypted, because emails contain sign-in links and codes.
+	// Port 465 expects encryption from the start. Other ports switch to it with STARTTLS.
+	encryption := mail.WithTLSPolicy(mail.TLSMandatory)
+	if cfg.Port == mail.DefaultPortSSL {
+		encryption = mail.WithSSL()
+	}
 	client, err := mail.NewClient(
 		cfg.Host,
-		mail.WithTLSPortPolicy(mail.TLSMandatory),
+		mail.WithPort(cfg.Port),
+		encryption,
 		mail.WithSMTPAuth(mail.SMTPAuthAutoDiscover),
 		mail.WithUsername(cfg.Username),
 		mail.WithPassword(cfg.EmailPass),
 	)
 	if err != nil {
-		panic(fmt.Errorf("failed to create smtp client: %w", err))
+		panic(fmt.Errorf("failed to create smtp client, check SMTP_HOST and SMTP_PORT: %w", err))
 	}
 
 	return &SmtpMailer{cfg: cfg, client: client}

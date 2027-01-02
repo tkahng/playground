@@ -432,7 +432,7 @@ func NewApp(config *conf.EnvConfig) *BaseApp {
 
 	payment := services.NewPaymentClient(config.StripeConfig)
 
-	mailer := mailer.NewSmtpMailer(config.SmtpConfig)
+	mailer := mailer.NewMailer(config.SmtpConfig)
 
 	logger := logger.GetDefaultLogger()
 

@@ -47,30 +47,63 @@ func TestAppConfigGetter_OptionalSettings(t *testing.T) {
 	assert.True(t, conf.AppConfigGetter().AiEnabled())
 }
 
+// A server that was set up before SMTP_ENABLED and SMTP_PORT had an effect may have neither, or have
+// them empty. It must keep sending email, on the port it always used. Only "false" turns email off.
+func TestAppConfigGetter_Smtp(t *testing.T) {
+	setRequiredSettings(t)
+
+	t.Run("not set", func(t *testing.T) {
+		unsetenv(t, "SMTP_ENABLED")
+		unsetenv(t, "SMTP_PORT")
+		config := conf.AppConfigGetter()
+		assert.True(t, config.SmtpEnabled)
+		assert.Equal(t, 587, config.SmtpConfig.Port)
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		t.Setenv("SMTP_ENABLED", "")
+		t.Setenv("SMTP_PORT", "")
+		config := conf.AppConfigGetter()
+		assert.True(t, config.SmtpEnabled)
+		assert.Equal(t, 587, config.SmtpConfig.Port)
+	})
+
+	t.Run("set", func(t *testing.T) {
+		t.Setenv("SMTP_ENABLED", "false")
+		t.Setenv("SMTP_PORT", "2525")
+		config := conf.AppConfigGetter()
+		assert.False(t, config.SmtpEnabled)
+		assert.Equal(t, 2525, config.SmtpConfig.Port)
+	})
+}
+
 func TestEnvConfig_FeaturesOff(t *testing.T) {
 	t.Parallel()
 	github := conf.GithubConfig{GithubClientId: "id", GithubClientSecret: "secret"}
 	google := conf.GoogleConfig{GoogleClientId: "id", GoogleClientSecret: "secret"}
 	ai := conf.AiConfig{GoogleGeminiApiKey: "key"}
+	//nolint:exhaustruct
+	smtp := conf.SmtpConfig{SmtpEnabled: true}
 	tests := []struct {
 		name   string
 		github conf.GithubConfig
 		google conf.GoogleConfig
 		ai     conf.AiConfig
+		smtp   conf.SmtpConfig
 		want   []string
 	}{
-		{name: "nothing set", want: []string{"AI", "GitHub sign-in", "Google sign-in"}},
-		{name: "everything set", github: github, google: google, ai: ai},
-		{name: "only IDs", github: conf.GithubConfig{GithubClientId: "id"}, google: conf.GoogleConfig{GoogleClientId: "id"}, ai: ai,
+		{name: "nothing set", want: []string{"AI", "GitHub sign-in", "Google sign-in", "email"}},
+		{name: "everything set", github: github, google: google, ai: ai, smtp: smtp},
+		{name: "only IDs", github: conf.GithubConfig{GithubClientId: "id"}, google: conf.GoogleConfig{GoogleClientId: "id"}, ai: ai, smtp: smtp,
 			want: []string{"GitHub sign-in", "Google sign-in"}},
-		{name: "only secrets", github: conf.GithubConfig{GithubClientSecret: "secret"}, google: conf.GoogleConfig{GoogleClientSecret: "secret"}, ai: ai,
+		{name: "only secrets", github: conf.GithubConfig{GithubClientSecret: "secret"}, google: conf.GoogleConfig{GoogleClientSecret: "secret"}, ai: ai, smtp: smtp,
 			want: []string{"GitHub sign-in", "Google sign-in"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			//nolint:exhaustruct
-			config := conf.EnvConfig{OAuth2Config: conf.OAuth2Config{GithubConfig: tt.github, GoogleConfig: tt.google}, AiConfig: tt.ai}
+			config := conf.EnvConfig{OAuth2Config: conf.OAuth2Config{GithubConfig: tt.github, GoogleConfig: tt.google}, AiConfig: tt.ai, SmtpConfig: tt.smtp}
 			assert.Equal(t, tt.want, config.FeaturesOff())
 		})
 	}

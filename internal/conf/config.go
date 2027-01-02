@@ -51,11 +51,11 @@ func (c *DBConfig) GetDatabaseURL() string {
 
 type SmtpConfig struct {
 	Host      string `env:"SMTP_HOST" envDefault:""`
-	Port      string `env:"SMTP_PORT" envDefault:""`
+	Port      int    `env:"SMTP_PORT" envDefault:"587"`
 	Username  string `env:"SMTP_USERNAME" envDefault:""`
 	EmailPass string `env:"SMTP_PASSWORD" envDefault:""`
-	TLS       bool   `env:"SMTP_TLS" envDefault:"false"`
-	Enabled   bool   `env:"SMTP_ENABLED" envDefault:"false"`
+	// SmtpEnabled is false when emails go to the log, with their sign-in links and codes, and not to people.
+	SmtpEnabled bool `env:"SMTP_ENABLED" envDefault:"true"`
 }
 type GithubConfig struct {
 	GithubClientId     string `env:"GITHUB_CLIENT_ID" envDefault:""`
@@ -178,7 +178,7 @@ type EnvConfig struct {
 	EncryptionConfig
 }
 
-// FeaturesOff names the optional features whose settings are missing or incomplete.
+// FeaturesOff names the optional features that are turned off, or whose settings are missing or incomplete.
 func (c *EnvConfig) FeaturesOff() []string {
 	var off []string
 	if !c.AiEnabled() {
@@ -189,6 +189,9 @@ func (c *EnvConfig) FeaturesOff() []string {
 	}
 	if !c.GoogleEnabled() {
 		off = append(off, "Google sign-in")
+	}
+	if !c.SmtpEnabled {
+		off = append(off, "email")
 	}
 	return off
 }
