@@ -376,20 +376,28 @@ func (s *DbLedgerService) CountTransfers(ctx context.Context, filter *stores.Led
 	return s.ledger().CountTransfers(ctx, filter)
 }
 
+// stripeSessionReferenceID derives a stable UUID, because Stripe session IDs are not UUIDs.
+func stripeSessionReferenceID(stripeSessionID string) uuid.UUID {
+	if id, err := uuid.Parse(stripeSessionID); err == nil {
+		return id
+	}
+	return uuid.NewSHA1(uuid.NameSpaceURL, []byte(stripeSessionID))
+}
+
+// pointsPurchaseFilter finds the transfer that credited a Stripe checkout session.
+func pointsPurchaseFilter(stripeSessionID string) *stores.LedgerTransferFilter {
+	return &stores.LedgerTransferFilter{
+		ReferenceTypes: []string{models.ReferenceTypeStripeCheckout},
+		ReferenceIds:   []uuid.UUID{stripeSessionReferenceID(stripeSessionID)},
+		TransferCodes:  []string{models.TransferCodePurchase},
+	}
+}
+
 // CreditPointsPurchase credits a user's wallet for a paid Stripe checkout session.
 func (s *DbLedgerService) CreditPointsPurchase(ctx context.Context, input PointsPurchaseInput) error {
 	refType := models.ReferenceTypeStripeCheckout
-	sessionID, err := uuid.Parse(input.StripeSessionID)
-	if err != nil {
-		// Stripe session IDs are not UUIDs, so derive a stable one for idempotency.
-		sessionID = uuid.NewSHA1(uuid.NameSpaceURL, []byte(input.StripeSessionID))
-	}
-
-	existing, err := s.ledger().FindTransfer(ctx, &stores.LedgerTransferFilter{
-		ReferenceTypes: []string{refType},
-		ReferenceIds:   []uuid.UUID{sessionID},
-		TransferCodes:  []string{models.TransferCodePurchase},
-	})
+	sessionID := stripeSessionReferenceID(input.StripeSessionID)
+	existing, err := s.ledger().FindTransfer(ctx, pointsPurchaseFilter(input.StripeSessionID))
 	if err != nil {
 		return fmt.Errorf("idempotency check: %w", err)
 	}
