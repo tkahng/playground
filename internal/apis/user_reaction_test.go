@@ -15,6 +15,7 @@ import (
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/test"
 	"github.com/tkahng/playground/internal/testdb"
+	"github.com/tkahng/playground/internal/tools/geocoder"
 	"github.com/tkahng/playground/internal/tools/sse"
 	"github.com/tkahng/playground/internal/tools/types"
 	"github.com/tkahng/playground/internal/userreaction"
@@ -65,6 +66,75 @@ func TestUserReactionStream_SendsOnlyWhatThePageShows(t *testing.T) {
 		assertPublicHello(t, hello, event.Stats.LastCreated)
 		assertNoVisitorDetails(t, string(message))
 	})
+}
+
+// A visitor who shares their position is counted for the country they are in, also when it is small
+// and has no provinces.
+func TestCreateUserReaction_SavesTheCountryOfThePosition(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+
+		// Singapore, without a province, and the nearest city in Malaysia.
+		require.NoError(t, stores.NewGisStore(db).CreateManyPopulatedPlaces(ctx, []*models.PopulatedPlace{
+			{Name: "Singapore", IsoA2: "SG", Geom: geocoder.PointFromLonLat(103.8538748, 1.2949793)},
+			{Name: "Johor Bahru", IsoA2: "MY", Adm1name: "Johor", Geom: geocoder.PointFromLonLat(103.7280944, 1.4819705)},
+		}))
+
+		// Say hello from Singapore's airport.
+		w := testApi.TestApi.Post("/user-reactions", helloFrom(1.3644, 103.9915))
+		require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+
+		hello, err := stores.NewDbUserReactionStore(db).GetLastReaction(ctx)
+		require.NoError(t, err)
+		require.NotNil(t, hello)
+		assert.Equal(t, "SG", *hello.Country)
+		assert.Equal(t, "Singapore", *hello.City)
+	})
+}
+
+// A position that doesn't exist on Earth is refused, and the answer names the wrong field.
+// Otherwise it would be counted for whichever place happens to be nearest.
+func TestCreateUserReaction_RefusesImpossibleCoordinates(t *testing.T) {
+	t.Parallel()
+	test.SkipIfShort(t)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		testApi := apis.SetupApi(t, ctx, db)
+
+		// With a place in the table, any position that gets through is saved.
+		require.NoError(t, stores.NewGisStore(db).CreateManyPopulatedPlaces(ctx, []*models.PopulatedPlace{
+			{Name: "Singapore", IsoA2: "SG", Geom: geocoder.PointFromLonLat(103.8538748, 1.2949793)},
+		}))
+
+		// Each case is just outside one of the four limits.
+		for _, tt := range []struct {
+			latitude, longitude float64
+			wrongField          string
+		}{
+			{90.1, 0, "body.coordinates.latitude"},
+			{-90.1, 0, "body.coordinates.latitude"},
+			{0, 180.1, "body.coordinates.longitude"},
+			{0, -180.1, "body.coordinates.longitude"},
+		} {
+			w := testApi.TestApi.Post("/user-reactions", helloFrom(tt.latitude, tt.longitude))
+			assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+			assert.Contains(t, w.Body.String(), tt.wrongField)
+		}
+
+		// None of them was saved.
+		count, err := stores.NewDbUserReactionStore(db).CountUserReactions(ctx, nil)
+		require.NoError(t, err)
+		assert.Zero(t, count)
+	})
+}
+
+// helloFrom is the body the page sends when the visitor shares their position.
+func helloFrom(latitude, longitude float64) map[string]any {
+	return map[string]any{
+		"type":        "hello",
+		"coordinates": map[string]any{"latitude": latitude, "longitude": longitude},
+	}
 }
 
 const (
