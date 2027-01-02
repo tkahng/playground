@@ -41,7 +41,7 @@ func TestNotifyMembersOfNewMember_RemovedMember(t *testing.T) {
 		_, err = adapter.TeamMember().UpdateTeamMember(ctx, joined)
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyMembersOfNewMember(ctx, joined.ID))
 
 		count, err := adapter.Notification().CountNotification(ctx, &stores.NotificationFilter{
@@ -59,7 +59,7 @@ func TestNotifyMembersOfNewMember_NotifiesWholeTeam(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter := stores.NewStorageAdapter(db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// A team with only its owner.
 		ownerUser, err := adapter.User().CreateUser(ctx, &models.User{Email: "large-team-owner@example.com"})
@@ -110,7 +110,7 @@ func TestTaskNotifications_DeletedTaskOrProjectSendsNothing(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// Deleting the project deletes its task too.
 		require.NoError(t, adapter.Task().DeleteTaskProject(ctx, task.ProjectID))
@@ -141,7 +141,7 @@ func TestTaskNotifications_DatabaseErrorFailsTheJob(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// After a statement fails, Postgres refuses every query until the transaction ends.
 		_, err := db.Exec(ctx, "select 1/0")
@@ -162,7 +162,7 @@ func TestNotifyAssignedToTask_AssignerHasLeft(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// Leaving keeps the member's row, but without its user, so their email is unknown.
 		assigner.Active = false
@@ -185,7 +185,7 @@ func TestNotifyTaskCompleted_ReopenedTaskSendsNothing(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		saveTask := func(status models.TaskStatus) {
 			task.Status = status
 			task.WorkflowStatusID = nil // the first column of the status
@@ -211,7 +211,7 @@ func TestNotifyTaskCompleted_CompletedColumnOfAnotherStatus(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// The task is in a column that is completed, although its status is not "done".
 		project, err := adapter.Task().FindTaskProjectByID(ctx, task.ProjectID)
@@ -251,7 +251,7 @@ func TestTaskNotifications_LaterDatabaseErrorFailsTheJob(t *testing.T) {
 			t.Parallel()
 			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-				notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+				notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 				_, err := db.Exec(ctx, "alter table "+tt.table+" rename to unavailable")
 				require.NoError(t, err)

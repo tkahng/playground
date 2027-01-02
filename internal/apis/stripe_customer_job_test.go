@@ -27,14 +27,18 @@ import (
 	"github.com/tkahng/playground/internal/tools/types"
 )
 
-// stripeIsDown makes every new Stripe customer fail until the returned function is called.
+// stripeIsDown makes creating and updating a Stripe customer fail until the returned function is
+// called.
 func stripeIsDown(t *testing.T, app *core.BaseApp) (restore func()) {
 	t.Helper()
 	client := core.ExtractTestPaymentClient(t, app)
 	client.CreateCustomerFunc = func(string, *string, *map[string]string) (*stripe.Customer, error) {
 		return nil, errors.New("stripe is down")
 	}
-	return func() { client.CreateCustomerFunc = nil }
+	client.UpdateCustomerFunc = func(string, *stripe.CustomerUpdateParams) (*stripe.Customer, error) {
+		return nil, errors.New("stripe is down")
+	}
+	return func() { client.CreateCustomerFunc, client.UpdateCustomerFunc = nil, nil }
 }
 
 // runJobs runs every waiting job once, also those that wait for their next attempt.
@@ -141,7 +145,8 @@ func TestApi_VerifiedUserGetsCustomerFromJob(t *testing.T) {
 	}
 }
 
-// A user who was verified before doesn't need another customer when an admin saves them.
+// Stripe is only told about a new email or name. A user who was verified before needs no job when
+// an admin saves them with the same ones.
 func TestApi_SavingVerifiedUserQueuesNoCustomer(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
@@ -151,7 +156,8 @@ func TestApi_SavingVerifiedUserQueuesNoCustomer(t *testing.T) {
 
 		resp := api.TestApi.Put("/admin/users/"+user.User.ID.String(), core.CreateTokenHeader(t, api.App, admin.User.Email), &apis.UserMutationInput{
 			Email:           user.User.Email,
-			Name:            types.Pointer("New name"),
+			Name:            user.User.Name,
+			Image:           types.Pointer("https://example.com/new.png"),
 			EmailVerifiedAt: types.Pointer(time.Now()),
 		})
 

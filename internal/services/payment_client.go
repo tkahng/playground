@@ -71,7 +71,7 @@ func NewPaymentClient(bld conf.StripeConfig) *StripeClient {
 }
 
 func (c *StripeClient) UpdateCustomer(ctx context.Context, customerId string, params *stripe.CustomerUpdateParams) (*stripe.Customer, error) {
-	return c.client.V1Customers.Update(ctx, customerId, params)
+	return c.txClient.V1Customers.Update(ctx, customerId, params)
 }
 
 func (c *StripeClient) Config() *conf.StripeConfig {

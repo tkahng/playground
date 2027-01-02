@@ -102,6 +102,14 @@ func (t *TeamMemberStoreDecorator) FindActiveTeamMemberIDs(ctx context.Context, 
 	return t.Delegate.FindActiveTeamMemberIDs(ctx, teamID)
 }
 
+// FindBillingOwnerTeamIDs implements DbTeamMemberStoreInterface.
+func (t *TeamMemberStoreDecorator) FindBillingOwnerTeamIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	if t.Delegate == nil {
+		return nil, ErrDelegateNil
+	}
+	return t.Delegate.FindBillingOwnerTeamIDs(ctx, userID)
+}
+
 func (t *TeamMemberStoreDecorator) Cleanup() {
 	t.CountOwnerTeamMembersFunc = nil
 	t.CountTeamMembersFunc = nil

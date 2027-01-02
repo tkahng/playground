@@ -66,7 +66,7 @@ func TestRateLimit_MemberSuppressedAfterThreshold(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// Send exactly at the rate limit (5). All should succeed.
 		for i := range 5 {
@@ -115,7 +115,7 @@ func TestRateLimit_DifferentTypeNotSuppressed(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// Saturate assigned_to_task rate limit.
 		for range 5 {

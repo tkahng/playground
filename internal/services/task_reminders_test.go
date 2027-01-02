@@ -36,7 +36,7 @@ func TestTaskNotificationScheduler_RemindsOncePerDueDate(t *testing.T) {
 
 		// The check queues jobs, and the workers send the notifications.
 		manager := jobs.NewDbJobManager(db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		jobs.RegisterWorker(manager, services.NewTaskDueTodayWorker(notifier))
 		jobs.RegisterWorker(manager, services.NewTaskOverdueWorker(notifier))
 		scheduler := services.NewTaskNotificationScheduler(adapter.Task(), services.NewJobService(manager))
@@ -90,7 +90,7 @@ func TestNotifyTaskOverdue_TellsOnlyNewPeople(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, reporter, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// Only the reporter is involved when the task becomes overdue.
 		dueDate := time.Now().Add(-48 * time.Hour)
@@ -118,7 +118,7 @@ func TestNotifyTaskOverdue_TriesAgainWhenNothingWasSent(t *testing.T) {
 	// transaction would be rolled back with it and go unnoticed.
 	testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 		adapter, _, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		dueDate := time.Now().Add(-48 * time.Hour)
 		task.EndAt = &dueDate
 		task.AssigneeID = &assignee.ID

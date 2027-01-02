@@ -12,6 +12,7 @@ import (
 	"github.com/tkahng/playground/internal/tools/mapper"
 	"github.com/tkahng/playground/internal/tools/slug"
 	"github.com/tkahng/playground/internal/tools/types"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 type TeamService interface {
@@ -20,6 +21,7 @@ type TeamService interface {
 	FindTeamInfo(ctx context.Context, teamId, userId uuid.UUID) (*models.TeamInfoModel, error)
 	FindTeamInfoBySlug(ctx context.Context, slug string, userId uuid.UUID) (*models.TeamInfoModel, error)
 	CreateTeamWithOwner(ctx context.Context, name string, userId uuid.UUID) (*models.TeamInfoModel, error)
+	// UpdateTeam renames the team. A job sends the new name to Stripe.
 	UpdateTeam(ctx context.Context, teamId uuid.UUID, name string) (*models.Team, error)
 	FindTeamMembersByUserID(ctx context.Context, userId uuid.UUID, paginate *stores.TeamMemberListInput) ([]*models.TeamMember, error)
 	// EnsureMemberIsNotBillingOwner returns an error if the member is the team's billing
@@ -34,7 +36,8 @@ type TeamService interface {
 }
 
 type TeamServiceImpl struct {
-	adapter stores.StorageAdapterInterface
+	adapter    stores.StorageAdapterInterface
+	jobService JobService
 }
 
 // ProcessSlug implements [TeamService].
@@ -127,9 +130,10 @@ func (t *TeamServiceImpl) FindTeamMembersByUserID(ctx context.Context, userId uu
 	return members, nil
 }
 
-func NewTeamService(adapter stores.StorageAdapterInterface) TeamService {
+func NewTeamService(adapter stores.StorageAdapterInterface, jobService JobService) TeamService {
 	return &TeamServiceImpl{
-		adapter: adapter,
+		adapter:    adapter,
+		jobService: jobService,
 	}
 }
 
@@ -172,14 +176,27 @@ func (t *TeamServiceImpl) ensureNotBillingOwner(ctx context.Context, filter *sto
 
 // UpdateTeam implements TeamService.
 func (t *TeamServiceImpl) UpdateTeam(ctx context.Context, teamId uuid.UUID, name string) (*models.Team, error) {
-	// team, err := t.teamStore.UpdateTeam(ctx, teamId, name)
-	team, err := t.adapter.TeamGroup().UpdateTeam(ctx, teamId, name)
-
+	var team *models.Team
+	err := t.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// Lock the team, so that a second rename at the same time compares with the first one.
+		current, err := t.adapter.TeamGroup().FindTeamByIDForUpdate(txCtx, teamId)
+		if err != nil {
+			return err
+		}
+		if current == nil {
+			return apierrors.NotFound("team not found")
+		}
+		team, err = t.adapter.TeamGroup().UpdateTeam(txCtx, teamId, name)
+		if err != nil {
+			return err
+		}
+		if current.Name == name {
+			return nil
+		}
+		return t.jobService.EnqueueCustomerJob(txCtx, &workers.CustomerJobArgs{TeamID: &teamId})
+	})
 	if err != nil {
 		return nil, err
-	}
-	if team == nil {
-		return nil, errors.New("team not found")
 	}
 	return team, nil
 }

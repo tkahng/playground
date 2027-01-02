@@ -19,7 +19,8 @@ func (r RequiredPasswordField) String() string {
 type SignupInput struct {
 	Email    string                `json:"email" form:"email" format:"email" example:"tkahng+01@gmail.com"`
 	Password RequiredPasswordField `json:"password" form:"password" minLength:"8" maxLength:"100" example:"Password123!"`
-	Name     *string               `json:"name"`
+	// Stripe accepts names of at most 256 characters for a customer.
+	Name *string `json:"name" maxLength:"256"`
 }
 
 func (a *Api) bindSingup(api huma.API) {

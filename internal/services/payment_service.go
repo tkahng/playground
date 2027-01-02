@@ -48,11 +48,12 @@ type PaymentService interface {
 	// FindOrCreateTeamCustomer returns the customer that pays for the team's plan. A new one
 	// gets the email of the billing owner.
 	FindOrCreateTeamCustomer(ctx context.Context, team *models.Team) (*models.StripeCustomer, error)
-	// EnsureUserCustomer creates the customer of a verified user if it is missing. It does
-	// nothing if the user was deleted or is no longer verified.
+	// EnsureUserCustomer creates the customer of a verified user if it is missing, and gives an
+	// existing one the user's current email and name. It does nothing if the user was deleted.
 	EnsureUserCustomer(ctx context.Context, userID uuid.UUID) error
-	// EnsureTeamCustomer creates the customer of a team if it is missing. It does nothing if
-	// the team was deleted.
+	// EnsureTeamCustomer creates the customer of a team if it is missing, and gives it the
+	// current email of the billing owner and name of the team. It does nothing if the team was
+	// deleted.
 	EnsureTeamCustomer(ctx context.Context, teamID uuid.UUID) error
 
 	FindCustomerByUserId(ctx context.Context, userId uuid.UUID) (*models.StripeCustomer, error)
@@ -79,6 +80,8 @@ type PaymentService interface {
 
 	VerifyAndUpdateTeamSubscriptionQuantity(ctx context.Context, teamId uuid.UUID) error
 
+	// RefreshCustomerBillingAccess gives the team's customer the current email of the billing
+	// owner and name of the team. It does nothing if the team has no customer yet.
 	RefreshCustomerBillingAccess(ctx context.Context, teamId uuid.UUID) error
 }
 
@@ -112,32 +115,53 @@ type StripeService struct {
 
 // RefreshCustomerBillingAccess implements [PaymentService].
 func (s *StripeService) RefreshCustomerBillingAccess(ctx context.Context, teamId uuid.UUID) error {
-	customer, err := s.adapter.Customer().FindCustomer(ctx, &stores.StripeCustomerFilter{
-		TeamIds: []uuid.UUID{teamId},
+	filter := &stores.StripeCustomerFilter{TeamIds: []uuid.UUID{teamId}}
+	return s.updateCustomer(ctx, filter, func(txCtx context.Context) (string, *string, error) {
+		owner, err := s.findBillingOwner(txCtx, teamId)
+		if err != nil {
+			return "", nil, err
+		}
+		team, err := s.adapter.TeamGroup().FindTeamByID(txCtx, teamId)
+		if err != nil {
+			return "", nil, err
+		}
+		if team == nil {
+			return "", nil, apierrors.NotFound("team not found")
+		}
+		return owner.Email, &team.Name, nil
 	})
-	if err != nil {
+}
+
+// updateCustomer saves the email and name that current returns, and sends them to Stripe. If
+// there is no customer yet, it does nothing: the job that creates it uses the current values.
+func (s *StripeService) updateCustomer(ctx context.Context, filter *stores.StripeCustomerFilter, current func(txCtx context.Context) (email string, name *string, err error)) error {
+	return s.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		// Lock before reading the values. Otherwise older ones could reach Stripe last.
+		customer, err := s.adapter.Customer().FindCustomerForUpdate(txCtx, filter)
+		if err != nil || customer == nil {
+			return err
+		}
+		customer.Email, customer.Name, err = current(txCtx)
+		if err != nil {
+			return err
+		}
+		if _, err := s.adapter.Customer().UpdateCustomer(txCtx, customer); err != nil {
+			return err
+		}
+
+		stripeCtx, cancel := context.WithTimeout(txCtx, stripeCheckTimeout)
+		defer cancel()
+		_, err = s.client.UpdateCustomer(stripeCtx, customer.ID, &stripe.CustomerUpdateParams{
+			Email: &customer.Email,
+			// Stripe removes the name if it is empty, and keeps the old one if it isn't sent.
+			Name: types.Pointer(stripe.StringValue(customer.Name)),
+		})
+		if isMissingInStripe(err) {
+			s.logger.WarnContext(ctx, "customer to update is not in Stripe", slog.String("customer_id", customer.ID))
+			return nil
+		}
 		return err
-	}
-	// The job that creates the customer hasn't run yet. It will use the new owner.
-	if customer == nil {
-		return nil
-	}
-	user, err := s.findBillingOwner(ctx, teamId)
-	if err != nil {
-		return err
-	}
-	customer.Email = user.Email
-	_, err = s.adapter.Customer().UpdateCustomer(ctx, customer)
-	if err != nil {
-		return err
-	}
-	_, err = s.client.UpdateCustomer(ctx, customer.ID, &stripe.CustomerUpdateParams{
-		Email: types.Pointer(user.Email),
 	})
-	if err != nil {
-		return err
-	}
-	return nil
 }
 
 // findBillingOwner returns the user who manages the team's billing. Every team has one.
@@ -340,11 +364,26 @@ func (srv *StripeService) EnsureUserCustomer(ctx context.Context, userID uuid.UU
 	if err != nil {
 		return err
 	}
-	if user == nil || user.EmailVerifiedAt == nil {
+	if user == nil {
 		return nil
 	}
-	_, err = srv.FindOrCreateUserCustomer(ctx, user)
-	return err
+	if user.EmailVerifiedAt != nil {
+		if _, err := srv.FindOrCreateUserCustomer(ctx, user); err != nil {
+			return err
+		}
+	}
+	filter := &stores.StripeCustomerFilter{UserIds: []uuid.UUID{userID}}
+	return srv.updateCustomer(ctx, filter, func(txCtx context.Context) (string, *string, error) {
+		// Read the user again, because they may have changed since.
+		user, err := srv.adapter.User().FindUserByID(txCtx, userID)
+		if err != nil {
+			return "", nil, err
+		}
+		if user == nil {
+			return "", nil, apierrors.NotFound("user not found")
+		}
+		return user.Email, user.Name, nil
+	})
 }
 
 // EnsureTeamCustomer implements PaymentService.
@@ -356,8 +395,10 @@ func (srv *StripeService) EnsureTeamCustomer(ctx context.Context, teamID uuid.UU
 	if team == nil {
 		return nil
 	}
-	_, err = srv.FindOrCreateTeamCustomer(ctx, team)
-	return err
+	if _, err := srv.FindOrCreateTeamCustomer(ctx, team); err != nil {
+		return err
+	}
+	return srv.RefreshCustomerBillingAccess(ctx, teamID)
 }
 
 // FindCustomerByTeamId implements PaymentService.
@@ -549,12 +590,13 @@ func (srv *StripeService) listActiveProducts(ctx context.Context) ([]*models.Str
 }
 
 // isMissingInStripe reports whether Stripe answered that the object does not
-// exist. Auth, rate limit and server errors are not a missing object.
+// exist. Auth, rate limit and server errors are not a missing object. The status is 404 for an
+// unknown ID, and 400 for a change to a deleted customer.
 func isMissingInStripe(err error) bool {
 	var stripeErr *stripe.Error
 	return errors.As(err, &stripeErr) &&
-		stripeErr.HTTPStatusCode == http.StatusNotFound &&
-		stripeErr.Code == stripe.ErrorCodeResourceMissing
+		stripeErr.Code == stripe.ErrorCodeResourceMissing &&
+		(stripeErr.HTTPStatusCode == http.StatusNotFound || stripeErr.Param == "id")
 }
 
 // UpsertProductById implements PaymentService.

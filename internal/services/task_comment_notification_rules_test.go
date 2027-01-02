@@ -33,7 +33,7 @@ func TestTaskCommentNotifications_SkipRemovedMember(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, comment := setupCommentNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// The assignee leaves the team.
 		assignee.Active = false
@@ -54,7 +54,7 @@ func TestTaskCommentNotifications_ShowMentionsAsNames(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, _ := setupCommentNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// The mention's code crosses the 100 character limit, but the name doesn't.
 		text := strings.Repeat("a", 90)
@@ -89,7 +89,7 @@ func TestTaskCommentNotifications_DeletedCommentSendsNothing(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, comment := setupCommentNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 		// Only the comment is deleted.
 		require.NoError(t, adapter.TaskComment().DeleteTaskComment(ctx, comment.ID))
