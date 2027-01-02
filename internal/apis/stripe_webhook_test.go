@@ -347,7 +347,7 @@ func TestStripeWebhook_PointsPurchase_PaymentStatus(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				testApi := setupWebhookTestApi(t, ctx, db)
-				userID := uuid.New()
+				userID := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow()).User.ID
 				cs := pointsCheckoutSession(userID, 500, "")
 				for _, d := range tt.deliveries {
 					cs.PaymentStatus = d.status
@@ -407,7 +407,7 @@ func TestStripeWebhook_PointsPurchase_ConcurrentDeliveries(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 				testApi := setupWebhookTestApi(t, ctx, db)
-				userID := uuid.New()
+				userID := core.CreateUserWithOptions(t, testApi.App, core.UserWithVerifiedNow()).User.ID
 				if tt.walletExists {
 					_, err := testApi.App.Ledger().GetOrCreateUserWallet(ctx, userID)
 					require.NoError(t, err)

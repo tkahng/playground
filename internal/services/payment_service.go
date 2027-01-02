@@ -1019,6 +1019,14 @@ func (srv *StripeService) FulfillPointsCheckout(ctx context.Context, session *st
 	// ledger then sees whether the session was already credited.
 	for range maxFulfillAttempts {
 		err = srv.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+			// The lock keeps the user from being deleted before the points are saved.
+			user, err := srv.adapter.User().FindUserByIDForUpdate(txCtx, userID)
+			if err != nil {
+				return err
+			}
+			if user == nil {
+				return srv.reportPaymentOfDeletedUser(txCtx, session, userID, pointsAmount)
+			}
 			return srv.ledger.CreditPointsPurchase(txCtx, PointsPurchaseInput{
 				UserID:          userID,
 				PointsAmount:    pointsAmount,
@@ -1030,4 +1038,22 @@ func (srv *StripeService) FulfillPointsCheckout(ctx context.Context, session *st
 		}
 	}
 	return err
+}
+
+// reportPaymentOfDeletedUser logs a points payment that nobody can receive, so that a person can
+// refund it. It returns no error, because sending the event again can't help.
+func (srv *StripeService) reportPaymentOfDeletedUser(ctx context.Context, session *stripe.CheckoutSession, userID uuid.UUID, points int64) error {
+	// Stripe can repeat the event of a payment that was credited before the user was deleted.
+	credited, err := srv.ledger.CountTransfers(ctx, pointsPurchaseFilter(session.ID))
+	if err != nil || credited > 0 {
+		return err
+	}
+	var paymentID string
+	if session.PaymentIntent != nil {
+		paymentID = session.PaymentIntent.ID
+	}
+	srv.logger.ErrorContext(ctx, "points were paid for by a user who no longer exists, refund the payment in Stripe",
+		slog.String("session_id", session.ID), slog.String("payment_intent", paymentID),
+		slog.String("user_id", userID.String()), slog.Int64("points", points))
+	return nil
 }
