@@ -81,11 +81,12 @@ func (c *StripeClient) Config() *conf.StripeConfig {
 	return c.config
 }
 
-func (c *StripeClient) CreateCustomer(email string, name *string, metadata *map[string]string) (*stripe.Customer, error) {
+func (c *StripeClient) CreateCustomer(ctx context.Context, email string, name *string, metadata *map[string]string) (*stripe.Customer, error) {
 	params := &stripe.CustomerParams{
 		Name:  name,
 		Email: stripe.String(email),
 	}
+	params.Context = ctx
 	if metadata != nil {
 		params.Metadata = *metadata
 	}

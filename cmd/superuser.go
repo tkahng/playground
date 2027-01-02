@@ -72,10 +72,6 @@ func CreateSuperuser(ctx context.Context, app core.App, args []string) error {
 			if err != nil {
 				return err
 			}
-			_, err = app.Payment().CreateUserCustomer(txCtx, &userInfo.User)
-			if err != nil {
-				return err
-			}
 			return nil
 		})
 		if txErr != nil {

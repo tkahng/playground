@@ -158,16 +158,9 @@ func OAuth2Callback(ctx context.Context, api *Api, input *OAuth2CallbackInput) (
 func OAuth2Signin(ctx context.Context, app core.App, input *auth.OAuth2SigninInput) (*models.UserInfoTokens, error) {
 	var output *models.UserInfoTokens
 	txErr := app.Adapter().RunInTxCtx(ctx, func(txCtx context.Context) error {
-		user, err := app.Auth().OAuth2Signin(txCtx, input)
-		if err != nil {
-			return err
-		}
-		_, err = app.Payment().FindOrCreateUserCustomer(txCtx, &user.User)
-		if err != nil {
-			return err
-		}
-		output = user
-		return nil
+		var err error
+		output, err = app.Auth().OAuth2Signin(txCtx, input)
+		return err
 	})
 	if txErr != nil {
 		return nil, txErr

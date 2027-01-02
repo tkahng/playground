@@ -1,12 +1,15 @@
 import { CenteredSpinner } from "@/components/centered-spinner";
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { settingsSidebarLinks } from "@/components/links";
+import { RouteMap } from "@/components/route-map";
 import { StripeTestCardNotice } from "@/components/stripe-test-card-notice";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useAuthProvider } from "@/hooks/use-auth-provider";
 import { createPointsCheckoutSession, getProductsWithPrices } from "@/lib/api";
 import { rpsGameQueries } from "@/lib/rps-game-queries";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -15,6 +18,7 @@ const CARD_LABELS = ["Starter", "Popular", "Value"];
 export default function PointsSettingsPage() {
   const { user } = useAuthProvider();
   const token = user?.tokens.access_token;
+  const isVerified = !!user?.user.email_verified_at;
 
   const productsQuery = useQuery({
     queryKey: ["points-products"],
@@ -93,6 +97,24 @@ export default function PointsSettingsPage() {
           )}
         </div>
 
+        {!isVerified && (
+          <Alert>
+            <AlertTitle>Your email isn&apos;t verified</AlertTitle>
+            <AlertDescription>
+              <p>
+                To buy points, first{" "}
+                <Link
+                  to={RouteMap.SETTINGS}
+                  className="underline underline-offset-2"
+                >
+                  verify your email
+                </Link>{" "}
+                in your account settings.
+              </p>
+            </AlertDescription>
+          </Alert>
+        )}
+
         <StripeTestCardNotice />
 
         {prices.length === 0 ? (
@@ -142,7 +164,7 @@ export default function PointsSettingsPage() {
                   )}
                   <Button
                     className="w-full mt-2"
-                    disabled={checkoutMutation.isPending}
+                    disabled={!isVerified || checkoutMutation.isPending}
                     onClick={() => {
                       setLoadingPriceId(price.id);
                       checkoutMutation.mutate({ price_id: price.id });

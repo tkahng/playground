@@ -11,6 +11,7 @@ import (
 	"github.com/tkahng/playground/internal/shared"
 	"github.com/tkahng/playground/internal/stores"
 	"github.com/tkahng/playground/internal/token"
+	"github.com/tkahng/playground/internal/workers"
 )
 
 type (
@@ -94,7 +95,7 @@ func (a *AuthServiceImpl) Signup(ctx context.Context, params *SignupInput) (*mod
 		}
 		// if params.Verified is true, skip email verification
 		if params.Verified {
-			return nil
+			return a.job.EnqueueCustomerJob(txCtx, &workers.CustomerJobArgs{UserID: &user.ID})
 		}
 		err = a.SendEmailVerification(txCtx, params.Email)
 		if err != nil {

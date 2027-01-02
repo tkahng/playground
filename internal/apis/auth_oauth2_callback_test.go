@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
-	"github.com/stripe/stripe-go/v87"
 	"github.com/tkahng/playground/internal/apis"
 	"github.com/tkahng/playground/internal/auth"
 	"github.com/tkahng/playground/internal/conf"
@@ -51,6 +50,7 @@ func TestOAuth2Signin_Success(t *testing.T) {
 			if user.EmailVerifiedAt == nil {
 				t.Errorf("AuthServiceImpl.OAuth2Signin() user.EmailVerifiedAt = %v", user.EmailVerifiedAt)
 			}
+			runJobs(t, ctx, app)
 			customer := repository.MustFindOneCtx(t, ctx, repository.StripeCustomer, db, nil)
 			if customer == nil {
 				t.Errorf("AuthServiceImpl.OAuth2Signin() customer = %v", customer)
@@ -150,15 +150,12 @@ func TestOAuth2Signin_Fail_Existing_Provider(t *testing.T) {
 		})
 	})
 }
-func TestOAuth2Signin_Fail_unknown_error_during_customer_creation_rollback_everything(t *testing.T) {
+func TestOAuth2Signin_CustomerJobNotSaved_RollsBackEverything(t *testing.T) {
 	t.Parallel()
-	t.Run("fail: unknown error during customer creation. rollback everything.", func(t *testing.T) {
+	t.Run("fail: the customer job can't be saved. rollback everything.", func(t *testing.T) {
 		testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 			app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
-			paymentClient := core.ExtractTestPaymentClient(t, app)
-			paymentClient.CreateCustomerFunc = func(email string, name *string, metadata *map[string]string) (*stripe.Customer, error) {
-				return nil, errors.New("unknown error")
-			}
+			testdb.FailInserts(t, db, "app.jobs")
 			param := &auth.OAuth2SigninInput{
 				Email:             "test@example.com",
 				EmailVerifiedAt:   types.Pointer(time.Now()),
@@ -172,9 +169,6 @@ func TestOAuth2Signin_Fail_unknown_error_during_customer_creation_rollback_every
 			_, gotErr := apis.OAuth2Signin(ctx, app, param)
 			if gotErr == nil {
 				t.Errorf("Expected error, got nil")
-			}
-			if gotErr.Error() != "unknown error" {
-				t.Errorf("AuthServiceImpl.OAuth2Signin() error = %v", gotErr)
 			}
 			userCount := repository.MustCountAllCtx(t, ctx, repository.User, db, nil)
 			if userCount != 0 {
@@ -217,10 +211,7 @@ func TestOAuth2Signin_Success_Existing_Credential_Unverified(t *testing.T) {
 		if gotErr != nil {
 			t.Errorf("AuthServiceImpl.OAuth2Signin() error = %v", gotErr)
 		}
-		pollErr := app.JobManager().PollOnce(ctx)
-		if pollErr != nil {
-			t.Errorf("AuthServiceImpl.OAuth2Signin() poll error = %v", pollErr)
-		}
+		runJobs(t, ctx, app)
 		user := repository.MustFindOneCtx(t, ctx, repository.User, db, nil)
 		if user == nil {
 			t.Errorf("AuthServiceImpl.OAuth2Signin() user = %v", user)
@@ -247,12 +238,11 @@ func TestOAuth2Signin_Success_Existing_Credential_Unverified(t *testing.T) {
 		}
 	})
 }
-func TestOAuth2Signin_Failed_Existing_Credential_Unverified_unknown_error(t *testing.T) {
+func TestOAuth2Signin_Existing_Credential_Unverified_CustomerJobNotSaved(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		app := core.NewTestBaseApp(conf.ZeroEnvConfig(), db)
 		mailer := core.ExtractTestMailer(t, app)
-		paymentClient := core.ExtractTestPaymentClient(t, app)
 
 		existingUser := core.CreateUserWithOptions(
 			t,
@@ -270,11 +260,9 @@ func TestOAuth2Signin_Failed_Existing_Credential_Unverified_unknown_error(t *tes
 			RedirectTo:        "",
 			Expiry:            time.Now(),
 		}
-		paymentClient.CreateCustomerFunc = func(email string, name *string, metadata *map[string]string) (*stripe.Customer, error) {
-			return nil, errors.New("unknown error")
-		}
+		testdb.FailInserts(t, db, "app.jobs")
 		_, gotErr := apis.OAuth2Signin(ctx, app, param)
-		assert.Equal(t, gotErr.Error(), "unknown error")
+		assert.Error(t, gotErr)
 		pollErr := app.JobManager().PollOnce(ctx)
 		if pollErr != nil {
 			t.Errorf("AuthServiceImpl.OAuth2Signin() poll error = %v", pollErr)

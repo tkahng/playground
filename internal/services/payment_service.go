@@ -44,6 +44,15 @@ type PaymentService interface {
 	// FindOrCreateUserCustomer returns the customer for products sold to a person, such as points.
 	FindOrCreateUserCustomer(ctx context.Context, user *models.User) (*models.StripeCustomer, error)
 	CreateTeamCustomer(ctx context.Context, team *models.Team, user *models.User) (*models.StripeCustomer, error)
+	// FindOrCreateTeamCustomer returns the customer that pays for the team's plan. A new one
+	// gets the email of the billing owner.
+	FindOrCreateTeamCustomer(ctx context.Context, team *models.Team) (*models.StripeCustomer, error)
+	// EnsureUserCustomer creates the customer of a verified user if it is missing. It does
+	// nothing if the user was deleted or is no longer verified.
+	EnsureUserCustomer(ctx context.Context, userID uuid.UUID) error
+	// EnsureTeamCustomer creates the customer of a team if it is missing. It does nothing if
+	// the team was deleted.
+	EnsureTeamCustomer(ctx context.Context, teamID uuid.UUID) error
 
 	FindCustomerByUserId(ctx context.Context, userId uuid.UUID) (*models.StripeCustomer, error)
 	FindCustomerByTeamId(ctx context.Context, teamId uuid.UUID) (*models.StripeCustomer, error)
@@ -78,7 +87,7 @@ type PaymentClient interface {
 	// CreatePointsCheckoutSession creates a one-time payment checkout session for purchasing points.
 	// userID and pointsAmount are stored as session metadata for fulfillment in the webhook.
 	CreatePointsCheckoutSession(ctx context.Context, customerID, userID string, pointsAmount int64, priceID string) (*stripe.CheckoutSession, error)
-	CreateCustomer(email string, name *string, metadata *map[string]string) (*stripe.Customer, error)
+	CreateCustomer(ctx context.Context, email string, name *string, metadata *map[string]string) (*stripe.Customer, error)
 	CreatePortalConfiguration(input ...*stripe.BillingPortalConfigurationFeaturesSubscriptionUpdateProductParams) (string, error)
 	FindAllPrices() ([]*stripe.Price, error)
 	FindAllProducts() ([]*stripe.Product, error)
@@ -107,38 +116,13 @@ func (s *StripeService) RefreshCustomerBillingAccess(ctx context.Context, teamId
 	if err != nil {
 		return err
 	}
+	// The job that creates the customer hasn't run yet. It will use the new owner.
 	if customer == nil {
-		return apierrors.NotFound("customer not found")
+		return nil
 	}
-	billingTeamOwner, err := s.adapter.TeamMember().FindTeamMember(ctx, &stores.TeamMemberFilter{
-		TeamIds: []uuid.UUID{teamId},
-		Active: types.OptionalParam[bool]{
-			Value: true,
-			IsSet: true,
-		},
-		Roles: []models.TeamMemberRole{models.TeamMemberRoleOwner},
-		HasBillingAccess: types.OptionalParam[bool]{
-			Value: true,
-			IsSet: true,
-		},
-	})
+	user, err := s.findBillingOwner(ctx, teamId)
 	if err != nil {
 		return err
-	}
-	if billingTeamOwner == nil {
-		return apierrors.NotFound("active owner member with billing access not found")
-	}
-	if billingTeamOwner.UserID == nil {
-		return errors.New("user id null for billing team owner")
-	}
-	user, err := s.adapter.User().FindUser(ctx, &stores.UserFilter{
-		Ids: []uuid.UUID{*billingTeamOwner.UserID},
-	})
-	if err != nil {
-		return err
-	}
-	if user == nil {
-		return apierrors.NotFound("user not found for billing team owner")
 	}
 	customer.Email = user.Email
 	_, err = s.adapter.Customer().UpdateCustomer(ctx, customer)
@@ -152,6 +136,41 @@ func (s *StripeService) RefreshCustomerBillingAccess(ctx context.Context, teamId
 		return err
 	}
 	return nil
+}
+
+// findBillingOwner returns the user who manages the team's billing. Every team has one.
+func (s *StripeService) findBillingOwner(ctx context.Context, teamId uuid.UUID) (*models.User, error) {
+	billingTeamOwner, err := s.adapter.TeamMember().FindTeamMember(ctx, &stores.TeamMemberFilter{
+		TeamIds: []uuid.UUID{teamId},
+		Active: types.OptionalParam[bool]{
+			Value: true,
+			IsSet: true,
+		},
+		Roles: []models.TeamMemberRole{models.TeamMemberRoleOwner},
+		HasBillingAccess: types.OptionalParam[bool]{
+			Value: true,
+			IsSet: true,
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if billingTeamOwner == nil {
+		return nil, apierrors.NotFound("active owner member with billing access not found")
+	}
+	if billingTeamOwner.UserID == nil {
+		return nil, errors.New("user id null for billing team owner")
+	}
+	user, err := s.adapter.User().FindUser(ctx, &stores.UserFilter{
+		Ids: []uuid.UUID{*billingTeamOwner.UserID},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, apierrors.NotFound("user not found for billing team owner")
+	}
+	return user, nil
 }
 
 // Adapter implements PaymentService.
@@ -214,74 +233,123 @@ func (s *StripeService) UpsertSubscriptionFromStripe(ctx context.Context, sub *s
 	return err
 }
 
-// CreateTeamCustomer implements PaymentService.
-func (srv *StripeService) CreateTeamCustomer(ctx context.Context, team *models.Team, user *models.User) (*models.StripeCustomer, error) {
-	existingCustomer, err := srv.FindCustomerByTeamId(ctx, team.ID)
-	if err != nil {
-		return nil, err
-	}
-	if existingCustomer != nil {
-		return nil, apierrors.Conflict("customer already exists in db for team")
-	}
-	customer, err := srv.client.CreateCustomer(user.Email, &team.Name, &map[string]string{
-		models.StripeMetadataTeamID:       team.ID.String(),
-		models.StripeMetadataCustomerType: string(models.StripeCustomerTypeTeam),
+// errCustomerExists is returned instead of creating a second customer for a team or user.
+var errCustomerExists = apierrors.Conflict("customer already exists in db")
+
+// createCustomer creates the customer in Stripe and saves it. Calls for the same owner wait
+// for each other, so that only the first one creates a customer.
+func (srv *StripeService) createCustomer(ctx context.Context, ownerID uuid.UUID, filter *stores.StripeCustomerFilter, customer *models.StripeCustomer, metadata map[string]string) (*models.StripeCustomer, error) {
+	var created *models.StripeCustomer
+	err := srv.adapter.RunInTxCtx(ctx, func(txCtx context.Context) error {
+		if err := srv.adapter.Customer().LockCustomerOwner(txCtx, ownerID); err != nil {
+			return err
+		}
+		existing, err := srv.adapter.Customer().FindCustomer(txCtx, filter)
+		if err != nil {
+			return err
+		}
+		if existing != nil {
+			return errCustomerExists
+		}
+		stripeCtx, cancel := context.WithTimeout(txCtx, stripeCheckTimeout)
+		defer cancel()
+		stripeCustomer, err := srv.client.CreateCustomer(stripeCtx, customer.Email, customer.Name, &metadata)
+		if err != nil {
+			return err
+		}
+		if stripeCustomer == nil {
+			return errors.New("no customer found")
+		}
+		customer.ID = stripeCustomer.ID
+		created, err = srv.adapter.Customer().CreateCustomer(txCtx, customer)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	if customer == nil {
-		return nil, errors.New("no customer found")
-	}
-	stripeCustomer := &models.StripeCustomer{
-		ID:           customer.ID,
-		Email:        customer.Email,
+	return created, nil
+}
+
+// CreateTeamCustomer implements PaymentService.
+func (srv *StripeService) CreateTeamCustomer(ctx context.Context, team *models.Team, user *models.User) (*models.StripeCustomer, error) {
+	return srv.createCustomer(ctx, team.ID, &stores.StripeCustomerFilter{TeamIds: []uuid.UUID{team.ID}}, &models.StripeCustomer{
+		Email:        user.Email,
 		Name:         &team.Name,
 		TeamID:       types.Pointer(team.ID),
 		CustomerType: models.StripeCustomerTypeTeam,
-	}
-	return srv.adapter.Customer().CreateCustomer(ctx, stripeCustomer)
+	}, map[string]string{
+		models.StripeMetadataTeamID:       team.ID.String(),
+		models.StripeMetadataCustomerType: string(models.StripeCustomerTypeTeam),
+	})
 }
 
 // CreateUserCustomer implements PaymentService.
 func (srv *StripeService) CreateUserCustomer(ctx context.Context, user *models.User) (*models.StripeCustomer, error) {
-	existingCustomer, err := srv.FindCustomerByUserId(ctx, user.ID)
-	if err != nil {
-		return nil, err
-	}
-	if existingCustomer != nil {
-		return nil, apierrors.Conflict("customer already exists in db for user")
-	}
-	customer, err := srv.client.CreateCustomer(user.Email, user.Name, &map[string]string{
-		models.StripeMetadataUserID:       user.ID.String(),
-		models.StripeMetadataCustomerType: string(models.StripeCustomerTypeUser),
-	})
-	if err != nil {
-		return nil, err
-	}
-	if customer == nil {
-		return nil, errors.New("no customer found")
-	}
-	stripeCustomer := &models.StripeCustomer{
-		ID:           customer.ID,
-		Email:        customer.Email,
+	return srv.createCustomer(ctx, user.ID, &stores.StripeCustomerFilter{UserIds: []uuid.UUID{user.ID}}, &models.StripeCustomer{
+		Email:        user.Email,
 		Name:         user.Name,
 		UserID:       types.Pointer(user.ID),
 		CustomerType: models.StripeCustomerTypeUser,
-	}
-	return srv.adapter.Customer().CreateCustomer(ctx, stripeCustomer)
+	}, map[string]string{
+		models.StripeMetadataUserID:       user.ID.String(),
+		models.StripeMetadataCustomerType: string(models.StripeCustomerTypeUser),
+	})
 }
 
 // FindOrCreateUserCustomer implements PaymentService.
 func (srv *StripeService) FindOrCreateUserCustomer(ctx context.Context, user *models.User) (*models.StripeCustomer, error) {
 	customer, err := srv.FindCustomerByUserId(ctx, user.ID)
+	if err != nil || customer != nil {
+		return customer, err
+	}
+	customer, err = srv.CreateUserCustomer(ctx, user)
+	if errors.Is(err, errCustomerExists) {
+		return srv.FindCustomerByUserId(ctx, user.ID)
+	}
+	return customer, err
+}
+
+// FindOrCreateTeamCustomer implements PaymentService.
+func (srv *StripeService) FindOrCreateTeamCustomer(ctx context.Context, team *models.Team) (*models.StripeCustomer, error) {
+	customer, err := srv.FindCustomerByTeamId(ctx, team.ID)
+	if err != nil || customer != nil {
+		return customer, err
+	}
+	owner, err := srv.findBillingOwner(ctx, team.ID)
 	if err != nil {
 		return nil, err
 	}
-	if customer != nil {
-		return customer, nil
+	customer, err = srv.CreateTeamCustomer(ctx, team, owner)
+	if errors.Is(err, errCustomerExists) {
+		return srv.FindCustomerByTeamId(ctx, team.ID)
 	}
-	return srv.CreateUserCustomer(ctx, user)
+	return customer, err
+}
+
+// EnsureUserCustomer implements PaymentService.
+func (srv *StripeService) EnsureUserCustomer(ctx context.Context, userID uuid.UUID) error {
+	user, err := srv.adapter.User().FindUserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user == nil || user.EmailVerifiedAt == nil {
+		return nil
+	}
+	_, err = srv.FindOrCreateUserCustomer(ctx, user)
+	return err
+}
+
+// EnsureTeamCustomer implements PaymentService.
+func (srv *StripeService) EnsureTeamCustomer(ctx context.Context, teamID uuid.UUID) error {
+	team, err := srv.adapter.TeamGroup().FindTeamByID(ctx, teamID)
+	if err != nil {
+		return err
+	}
+	if team == nil {
+		return nil
+	}
+	_, err = srv.FindOrCreateTeamCustomer(ctx, team)
+	return err
 }
 
 // FindCustomerByTeamId implements PaymentService.

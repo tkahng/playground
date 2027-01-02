@@ -155,7 +155,6 @@ func (a *Api) bindGetTeamStripeSubscriptions(stripeGroup huma.API) {
 			}},
 			Middlewares: huma.Middlewares{
 				a.Middlewares().GetTeamInfoFromTeamIDParam(),
-				a.Middlewares().GetSelectCustomerFromTeam(),
 			},
 		},
 		a.GetTeamStripeSubscriptions,
@@ -166,9 +165,19 @@ func (api *Api) GetTeamStripeSubscriptions(ctx context.Context, input *struct {
 }) (*struct {
 	Body *StripeSubscription `json:"body,omitempty" required:"false"`
 }, error) {
-	customer := contextstore.GetContextCurrentCustomer(ctx)
+	teamInfo := contextstore.GetContextTeamInfo(ctx)
+	if teamInfo == nil {
+		return nil, huma.Error403Forbidden("no team info found")
+	}
+	customer, err := api.App().Payment().FindCustomerByTeamId(ctx, teamInfo.Team.ID)
+	if err != nil {
+		return nil, err
+	}
+	// A new team has no customer until its job has run, so it has no plan either.
 	if customer == nil {
-		return nil, huma.Error403Forbidden("no customer found")
+		return &struct {
+			Body *StripeSubscription `json:"body,omitempty" required:"false"`
+		}{}, nil
 	}
 
 	subWithPriceProduct, err := api.App().Adapter().Subscription().FindUnendedSubscriptionByCustomerId(ctx, customer.ID)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/tkahng/playground/internal/models"
 )
 
@@ -118,3 +119,11 @@ func (c *CustomerStoreDecorator) ListCustomers(ctx context.Context, input *Strip
 // CountCustomers implements DbCustomerStoreInterface.
 
 var _ DbCustomerStoreInterface = (*CustomerStoreDecorator)(nil)
+
+// LockCustomerOwner implements DbCustomerStoreInterface.
+func (c *CustomerStoreDecorator) LockCustomerOwner(ctx context.Context, ownerID uuid.UUID) error {
+	if c.Delegate == nil {
+		return ErrDelegateNil
+	}
+	return c.Delegate.LockCustomerOwner(ctx, ownerID)
+}
