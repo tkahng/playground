@@ -92,7 +92,7 @@ func (s *DbTeamInvitationStore) filter(params *TeamInvitationFilter) *map[string
 	}
 	if len(params.Emails) > 0 {
 		where[models.TeamInvitationTable.Email] = map[string]any{
-			repository.In: params.Emails,
+			repository.In: lowerEmails(params.Emails),
 		}
 	}
 	return &where
@@ -173,6 +173,7 @@ func (s *DbTeamInvitationStore) FindInvitationByToken(ctx context.Context, token
 
 // CreateInvitation implements services.TeamInvitationStore.
 func (s *DbTeamInvitationStore) CreateInvitation(ctx context.Context, invitation *models.TeamInvitation) error {
+	invitation.Email = lowerEmail(invitation.Email)
 	_, err := repository.TeamInvitation.PostOne(
 		ctx,
 		s.db,
@@ -228,7 +229,7 @@ func (s *DbTeamInvitationStore) FindPendingInvitation(ctx context.Context, teamI
 				"_eq": teamId,
 			},
 			models.TeamInvitationTable.Email: map[string]any{
-				"_eq": email,
+				"_eq": lowerEmail(email),
 			},
 			models.TeamInvitationTable.Status: map[string]any{
 				"_eq": string(models.TeamInvitationStatusPending),

@@ -129,7 +129,7 @@ func (s *DbUserStore) filter(filter *UserFilter) *map[string]any {
 	}
 	if len(filter.Emails) > 0 {
 		where["email"] = map[string]any{
-			"_in": filter.Emails,
+			"_in": lowerEmails(filter.Emails),
 		}
 	}
 	if len(filter.Ids) > 0 {
@@ -372,7 +372,7 @@ func (s *DbUserStore) GetUserInfo(ctx context.Context, email string) (*models.Us
 		s.db,
 		&map[string]any{
 			models.UserTable.Email: map[string]any{
-				"_eq": email,
+				"_eq": lowerEmail(email),
 			},
 		},
 	)
@@ -386,7 +386,7 @@ func (s *DbUserStore) GetUserInfo(ctx context.Context, email string) (*models.Us
 		User: *user,
 	}
 	roles, err := func() (*rolePermissionClaims, error) {
-		res, err := database.QueryOne[rolePermissionClaims](ctx, s.db, RawGetUserWithAllRolesAndPermissionsByEmail, email)
+		res, err := database.QueryOne[rolePermissionClaims](ctx, s.db, RawGetUserWithAllRolesAndPermissionsByEmail, user.Email)
 		if err != nil {
 			return nil, err
 		}
@@ -405,6 +405,7 @@ func (s *DbUserStore) GetUserInfo(ctx context.Context, email string) (*models.Us
 
 // UpdateUser implements UserStore.
 func (s *DbUserStore) UpdateUser(ctx context.Context, user *models.User) error {
+	user.Email = lowerEmail(user.Email)
 	_, err := repository.User.PutOne(ctx, s.db, &models.User{
 		ID:              user.ID,
 		Email:           user.Email,
@@ -424,6 +425,7 @@ func (s *DbUserStore) UpdateUser(ctx context.Context, user *models.User) error {
 
 // CreateUser implements UserStore.
 func (s *DbUserStore) CreateUser(ctx context.Context, user *models.User) (*models.User, error) {
+	user.Email = lowerEmail(user.Email)
 	return repository.User.PostOne(
 		ctx,
 		s.db,
