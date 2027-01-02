@@ -119,7 +119,7 @@ func TestNotifyAssignedToTask_SendsNotificationToAssignee(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, assignee.ID))
 
 		notifications, err := adapter.Notification().FindNotifications(ctx, &stores.NotificationFilter{
@@ -139,7 +139,7 @@ func TestNotifyAssignedToTask_PayloadContainsAllFields(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, assignee.ID))
 
 		notif, err := adapter.Notification().FindNotification(ctx, &stores.NotificationFilter{
@@ -170,7 +170,7 @@ func TestAssignedToTaskWorker_RoutesArgsToNotifier(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, assigner, assignee, task := setupAssignNotifyFixture(t, ctx, db)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		worker := services.NewAssignedToTaskWorker(notifier)
 
 		err := worker.Work(ctx, &jobs.Job[workers.AssignedToTaskJobArgs]{

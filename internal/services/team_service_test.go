@@ -7,15 +7,19 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"github.com/tkahng/playground/internal/database"
+	"github.com/tkahng/playground/internal/jobs"
 	"github.com/tkahng/playground/internal/models"
 	"github.com/tkahng/playground/internal/services"
 	"github.com/tkahng/playground/internal/stores"
+	"github.com/tkahng/playground/internal/testdb"
 )
 
 func TestTeamService_ProcessSlug_FirstAvailable(t *testing.T) {
 	t.Parallel()
 	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
+	service := services.NewTeamService(adapterDecorator, nil)
 
 	ctx := context.Background()
 	adapterDecorator.TeamGroupFunc.FindTeamBySlugFunc = func(ctx context.Context, slug string) (*models.Team, error) {
@@ -30,7 +34,7 @@ func TestTeamService_ProcessSlug_FirstAvailable(t *testing.T) {
 func TestTeamService_ProcessSlug_NumericSuffixOnConflict(t *testing.T) {
 	t.Parallel()
 	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
+	service := services.NewTeamService(adapterDecorator, nil)
 
 	ctx := context.Background()
 	adapterDecorator.TeamGroupFunc.FindTeamBySlugFunc = func(ctx context.Context, slug string) (*models.Team, error) {
@@ -49,7 +53,7 @@ func TestTeamService_ProcessSlug_NumericSuffixOnConflict(t *testing.T) {
 func TestTeamService_ProcessSlug_DBError(t *testing.T) {
 	t.Parallel()
 	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
+	service := services.NewTeamService(adapterDecorator, nil)
 
 	ctx := context.Background()
 	expectedErr := errors.New("db error")
@@ -65,7 +69,7 @@ func TestTeamService_ProcessSlug_DBError(t *testing.T) {
 func TestTeamService_ProcessSlug_SpecialCharsOnlyFallsBackToUUID(t *testing.T) {
 	t.Parallel()
 	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
+	service := services.NewTeamService(adapterDecorator, nil)
 
 	ctx := context.Background()
 	adapterDecorator.TeamGroupFunc.FindTeamBySlugFunc = func(ctx context.Context, slug string) (*models.Team, error) {
@@ -83,7 +87,7 @@ func TestTeamService_ProcessSlug_SpecialCharsOnlyFallsBackToUUID(t *testing.T) {
 func TestTeamService_ProcessSlug_ExhaustedSuffixes(t *testing.T) {
 	t.Parallel()
 	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
+	service := services.NewTeamService(adapterDecorator, nil)
 
 	ctx := context.Background()
 	// every candidate is taken
@@ -99,7 +103,7 @@ func TestTeamService_ProcessSlug_ExhaustedSuffixes(t *testing.T) {
 func TestTeamService_CreateTeam_DBError(t *testing.T) {
 	t.Parallel()
 	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
+	service := services.NewTeamService(adapterDecorator, nil)
 
 	ctx := context.Background()
 	name := "Test Team"
@@ -121,7 +125,7 @@ func TestTeamService_CreateTeam_DBError(t *testing.T) {
 func TestTeamService_CreateTeam_CreateTeamWithOwnerMemberError(t *testing.T) {
 	t.Parallel()
 	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
+	service := services.NewTeamService(adapterDecorator, nil)
 
 	ctx := context.Background()
 	name := "Test Team"
@@ -144,64 +148,39 @@ func TestTeamService_CreateTeam_CreateTeamWithOwnerMemberError(t *testing.T) {
 	assert.Equal(t, expectedErr, err)
 }
 
-func TestTeamService_UpdateTeam_Success(t *testing.T) {
-	t.Parallel()
-	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
-
-	ctx := context.Background()
-	teamID := uuid.New()
-	name := "Updated Team"
-	expectedTeam := &models.Team{ID: teamID, Name: name}
-
-	adapterDecorator.TeamGroupFunc.UpdateTeamFunc = func(ctx context.Context, teamId uuid.UUID, name string) (*models.Team, error) {
-		return expectedTeam, nil
-	}
-	// mockStore.On("UpdateTeam", ctx, teamID, name).Return(expectedTeam, nil)
-
-	team, err := service.UpdateTeam(ctx, teamID, name)
-	assert.NoError(t, err)
-	assert.Equal(t, expectedTeam, team)
-	// mockStore.AssertExpectations(t)
-}
-
+// A rename that can't be saved returns the error, and queues no job for Stripe.
 func TestTeamService_UpdateTeam_Error(t *testing.T) {
 	t.Parallel()
-	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		adapter := stores.NewDbAdapterDecorators(db)
+		service := services.NewTeamService(adapter, services.NewJobService(jobs.NewDbJobManager(db)))
+		team, err := adapter.TeamGroup().CreateTeam(ctx, "My team", "my-team")
+		require.NoError(t, err)
 
-	ctx := context.Background()
-	teamID := uuid.New()
-	name := "Updated Team"
-	expectedErr := errors.New("update error")
+		// Saving the new name fails.
+		expectedErr := errors.New("update error")
+		adapter.TeamGroupFunc.UpdateTeamFunc = func(context.Context, uuid.UUID, string) (*models.Team, error) {
+			return nil, expectedErr
+		}
+		updated, err := service.UpdateTeam(ctx, team.ID, "Updated team")
 
-	adapterDecorator.TeamGroupFunc.UpdateTeamFunc = func(ctx context.Context, teamId uuid.UUID, name string) (*models.Team, error) {
-		return nil, expectedErr
-	}
-	// mockStore.On("UpdateTeam", ctx, teamID, name).Return(nil, expectedErr)
-
-	team, err := service.UpdateTeam(ctx, teamID, name)
-	assert.Nil(t, team)
-	assert.Equal(t, expectedErr, err)
-	// mockStore.AssertExpectations(t)
+		assert.Nil(t, updated)
+		assert.ErrorIs(t, err, expectedErr)
+		var queued int
+		require.NoError(t, db.QueryRow(ctx, "SELECT count(*) FROM app.jobs").Scan(&queued))
+		assert.Zero(t, queued)
+	})
 }
 
+// A team can be deleted while someone renames it.
 func TestTeamService_UpdateTeam_TeamNotFound(t *testing.T) {
 	t.Parallel()
-	adapterDecorator := stores.NewAdapterDecorators()
-	service := services.NewTeamService(adapterDecorator)
+	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
+		service := services.NewTeamService(stores.NewDbAdapterDecorators(db), services.NewJobService(jobs.NewDbJobManager(db)))
 
-	ctx := context.Background()
-	teamID := uuid.New()
-	name := "Updated Team"
+		team, err := service.UpdateTeam(ctx, uuid.New(), "Updated team")
 
-	adapterDecorator.TeamGroupFunc.UpdateTeamFunc = func(ctx context.Context, teamId uuid.UUID, name string) (*models.Team, error) {
-		return nil, nil
-	}
-	// mockStore.On("UpdateTeam", ctx, teamID, name).Return(nil, nil)
-
-	team, err := service.UpdateTeam(ctx, teamID, name)
-	assert.Nil(t, team)
-	assert.EqualError(t, err, "team not found")
-	// mockStore.AssertExpectations(t)
+		assert.Nil(t, team)
+		assert.EqualError(t, err, "team not found")
+	})
 }

@@ -44,7 +44,7 @@ func TestDeletionService_DeleteUser_DuringTeamChange(t *testing.T) {
 			client := services.NewMockPaymentClient()
 			payment := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
 			jobService := services.NewJobService(jobs.NewDbJobManager(db))
-			service := services.NewDeletionService(adapter, client, services.NewTeamService(adapter), jobService)
+			service := services.NewDeletionService(adapter, client, services.NewTeamService(adapter, nil), jobService)
 			require.NoError(t, payment.UpsertPriceProductFromStripe(ctx))
 			owner := stores.CreateUserWithOptions(t, adapter)
 			team := stores.CreateTeamAndMemberWithOptions(t, adapter, &owner.User).Team
@@ -83,7 +83,7 @@ func TestDeletionService_DeleteUser_DuringTeamChange(t *testing.T) {
 	t.Run("a new billing owner is not deleted", func(t *testing.T) {
 		testdb.WithClone(t, func(ctx context.Context, db database.Dbx) {
 			adapter := stores.NewDbAdapterDecorators(db)
-			service := services.NewDeletionService(adapter, services.NewMockPaymentClient(), services.NewTeamService(adapter), services.NewJobService(jobs.NewDbJobManager(db)))
+			service := services.NewDeletionService(adapter, services.NewMockPaymentClient(), services.NewTeamService(adapter, nil), services.NewJobService(jobs.NewDbJobManager(db)))
 			owner := stores.CreateUserWithOptions(t, adapter)
 			team := stores.CreateTeamAndMemberWithOptions(t, adapter, &owner.User).Team
 			user := stores.CreateUser(adapter, ctx, "new-owner@example.com")
@@ -112,7 +112,7 @@ func TestDeletionService_DeleteTeam_DuringCheckout(t *testing.T) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
 		payment := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		deletion := services.NewDeletionService(adapter, client, services.NewTeamService(adapter), services.NewJobService(jobs.NewDbJobManager(db)))
+		deletion := services.NewDeletionService(adapter, client, services.NewTeamService(adapter, nil), services.NewJobService(jobs.NewDbJobManager(db)))
 		require.NoError(t, payment.UpsertPriceProductFromStripe(ctx))
 		owner := stores.CreateUserWithOptions(t, adapter)
 		team := stores.CreateTeamAndMemberWithOptions(t, adapter, &owner.User).Team
@@ -178,7 +178,7 @@ func TestDeletionService_DeleteUser_DuringPointsCheckout(t *testing.T) {
 		adapter := stores.NewDbAdapterDecorators(db)
 		client := services.NewMockPaymentClient()
 		payment := services.NewPaymentService(client, adapter, services.NewDbLedgerService(adapter))
-		deletion := services.NewDeletionService(adapter, client, services.NewTeamService(adapter), services.NewJobService(jobs.NewDbJobManager(db)))
+		deletion := services.NewDeletionService(adapter, client, services.NewTeamService(adapter, nil), services.NewJobService(jobs.NewDbJobManager(db)))
 		require.NoError(t, adapter.Product().UpsertProduct(ctx, catalogProduct(true, "points")))
 		price := catalogPrice(true, models.StripePricingTypeOneTime, map[string]string{"points_amount": "100"})
 		require.NoError(t, adapter.Price().UpsertPrice(ctx, price))
@@ -227,9 +227,9 @@ func TestDeletionService_MarkCustomerDeleted(t *testing.T) {
 	require.NoError(t, deletion.MarkCustomerDeleted(t.Context(), "cus_1", deletedAt))
 	assert.Equal(t, map[string]string{"deleted_at": "2026-12-30T11:15:00Z"}, got)
 
-	// Stripe doesn't have the customer.
+	// The customer was deleted in Stripe, which answers a change to it with a 400.
 	client.UpdateCustomerFunc = func(string, *stripe.CustomerUpdateParams) (*stripe.Customer, error) {
-		return nil, &stripe.Error{HTTPStatusCode: http.StatusNotFound, Code: stripe.ErrorCodeResourceMissing}
+		return nil, &stripe.Error{HTTPStatusCode: http.StatusBadRequest, Code: stripe.ErrorCodeResourceMissing, Param: "id"}
 	}
 	assert.NoError(t, deletion.MarkCustomerDeleted(t.Context(), "cus_1", deletedAt))
 

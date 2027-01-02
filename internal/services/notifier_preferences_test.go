@@ -89,7 +89,7 @@ func TestPreferences_DisabledMemberSkipped(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, optedOut.ID))
 
 		count, err := adapter.Notification().CountNotification(ctx, &stores.NotificationFilter{
@@ -126,7 +126,7 @@ func TestPreferences_DefaultEnabled(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, noPreference.ID))
 
 		count, err := adapter.Notification().CountNotification(ctx, &stores.NotificationFilter{
@@ -165,7 +165,7 @@ func TestPreferences_ExplicitlyEnabled(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, optedIn.ID))
 
 		count, err := adapter.Notification().CountNotification(ctx, &stores.NotificationFilter{
@@ -221,7 +221,7 @@ func TestPreferences_FailClosedOnDbError(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		err = notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, noPreference.ID)
 		require.Error(t, err, "preference query failure must propagate — not silently notify everyone")
 
@@ -276,7 +276,7 @@ func TestNotifications_TeamIDAndUserIDPopulated(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyAssignedToTask(ctx, task.ID, assigner.ID, noPreference.ID))
 
 		notifs, err := adapter.Notification().FindNotifications(ctx, &stores.NotificationFilter{

@@ -115,8 +115,10 @@ func (d *DbJobService) EnqueueTeamSeatsJob(ctx context.Context, job *workers.Tea
 	})
 }
 
-// EnqueueCustomerJob creates the Stripe customer of a user or team. Call it in the
-// transaction that verifies the user or creates the team.
+// EnqueueCustomerJob creates the Stripe customer of a user or team, or updates its email and
+// name. Call it in the transaction that verifies the user, creates the team, or changes one of
+// those values. The job has no unique key, so a change made while an earlier job runs gets a
+// job and attempts of its own.
 func (d *DbJobService) EnqueueCustomerJob(ctx context.Context, job *workers.CustomerJobArgs) error {
 	return d.manager.Enqueue(ctx, &jobs.EnqueueParams{
 		Args:     job,

@@ -68,7 +68,7 @@ func TestTaskReminders_SkipCompletedTasks(t *testing.T) {
 			t.Parallel()
 			testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 				adapter, _, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-				notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+				notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 
 				// Move the task to a column of this kind.
 				project, err := adapter.Task().FindTaskProjectByID(ctx, task.ProjectID)
@@ -105,7 +105,7 @@ func TestNotifyTaskDueSoon_OnlyForTheCurrentDueDate(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, _, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		setDueDate := func(dueDate *time.Time) {
 			task.AssigneeID = &assignee.ID
 			task.EndAt = dueDate
@@ -144,7 +144,7 @@ func TestNotifyTaskDueSoon_IsNotDroppedByTheRateLimit(t *testing.T) {
 	t.Parallel()
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, _, assignee, task := setupAssignNotifyFixture(t, ctx, db)
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		dueDate := time.Now().Add(20 * time.Hour)
 		task.AssigneeID = &assignee.ID
 		task.EndAt = &dueDate

@@ -45,6 +45,8 @@ type DbTeamMemberStoreInterface interface {
 	FindActiveTeamMemberIDs(ctx context.Context, teamID uuid.UUID) ([]uuid.UUID, error)
 	// FindTeamCreatorID returns the user who created the team, or nil if their account is gone.
 	FindTeamCreatorID(ctx context.Context, teamID uuid.UUID) (*uuid.UUID, error)
+	// FindBillingOwnerTeamIDs returns every team whose billing the user manages, without a page size.
+	FindBillingOwnerTeamIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	CountTeamMembers(ctx context.Context, filter *TeamMemberFilter) (int64, error)
 	CreateTeamFromUser(ctx context.Context, user *models.User) (*models.TeamMember, error)
 	CreateTeamMember(ctx context.Context, model *models.TeamMember) (*models.TeamMember, error)
@@ -230,6 +232,12 @@ func (s *DbTeamMemberStore) FindTeamCreatorID(ctx context.Context, teamID uuid.U
 func (s *DbTeamMemberStore) FindActiveTeamMemberIDs(ctx context.Context, teamID uuid.UUID) ([]uuid.UUID, error) {
 	return database.QueryManySingleColumn[uuid.UUID](ctx, s.db,
 		"SELECT id FROM org.team_members WHERE team_id = $1 AND active", teamID)
+}
+
+// FindBillingOwnerTeamIDs implements DbTeamMemberStoreInterface.
+func (s *DbTeamMemberStore) FindBillingOwnerTeamIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	return database.QueryManySingleColumn[uuid.UUID](ctx, s.db,
+		"SELECT team_id FROM org.team_members WHERE user_id = $1 AND active AND has_billing_access AND role = 'owner'", userID)
 }
 
 // enum:"team.name,team.slug,team.created_at,team.updated_at,user.email,user.name,user.created_at,user.updated_at"

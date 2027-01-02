@@ -81,7 +81,7 @@ func TestNotifyTaskCommentCreated_SkipsAuthor(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyTaskCommentCreated(ctx, task.ID, comment.ID, author.ID, nil))
 
 		authorNotifs, err := adapter.Notification().FindNotifications(ctx, &stores.NotificationFilter{
@@ -107,7 +107,7 @@ func TestNotifyTaskCommentCreated_PayloadFields(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyTaskCommentCreated(ctx, task.ID, comment.ID, author.ID, nil))
 
 		notif, err := adapter.Notification().FindNotification(ctx, &stores.NotificationFilter{
@@ -135,7 +135,7 @@ func TestNotifyTaskCommentMention_SendsToMentioned(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, mentioned, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyTaskCommentMention(ctx, task.ID, comment.ID, author.ID, mentioned.ID))
 
 		authorNotifs, err := adapter.Notification().FindNotifications(ctx, &stores.NotificationFilter{
@@ -161,7 +161,7 @@ func TestNotifyTaskCommentMention_SelfMentionNoOp(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, _, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyTaskCommentMention(ctx, task.ID, comment.ID, author.ID, author.ID))
 
 		notifs, err := adapter.Notification().FindNotifications(ctx, &stores.NotificationFilter{
@@ -180,7 +180,7 @@ func TestTaskCommentCreatedWorker_RoutesArgs(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, assignee, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		worker := services.NewTaskCommentCreatedWorker(notifier)
 
 		err := worker.Work(ctx, &jobs.Job[workers.TaskCommentCreatedJobArgs]{
@@ -224,7 +224,7 @@ func TestNotifyTaskCommentCreated_TruncatesLongExcerpt(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyTaskCommentCreated(ctx, task.ID, longComment.ID, author.ID, nil))
 
 		notif, err := adapter.Notification().FindNotification(ctx, &stores.NotificationFilter{
@@ -260,7 +260,7 @@ func TestNotifyTaskCommentMention_TruncatesLongExcerpt(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		require.NoError(t, notifier.NotifyTaskCommentMention(ctx, task.ID, longComment.ID, author.ID, mentioned.ID))
 
 		notif, err := adapter.Notification().FindNotification(ctx, &stores.NotificationFilter{
@@ -284,7 +284,7 @@ func TestTaskCommentMentionWorker_RoutesArgs(t *testing.T) {
 	testdb.WithTx(t, func(ctx context.Context, db database.Dbx) {
 		adapter, author, mentioned, task, comment := setupCommentNotifyFixture(t, ctx, db)
 
-		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter), adapter)
+		notifier := services.NewDbNotificationPublisher(noopSSE{}, services.NewTeamService(adapter, nil), adapter)
 		worker := services.NewTaskCommentMentionWorker(notifier)
 
 		err := worker.Work(ctx, &jobs.Job[workers.TaskCommentMentionJobArgs]{
