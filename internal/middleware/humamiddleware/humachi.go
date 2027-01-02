@@ -1,8 +1,10 @@
 package humamiddleware
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
@@ -58,4 +60,18 @@ func RemoveMultipartFiles(ctx huma.Context, next func(huma.Context)) {
 		}
 	}()
 	next(ctx)
+}
+
+// RequestLimit gives an operation its own time limit, from now to the end of the response, instead
+// of the server's. Set it on the operation itself, so that only requests that passed the sign-in
+// check get it.
+func RequestLimit(limit time.Duration) func(ctx huma.Context, next func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+		r, w := humachi.Unwrap(ctx)
+		control, deadline := http.NewResponseController(w), time.Now().Add(limit)
+		if err := errors.Join(control.SetReadDeadline(deadline), control.SetWriteDeadline(deadline)); err != nil {
+			slog.WarnContext(r.Context(), "failed to set the time limit of a request", slog.Any("error", err))
+		}
+		next(ctx)
+	}
 }
